@@ -37,8 +37,7 @@ pip-log.txt
 pip-delete-this-directory.txt
 
 # Unit test / coverage reports
-htmlcov/
-.tox/
+htmlcov/ 
 .nox/
 .coverage
 .coverage.*
@@ -205,3 +204,16 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
