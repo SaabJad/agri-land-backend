@@ -1,0 +1,54 @@
+from pydantic import BaseModel, EmailStr, Field
+from typing import Optional, Dict
+from datetime import datetime
+
+
+# User Schemas 
+
+class UserBase(BaseModel):
+    """Base user schema with common fields"""
+    email: EmailStr
+    full_name: Optional[str] = None
+    phone_number: Optional[str] = None
+
+
+class UserCreate(UserBase):
+    """Schema for creating a new user"""
+    password: str = Field(..., min_length=8, description="Password (min 8 characters)")
+    accessibility_settings: Optional[Dict] = Field(default_factory=dict)
+
+
+class UserUpdate(BaseModel):
+    """Schema for updating user profile"""
+    full_name: Optional[str] = None
+    phone_number: Optional[str] = None
+    accessibility_settings: Optional[Dict] = None
+
+
+class UserResponse(UserBase):
+    """Schema for user responses (excludes password)"""
+    id: int
+    is_active: bool
+    is_superuser: bool
+    accessibility_settings: Dict
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True  # Enable ORM mode for SQLAlchemy models
+
+
+class UserLogin(BaseModel):
+    """Schema for user login"""
+    email: EmailStr
+    password: str
+
+
+class Token(BaseModel):
+    """Schema for JWT token response"""
+    access_token: str
+    token_type: str = "bearer"
+
+
+class TokenData(BaseModel):
+    """Schema for decoded token data"""
+    email: Optional[str] = None
