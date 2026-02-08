@@ -22,7 +22,7 @@ class PlotBase(BaseModel):
 
 class PlotCreate(PlotBase):
     """Schema for creating a new plot"""
-    pass
+    user_id: int = Field(..., description="ID of the user who owns the farm")
 
 
 class PlotUpdate(BaseModel):
@@ -63,7 +63,7 @@ class FarmBase(BaseModel):
 
 class FarmCreate(FarmBase):
     """Schema for creating a new farm"""
-    pass
+    user_id: int = Field(..., description="ID of the user who owns this farm")
 
 
 class FarmUpdate(BaseModel):
