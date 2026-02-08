@@ -1,8 +1,8 @@
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from sqlalchemy.orm import declarative_base
 from typing import AsyncGenerator
 
 from app.core.config import settings
+from app.models.base import Base
 
 
 engine = create_async_engine(
@@ -22,9 +22,6 @@ AsyncSessionLocal = async_sessionmaker(
     autocommit=False,
     autoflush=False,
 )
-
-# Base class for all database models
-Base = declarative_base()
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
@@ -60,7 +57,7 @@ async def init_db() -> None:
     """
     async with engine.begin() as conn:
         # Import all models here to ensure they're registered
-        from app.models import user, farm  # noqa: F401
+        from app.models import user, farm, plot  # noqa: F401
         
         # Create all tables
         await conn.run_sync(Base.metadata.create_all)

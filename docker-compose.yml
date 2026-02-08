@@ -5,15 +5,15 @@ services:
     image: postgres:15-alpine
     container_name: farm_postgres
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-farm_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev_password}
-      POSTGRES_DB: ${POSTGRES_DB:-farm_assistant}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U farm_user"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -44,9 +44,17 @@ services:
   #   ports:
   #     - "8000:8000"
   #   environment:
-  #     DATABASE_URL: postgresql://farm_user:dev_password@postgres:5432/farm_assistant
-  #     REDIS_URL: redis://redis:6379
-  #     DEBUG: "true"
+  #     - POSTGRES_USER=${POSTGRES_USER}
+  #     - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+  #     - POSTGRES_DB=${POSTGRES_DB}
+  #     - POSTGRES_HOST=postgres
+  #     - POSTGRES_PORT=5432
+  #     - REDIS_URL=redis://redis:6379
+  #     - SECRET_KEY=${SECRET_KEY}
+  #     - DEBUG=${DEBUG:-true}
+  #     - APP_NAME=${APP_NAME}
+  #     - APP_VERSION=${APP_VERSION}
+  #     - CORS_ORIGINS=${CORS_ORIGINS}
   #   volumes:
   #     - .:/app
   #   depends_on:

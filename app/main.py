@@ -34,18 +34,6 @@ app = FastAPI(
     version=settings.APP_VERSION,
     description="""
     #agri-land
-
-    ## Features for week 1
-    - Farm management (CRUD)
-    - Plot management (CRUD)
-    - Database integration (PostgreSQL)
-    - API documentation (Swagger UI)
-    
-    #Features to impement later 
-    -  User authentication (Week 2)
-    -  Voice interaction (Week 7)
-    - AI recommendations (Week 9)
-    - 3D simulation (Week 5)
     """,
     docs_url="/docs",
     redoc_url="/redoc",
@@ -55,7 +43,7 @@ app = FastAPI(
 # CORS Middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS_LIST,
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
