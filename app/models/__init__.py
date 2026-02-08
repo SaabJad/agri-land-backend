@@ -1,15 +1,6 @@
-"""
-Database models package.
-
-Team Note: Import all models here for easy access and Alembic auto-detection.
-"""
+from app.models.base import Base
 from app.models.user import User
-from app.models.farm import Farm, Plot, SoilType, CropType
+from app.models.farm import Farm
+from app.models.plot import Plot
 
-__all__ = [
-    "User",
-    "Farm",
-    "Plot",
-    "SoilType",
-    "CropType",
-]
+__all__ = ["Base", "User", "Farm", "Plot"]

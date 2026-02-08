@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict
 from datetime import datetime
-from app.models.farm import SoilType, CropType
+from app.models.plot import SoilType, CropType
 
 
 #Plot Schemas
