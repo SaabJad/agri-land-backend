@@ -1,6 +1,7 @@
 from pydantic import BaseModel, EmailStr, Field
-from typing import Optional, Dict
+from typing import Optional, Dict, List
 from datetime import datetime
+from app.schemas.farm import FarmSummary
 
 
 # User Schemas 
@@ -32,6 +33,7 @@ class UserResponse(UserBase):
     is_superuser: bool
     accessibility_settings: Dict
     created_at: datetime
+    farms: List[FarmSummary] = []  # List of farms owned by the user
     
     class Config:
         from_attributes = True  # Enable ORM mode for SQLAlchemy models

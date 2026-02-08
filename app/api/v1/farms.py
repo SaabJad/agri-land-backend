@@ -6,7 +6,7 @@ from sqlalchemy.orm import selectinload
 import uuid
 
 from app.core.database import get_db
-from app.models import Farm, Plot
+from app.models import Farm, Plot, User
 from app.schemas import (
     FarmCreate,
     FarmUpdate,
@@ -17,7 +17,7 @@ from app.schemas import (
     PlotResponse,
 )
 
-router = APIRouter()
+router = APIRouter(prefix="/farms", tags=["Farms"])
 
 @router.post("/", response_model=FarmResponse, status_code=status.HTTP_201_CREATED)
 async def create_farm(
@@ -26,11 +26,20 @@ async def create_farm(
 ):
     """Create a new farm"""
     
-    # Temporary: hardcoded user_id
-    user_id = 1
+    # Verify user exists
+    result = await db.execute(
+        select(User).where(User.id == farm_data.user_id)
+    )
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"User with id {farm_data.user_id} not found"
+        )
     
     new_farm = Farm(
-        user_id=user_id,
+        user_id=farm_data.user_id,
         name=farm_data.name,
         location_lat=farm_data.location_lat,
         location_lng=farm_data.location_lng,
@@ -171,10 +180,20 @@ async def create_plot(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Farm with id {farm_id} not found"
         )
+        
+    # Verify user owns the farm
+    if farm.user_id != plot_data.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Farm {farm_id} does not belong to user {plot_data.user_id}"
+        )
+    
+    # Exclude user_id since it's not a Plot column
+    plot_dict = plot_data.model_dump(exclude={'user_id'})
     
     new_plot = Plot(
         farm_id=farm_id,
-        **plot_data.model_dump()
+        **plot_dict
     )
     
     db.add(new_plot)
