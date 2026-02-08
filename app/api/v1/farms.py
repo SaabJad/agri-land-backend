@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
+from sqlalchemy.orm import selectinload
+import uuid
 
 from app.core.database import get_db
 from app.models import Farm, Plot
@@ -15,19 +17,17 @@ from app.schemas import (
     PlotResponse,
 )
 
-router = APIRouter(prefix="/farms", tags=["Farms"])
-
-
-#Farm Endpoints
+router = APIRouter()
 
 @router.post("/", response_model=FarmResponse, status_code=status.HTTP_201_CREATED)
 async def create_farm(
     farm_data: FarmCreate,
     db: AsyncSession = Depends(get_db)
 ):
-
-    # later on we have to be getting the userid from the jwt token
-    user_id = 1  # given values here just for testing
+    """Create a new farm"""
+    
+    # Temporary: hardcoded user_id
+    user_id = 1
     
     new_farm = Farm(
         user_id=user_id,
@@ -42,6 +42,14 @@ async def create_farm(
     await db.commit()
     await db.refresh(new_farm)
     
+ 
+    result = await db.execute(
+        select(Farm)
+        .options(selectinload(Farm.plots))
+        .where(Farm.id == new_farm.id)
+    )
+    new_farm = result.scalar_one()
+    
     return new_farm
 
 
@@ -51,12 +59,10 @@ async def get_farms(
     limit: int = 100,
     db: AsyncSession = Depends(get_db)
 ):
-    """
-    Get all farms for the current user.
+ 
+   # Get all farms for the current user.
     
-     Note: Currently returns all farms but will be changed later to filter by user_id 
-    """
-   
+
     result = await db.execute(select(Farm).offset(skip).limit(limit))
     farms = result.scalars().all()
     return farms
@@ -67,11 +73,12 @@ async def get_farm(
     farm_id: int,
     db: AsyncSession = Depends(get_db)
 ):
-    """
-    Get a specific farm by ID
-    """
+    """Get farm by ID"""
+    
     result = await db.execute(
-        select(Farm).where(Farm.id == farm_id)
+        select(Farm)
+        .options(selectinload(Farm.plots))
+        .where(Farm.id == farm_id)
     )
     farm = result.scalar_one_or_none()
     
@@ -87,14 +94,15 @@ async def get_farm(
 @router.put("/{farm_id}", response_model=FarmResponse)
 async def update_farm(
     farm_id: int,
-    farm_data: FarmUpdate,
+    farm_data: FarmCreate,
     db: AsyncSession = Depends(get_db)
 ):
-    """
-    Update a farm's details.
-    """
+    """Update farm"""
+    
     result = await db.execute(
-        select(Farm).where(Farm.id == farm_id)
+        select(Farm)
+        .options(selectinload(Farm.plots))
+        .where(Farm.id == farm_id)
     )
     farm = result.scalar_one_or_none()
     
@@ -104,10 +112,12 @@ async def update_farm(
             detail=f"Farm with id {farm_id} not found"
         )
     
-    # Update only provided fields
-    update_data = farm_data.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(farm, field, value)
+    # Update fields
+    farm.name = farm_data.name
+    farm.location_lat = farm_data.location_lat
+    farm.location_lng = farm_data.location_lng
+    farm.address = farm_data.address
+    farm.total_area_sqm = farm_data.total_area_sqm
     
     await db.commit()
     await db.refresh(farm)
@@ -120,9 +130,8 @@ async def delete_farm(
     farm_id: int,
     db: AsyncSession = Depends(get_db)
 ):
-    """
-    Delete a farm (and all its plots via cascade).
-    """
+    """Delete farm"""
+    
     result = await db.execute(
         select(Farm).where(Farm.id == farm_id)
     )
@@ -137,8 +146,8 @@ async def delete_farm(
     await db.delete(farm)
     await db.commit()
     
+    # Return None for 204 response
     return None
-
 
 # Plot Endpoints 
 
