@@ -17,7 +17,7 @@ class PlotBase(BaseModel):
     position_x: float = 0.0
     position_y: float = 0.0
     position_z: float = 0.0
-    metadata: Optional[Dict] = Field(default_factory=dict)
+    plot_metadata: Optional[Dict] = Field(default_factory=dict)
 
 
 class PlotCreate(PlotBase):
