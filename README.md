@@ -36,10 +36,26 @@ alembic upgrade head
 
 # Start Development Server
 
-uvicorn app.main:app --reload
+## Option 1: Run Locally (Manual)
 
+Ensure the virtual environment is active and database is running (`docker-compose up -d postgres redis`).
+
+```bash
+uvicorn app.main:app --reload
+```
 
 Server runs at: http://localhost:8000
+
+## Option 2: Run with Docker (Recommended)
+
+Run the entire stack (Database, Redis, and Backend API) in containers:
+
+```bash
+docker-compose up --build
+```
+
+The API will be available at http://localhost:8000
+
 
 **API Documentation:**
 - Swagger UI: http://localhost:8000/api/docs
@@ -70,7 +86,7 @@ farm-assistant-backend/
          ▼
 ┌─────────────────┐
 │   Backend API   │  ← FastAPI (Python)
-│   (Your Work)   │     - REST + WebSocket
+│                 │     - REST + WebSocket
 │                 │     - JWT Auth
 └────────┬────────┘     - Simulation Engine
          │              - ML Serving

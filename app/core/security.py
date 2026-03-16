@@ -2,46 +2,52 @@
 Security utilities for password hashing and JWT token management.
 
 Team Note: This module handles:
-- Password hashing with bcrypt
+- Password hashing with bcrypt (direct, no passlib wrapper)
 - JWT token creation and verification
 - User authentication helpers
+
+NOTE: We call bcrypt directly instead of via passlib because passlib 1.7.4
+is unmaintained and broken with bcrypt >= 4.0. The bcrypt library is already
+installed and works perfectly on its own.
 """
 from datetime import datetime, timedelta
 from typing import Optional
+import bcrypt
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 
 from app.core.config import settings
-
-# Password hashing context
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def hash_password(password: str) -> str:
     """
     Hash a plain password using bcrypt.
-    
+
     Args:
         password: Plain text password
-        
+
     Returns:
-        str: Hashed password
+        str: Hashed password (bcrypt hash string)
     """
-    return pwd_context.hash(password)
+    password_bytes = password.encode("utf-8")
+    salt = bcrypt.gensalt()
+    hashed = bcrypt.hashpw(password_bytes, salt)
+    return hashed.decode("utf-8")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
-    Verify a plain password against a hashed password.
-    
+    Verify a plain password against a bcrypt hashed password.
+
     Args:
         plain_password: Plain text password from user
         hashed_password: Stored hashed password
-        
+
     Returns:
         bool: True if password matches
     """
-    return pwd_context.verify(plain_password, hashed_password)
+    plain_bytes  = plain_password.encode("utf-8")
+    hashed_bytes = hashed_password.encode("utf-8")
+    return bcrypt.checkpw(plain_bytes, hashed_bytes)
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
