@@ -217,3 +217,27 @@ __pycache__/
 venv/
 env/
 ENV/
+
+# ─────────────────────────────────────────────────────────
+# ML Training Artifacts — DO NOT COMMIT
+# ─────────────────────────────────────────────────────────
+
+# YOLO training output folders
+runs/
+
+# Downloaded base model weights (large binary files, re-downloadable)
+yolov8*.pt
+yolo*.pt
+
+# Raw training datasets (GBs of data — too large for git)
+Maize-Detection-1/
+maize-detection-o1nck-5/
+corn-u8kpb-2/
+
+# Test output
+comparison_results/
+
+# ─────────────────────────────────────────────────────────
+# EXCEPTION: keep the deployed production model weights
+# ─────────────────────────────────────────────────────────
+!app/detection/weights/corn_detector.pt

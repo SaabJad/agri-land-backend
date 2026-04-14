@@ -5,12 +5,13 @@ from typing import List
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 from app.models.user import User
 from app.schemas.user import (
     UserCreate,
     UserUpdate,
     UserResponse,
+    UserLogin,
 )
 
 router = APIRouter(prefix="/users", tags=["Users"])
@@ -133,6 +134,36 @@ async def update_user(
     
     await db.commit()
     await db.refresh(user)
+    
+    return user
+
+
+@router.post("/login", response_model=UserResponse)
+async def login(
+    login_data: UserLogin,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Login user with email and password.
+    """
+    result = await db.execute(
+        select(User)
+        .options(selectinload(User.farms))
+        .where(User.email == login_data.email)
+    )
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password"
+        )
+        
+    if not verify_password(login_data.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password"
+        )
     
     return user
 
