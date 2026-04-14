@@ -1,4 +1,4 @@
-version: '3.8'
+
 
 services:
   postgres:
@@ -35,36 +35,36 @@ services:
     networks:
       - farm_network
 
-  # Backend service (uncomment after Day 5 when app is ready)
-  # backend:
-  #   build:
-  #     context: .
-  #     dockerfile: Dockerfile
-  #   container_name: farm_backend
-  #   ports:
-  #     - "8000:8000"
-  #   environment:
-  #     - POSTGRES_USER=${POSTGRES_USER}
-  #     - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-  #     - POSTGRES_DB=${POSTGRES_DB}
-  #     - POSTGRES_HOST=postgres
-  #     - POSTGRES_PORT=5432
-  #     - REDIS_URL=redis://redis:6379
-  #     - SECRET_KEY=${SECRET_KEY}
-  #     - DEBUG=${DEBUG:-true}
-  #     - APP_NAME=${APP_NAME}
-  #     - APP_VERSION=${APP_VERSION}
-  #     - CORS_ORIGINS=${CORS_ORIGINS}
-  #   volumes:
-  #     - .:/app
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #     redis:
-  #       condition: service_healthy
-  #   networks:
-  #     - farm_network
-  #   command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+  # Backend API
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: farm_backend
+    ports:
+      - "8000:8000"
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - REDIS_URL=redis://redis:6379
+      - SECRET_KEY=${SECRET_KEY}
+      - DEBUG=${DEBUG:-true}
+      - APP_NAME=${APP_NAME}
+      - APP_VERSION=${APP_VERSION}
+      - CORS_ORIGINS=${CORS_ORIGINS}
+    volumes:
+      - .:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - farm_network
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 volumes:
   postgres_data:

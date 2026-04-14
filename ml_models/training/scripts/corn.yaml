@@ -1,0 +1,8 @@
+path: ../../../datasets/corn_farms  # Absolute or relative path to your dataset root
+
+train: images/train  # Train images relative to 'path'
+val: images/val      # Val images relative to 'path'
+
+# Classes
+names:
+  0: corn_plant
