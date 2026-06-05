@@ -1,0 +1,89 @@
+"""
+Backend wrapper for agri_ai_system voice helpers.
+
+Provides:
+- audio bytes -> transcript
+- AI text -> synthesized audio bytes
+"""
+
+from __future__ import annotations
+
+import base64
+import importlib
+import sys
+from pathlib import Path
+from typing import Optional, Tuple
+
+_AI_SYSTEM_DIR = Path(__file__).resolve().parents[2] / "ml_models" / "agri_ai_system"
+
+if str(_AI_SYSTEM_DIR) not in sys.path:
+    sys.path.insert(0, str(_AI_SYSTEM_DIR))
+
+from core.voice import VoiceAssistant
+
+
+def _missing_transcription_dependencies() -> list[str]:
+    missing = []
+    for module_name in ("faster_whisper", "speech_recognition"):
+        try:
+            importlib.import_module(module_name)
+        except Exception:
+            missing.append(module_name)
+    return missing
+
+
+def validate_transcription_setup() -> Optional[str]:
+    missing = _missing_transcription_dependencies()
+    if missing:
+        return (
+            "Voice transcription dependencies are missing: "
+            + ", ".join(missing)
+            + ". Install at least 'faster-whisper' or 'SpeechRecognition'."
+        )
+    return None
+
+
+def transcribe_audio_bytes(
+    audio_bytes: bytes,
+    filename: str,
+    language_hint: Optional[str] = None,
+) -> str:
+    setup_error = validate_transcription_setup()
+    if setup_error:
+        raise RuntimeError(setup_error)
+
+    assistant = VoiceAssistant()
+    transcript = assistant.transcribe_audio_bytes(
+        audio_bytes=audio_bytes,
+        filename=filename,
+        language_hint=language_hint,
+    )
+    if not transcript.strip():
+        raise RuntimeError(
+            "Audio transcription returned empty text. Check microphone clarity, spoken language hint, "
+            "and whether the configured speech engine can decode this audio."
+        )
+    return transcript
+
+
+def synthesize_text_to_base64(
+    text: str,
+    language_hint: Optional[str] = None,
+) -> Tuple[str, str, str]:
+    assistant = VoiceAssistant()
+    audio_bytes, mime_type, filename = assistant.synthesize_speech_bytes(
+        text=text,
+        language_hint=language_hint,
+    )
+    return base64.b64encode(audio_bytes).decode("utf-8"), mime_type, filename
+
+
+def synthesize_text_to_bytes(
+    text: str,
+    language_hint: Optional[str] = None,
+) -> Tuple[bytes, str, str]:
+    assistant = VoiceAssistant()
+    return assistant.synthesize_speech_bytes(
+        text=text,
+        language_hint=language_hint,
+    )

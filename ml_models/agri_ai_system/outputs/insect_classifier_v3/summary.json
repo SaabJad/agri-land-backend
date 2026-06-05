@@ -1,0 +1,9 @@
+{
+  "resumed_from": "C:\\Users\\USER\\Desktop\\corn-health-model\\outputs\\insect_classifier_v2\\best_insect_model_v2.pt",
+  "best_val_acc_after_finetune": 0.9458204334365325,
+  "test_acc": 0.9541284403669725,
+  "epochs": 5,
+  "batch_size": 8,
+  "learning_rate": 2e-05,
+  "image_size": 224
+}

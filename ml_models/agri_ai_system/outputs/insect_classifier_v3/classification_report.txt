@@ -1,0 +1,20 @@
+               precision    recall  f1-score   support
+
+         ants     0.9355    1.0000    0.9667        29
+       aphids     0.9375    1.0000    0.9677        15
+ catterpillar     1.0000    0.7742    0.8727        31
+    corn worm     1.0000    0.8772    0.9346        57
+       earwig     0.9167    1.0000    0.9565        22
+fall armyworm     0.9022    0.9765    0.9379        85
+   grasshoper     0.7200    0.9474    0.8182        19
+  leaf beetle     0.9886    0.9667    0.9775        90
+ mole cricket     0.9167    0.9167    0.9167        12
+   red spider     1.0000    0.9388    0.9684        49
+         slug     0.9130    0.9545    0.9333        22
+        snail     1.0000    1.0000    1.0000        82
+  stem borrer     1.0000    1.0000    1.0000         5
+       weevil     1.0000    1.0000    1.0000        27
+
+     accuracy                         0.9541       545
+    macro avg     0.9450    0.9537    0.9464       545
+ weighted avg     0.9592    0.9541    0.9544       545

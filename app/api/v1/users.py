@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 from app.core.database import get_db
 from app.core.security import hash_password, verify_password
 from app.models.user import User
+from app.services.cache_service import invalidate_farm_context_cache
 from app.schemas.user import (
     UserCreate,
     UserUpdate,
@@ -58,6 +59,7 @@ async def create_user(
         select(User).options(selectinload(User.farms)).where(User.id == new_user.id)
     )
     new_user = result.scalar_one()
+    await invalidate_farm_context_cache(user_id=new_user.id)
     
     return new_user
 
@@ -134,6 +136,7 @@ async def update_user(
     
     await db.commit()
     await db.refresh(user)
+    await invalidate_farm_context_cache(user_id=user.id)
     
     return user
 
@@ -187,7 +190,9 @@ async def delete_user(
             detail=f"User with id {user_id} not found"
         )
     
+    cache_user_id = user.id
     await db.delete(user)
     await db.commit()
+    await invalidate_farm_context_cache(user_id=cache_user_id)
     
     return None

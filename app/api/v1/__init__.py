@@ -1,10 +1,13 @@
 from fastapi import APIRouter
-from app.api.v1 import farms, users
+from app.api.v1 import ai, diagnosis, farms, unity_farms, users
 
 api_router = APIRouter()
 
 api_router.include_router(farms.router)
+api_router.include_router(unity_farms.router)
 api_router.include_router(users.router)
+api_router.include_router(diagnosis.router)
+api_router.include_router(ai.router)
 
 # Detection router requires cv2 + ultralytics (ML deps).
 # In Docker (CRUD-only mode), these are not installed — skip gracefully.

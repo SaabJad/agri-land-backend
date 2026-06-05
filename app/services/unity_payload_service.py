@@ -1,0 +1,111 @@
+from __future__ import annotations
+
+from typing import Any, Dict, Iterable
+
+from app.models import Farm, Plot
+
+
+def _as_dict(value: Any) -> Dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _unity_unit(*units: str | None) -> str:
+    for unit in units:
+        if unit:
+            normalized = unit.strip()
+            if normalized.lower() in {"m", "meter", "metre", "meters", "metres"}:
+                return "meters"
+            return normalized
+    return "meters"
+
+
+def _plot_soil_payload(plot: Plot) -> Dict[str, Any]:
+    soil = _as_dict(plot.soil_details)
+    use_default = soil.get("useDefault", soil.get("use_default"))
+
+    if use_default is True:
+        return {"useDefault": True}
+
+    payload: Dict[str, Any] = {"useDefault": False}
+    if "type" in soil:
+        payload["type"] = soil.get("type")
+    if "state" in soil:
+        payload["state"] = soil.get("state")
+
+    return payload
+
+
+def _plot_id(plot: Plot) -> str | None:
+    return plot.external_plot_id or plot.plot_identifier
+
+
+def build_unity_farm_payload(farm: Farm) -> Dict[str, Any]:
+    farm_unit = _unity_unit(farm.dimension_unit)
+
+    return {
+        "farm": {
+            "farmId": farm.farm_identifier,
+            "name": farm.name,
+            "location": {
+                "country": farm.country,
+                "region": farm.region,
+                "district": farm.district,
+                "latitude": farm.location_lat,
+                "longitude": farm.location_lng,
+            },
+            "dimensions": {
+                "width": farm.width,
+                "length": farm.length,
+                "unit": farm_unit,
+            },
+            "defaultSoil": _as_dict(farm.default_soil),
+        },
+        "plots": [build_unity_plot_payload(plot, farm_unit) for plot in _sorted_plots(farm.plots)],
+    }
+
+
+def build_unity_plot_payload(plot: Plot, farm_unit: str = "meters") -> Dict[str, Any]:
+    return {
+        "plotId": _plot_id(plot),
+        "position": {
+            "x": plot.position_x or 0,
+            "y": plot.position_y or 0,
+            "z": plot.position_z or 0,
+        },
+        "dimensions": {
+            "width": plot.width,
+            "length": plot.length,
+            "unit": _unity_unit(plot.dimension_unit, farm_unit),
+        },
+        "soil": _plot_soil_payload(plot),
+        "status": plot.status or "active",
+        "crop": _as_dict(plot.crop_details),
+    }
+
+
+def build_unity_computed_payload(farm: Farm) -> Dict[str, Any]:
+    return {
+        "computed": {
+            "plots": [build_unity_plot_computed_payload(plot) for plot in _sorted_plots(farm.plots)]
+        }
+    }
+
+
+def build_unity_plot_computed_payload(plot: Plot) -> Dict[str, Any]:
+    ai_data = _as_dict(_as_dict(plot.plot_metadata).get("ai"))
+    return {
+        "plotId": _plot_id(plot),
+        "growth": _as_dict(ai_data.get("growth")),
+        "weather": _as_dict(ai_data.get("weather")),
+        "agronomy": _as_dict(ai_data.get("agronomy")),
+    }
+
+
+def build_unity_full_payload(farm: Farm) -> Dict[str, Any]:
+    payload = build_unity_farm_payload(farm)
+    payload.update(build_unity_computed_payload(farm))
+    return payload
+
+
+def _sorted_plots(plots: Iterable[Plot]) -> list[Plot]:
+    return sorted(plots or [], key=lambda plot: (plot.external_plot_id or plot.plot_identifier or "", plot.id or 0))

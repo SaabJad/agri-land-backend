@@ -1,0 +1,10 @@
+{
+  "resumed_from": "C:\\Users\\USER\\Desktop\\corn-health-model\\outputs\\run_v2_more_epochs\\best_model_v2.pt",
+  "initial_val_acc_before_finetune": 0.9521727950629982,
+  "best_val_acc_after_finetune": 0.9686294677294934,
+  "test_acc": 0.9573484069886947,
+  "epochs": 5,
+  "batch_size": 4,
+  "learning_rate": 1e-05,
+  "image_size": 224
+}

@@ -50,13 +50,17 @@ class Plot(Base):
     )
 
     plot_identifier = Column(String(50), nullable=False)
+    external_plot_id = Column(String(255), unique=True, index=True, nullable=True)
 
-    soil_type = Column(SQLEnum(SoilType), nullable=False, default=SoilType.LOAMY)
-    area_sqm = Column(Float, nullable=False)
+    soil_details = Column(JSON, default={})
+    
+    dimension_unit = Column(String(20), default="m")
+    width = Column(Float, nullable=True)
+    length = Column(Float, nullable=True)
 
-    crop_type = Column(SQLEnum(CropType), nullable=False, default=CropType.NONE)
-    planting_date = Column(DateTime(timezone=True))
-    expected_harvest_date = Column(DateTime(timezone=True))
+    status = Column(String(50), nullable=True, default="active")
+
+    crop_details = Column(JSON, default={})
 
     position_x = Column(Float, default=0.0)
     position_y = Column(Float, default=0.0)

@@ -1,0 +1,14 @@
+{
+  "Blight": 0.768336218087408,
+  "Common_Rust": 1.0187177280550774,
+  "Gray_Leaf_Spot": 1.5853794642857144,
+  "Healthy": 1.7537037037037038,
+  "Leaf_Beetle": 0.9407284768211921,
+  "Mold": 0.6407307171853857,
+  "Northern_Leaf_Blight": 0.8798934588701685,
+  "Phosphorus_Deficiency": 0.8505988023952096,
+  "Potassium_Deficiency": 2.0737226277372263,
+  "Red_spider": 0.9954449894884373,
+  "sticky_insect": 1.4050445103857567,
+  "yellow_striped_flea_beetle": 2.71087786259542
+}

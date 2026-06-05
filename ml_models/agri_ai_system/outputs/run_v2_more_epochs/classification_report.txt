@@ -1,0 +1,18 @@
+                            precision    recall  f1-score   support
+
+                    Blight     0.9689    0.9732    0.9710       224
+               Common_Rust     1.0000    1.0000    1.0000       105
+            Gray_Leaf_Spot     0.9412    0.8972    0.9187       107
+                   Healthy     1.0000    1.0000    1.0000       129
+               Leaf_Beetle     0.9124    0.9041    0.9083       219
+                      Mold     0.9966    0.9898    0.9932       294
+      Northern_Leaf_Blight     0.8850    0.9434    0.9132       106
+     Phosphorus_Deficiency     0.9059    0.9665    0.9352       239
+      Potassium_Deficiency     0.8765    0.7717    0.8208        92
+                Red_spider     0.9372    0.9133    0.9251       196
+             sticky_insect     0.8810    0.9024    0.8916       164
+yellow_striped_flea_beetle     1.0000    0.9577    0.9784        71
+
+                  accuracy                         0.9424      1946
+                 macro avg     0.9420    0.9350    0.9380      1946
+              weighted avg     0.9428    0.9424    0.9422      1946

@@ -1,0 +1,22 @@
+{
+  "products": [
+    {
+      "name": "Mancozeb",
+      "aliases": ["dithane"],
+      "category": "fungicide",
+      "used_for": ["foliar fungal issues", "blight-like disease management", "leaf disease management"]
+    },
+    {
+      "name": "Chlorpyrifos",
+      "aliases": [],
+      "category": "insecticide",
+      "used_for": ["insect pest management"]
+    },
+    {
+      "name": "NPK 20-20-20",
+      "aliases": ["npk"],
+      "category": "fertilizer",
+      "used_for": ["general nutrient support"]
+    }
+  ]
+}

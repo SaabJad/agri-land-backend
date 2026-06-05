@@ -1,0 +1,16 @@
+{
+  "resumed_from": "C:\\Users\\USER\\Desktop\\corn-health-model\\outputs\\run_v4_merge_bcg\\best_model_v4.pt",
+  "initial_val_acc_before_finetune": 0.928117048346056,
+  "best_val_acc_after_finetune": 0.9323579304495335,
+  "test_acc": 0.8962083492914592,
+  "epochs": 3,
+  "batch_size": 4,
+  "learning_rate": 1e-05,
+  "image_size": 224,
+  "boosted_classes": [
+    "Blight",
+    "Common_Rust",
+    "Gray_Leaf_Spot",
+    "Northern_Leaf_Blight"
+  ]
+}

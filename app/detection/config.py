@@ -1,7 +1,7 @@
 # ─────────────────────────────────────
 # DETECTOR SETTINGS
 # ─────────────────────────────────────
-MODEL_PATH           = "app/detection/weights/corn_detector.pt"
+MODEL_PATH           = "ml_models/agri_ai_system/models/detection/corn_detector.pt"
 CONFIDENCE_THRESHOLD = 0.5
 DETECTOR_INPUT_SIZE  = (640, 640)
 

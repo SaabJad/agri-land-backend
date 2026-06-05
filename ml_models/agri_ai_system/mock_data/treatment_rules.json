@@ -1,0 +1,891 @@
+{
+  "symptom": {
+    "Healthy": {
+      "title": "Likely healthy crop condition",
+      "actions": {
+        "default": [
+          "Continue routine field monitoring over the next few days rather than applying immediate treatment.",
+          "Inspect the same area again if the farmer still suspects a problem or if symptoms become more visible.",
+          "Capture a closer image later if new spots, discoloration, or damage appear more clearly."
+        ]
+      },
+      "treatment": {
+        "trigger": "not_needed",
+        "products": [],
+        "instructions": [
+          "No chemical treatment is recommended at this stage unless clear symptoms begin to develop."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Avoid unnecessary fungicide or insecticide application when the crop currently appears healthy."
+        ]
+      },
+      "reasoning_intro": "The model suggested a healthy crop condition and the follow-up answers did not strongly contradict that result."
+    },
+
+    "Common_Rust": {
+      "title": "Suspected Common Rust management",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect several plants across the plot and check whether rust-colored pustules are localized or spreading upward in the canopy.",
+          "Prioritize protection of healthy leaf area if the disease is becoming more visible across multiple plants.",
+          "Reassess the plot again within about 5 to 7 days to check whether disease pressure is increasing."
+        ],
+        "previous_treatment_no_improvement": [
+          "Inspect the plot again and confirm that the visible symptoms are still consistent with Common Rust.",
+          "Reassess whether the previously used product, timing, and application quality were appropriate for this disease.",
+          "Recheck disease spread within about 5 days."
+        ],
+        "previous_treatment_improved": [
+          "Continue close monitoring to see whether the disease remains stable or begins spreading again.",
+          "Avoid immediate retreatment if disease pressure appears reduced after the earlier application."
+        ],
+        "default": [
+          "Inspect multiple plants and monitor whether the disease is spreading through the canopy."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Triazole or strobilurin fungicide group (use a locally approved maize product)",
+          "Example active ingredients depend on local registration"
+        ],
+        "instructions": [
+          "Use a locally approved fungicide only if disease pressure is increasing and healthy leaf area is being lost.",
+          "Apply according to the approved label rate and timing for maize in your country.",
+          "Avoid repeated use of the same mode of action without agronomic justification."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Do not choose a fungicide only from the chatbot output; local agronomic guidance and approved labels should still be followed.",
+          "If the disease is still light and localized, monitoring may be more appropriate than immediate spraying."
+        ]
+      },
+      "reasoning_intro": "The visible pattern is consistent with Common Rust, especially when rust-colored raised pustules and lower-leaf onset are reported."
+    },
+
+    "Gray_Leaf_Spot": {
+      "title": "Suspected Gray Leaf Spot management",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect leaves carefully for rectangular lesions limited by veins and compare lower-canopy and upper-canopy severity.",
+          "Monitor whether the disease remains localized or is moving upward through the canopy."
+        ],
+        "previous_treatment_no_improvement": [
+          "Confirm that lesion shape still matches Gray Leaf Spot rather than another foliar disease.",
+          "Review whether the earlier treatment timing was too late or poorly matched to the disease pressure."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring whether lesion development is slowing after the earlier treatment.",
+          "Avoid immediate retreatment unless fresh lesions continue appearing."
+        ],
+        "default": [
+          "Inspect lesion shape and canopy distribution carefully before choosing any intervention."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Locally approved foliar fungicide for maize leaf diseases",
+          "Specific active ingredient should match local registration"
+        ],
+        "instructions": [
+          "Use fungicide only if lesion pattern is clearly consistent with Gray Leaf Spot and disease pressure is increasing.",
+          "Follow the approved local label for rate, interval, and re-entry timing.",
+          "Protect healthy upper-canopy leaf area if disease continues advancing."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Do not treat aggressively if the lesion pattern does not clearly match Gray Leaf Spot."
+        ]
+      },
+      "reasoning_intro": "The recommendation is based on lesion shape, vein-limited pattern, and canopy distribution, which are key features for Gray Leaf Spot."
+    },
+
+    "Northern_Leaf_Blight": {
+      "title": "Suspected Northern Leaf Blight management",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect the plot for long cigar-shaped lesions and determine whether the disease is progressing upward in the canopy.",
+          "Protect healthy leaf area early if lesions are becoming more frequent and visible across several plants."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reconfirm the lesion pattern because this disease can be confused with other foliar problems.",
+          "Review whether the earlier treatment timing and product choice were suitable for the disease stage."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring whether lesion spread is stabilizing after the earlier intervention.",
+          "Avoid immediate retreatment unless disease pressure is clearly increasing again."
+        ],
+        "default": [
+          "Inspect lesion shape and canopy movement before selecting a treatment decision."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Locally approved fungicide for maize foliar blight management",
+          "Specific product depends on local registration"
+        ],
+        "instructions": [
+          "Use fungicide only after confirming the lesion pattern matches Northern Leaf Blight.",
+          "Apply only according to local approved label rate and timing.",
+          "Do not repeat an ineffective previous program without reviewing product choice and timing."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "This issue can be confused with other foliar diseases, so field confirmation remains important before major intervention."
+        ]
+      },
+      "reasoning_intro": "The recommendation was built around lesion shape, canopy progression, and disease-like field context rather than image output alone."
+    },
+
+    "Blight": {
+      "title": "Suspected blight-type foliar issue management",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect whether the affected tissue is expanding into larger dead or blighted areas across the plot.",
+          "Compare multiple plants to judge whether the issue is isolated or broadly spreading."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reconfirm that the issue is truly a blight-type disease and not another foliar stress or deficiency.",
+          "Review whether the previous disease management choice matched the actual symptom pattern."
+        ],
+        "previous_treatment_improved": [
+          "Monitor symptom progression and avoid unnecessary retreatment if spread appears reduced."
+        ],
+        "default": [
+          "Monitor field spread and confirm symptom type carefully."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Locally approved foliar disease fungicide for maize",
+          "Specific active ingredient depends on local registration"
+        ],
+        "instructions": [
+          "Use chemical control only if the blight pattern is confirmed and disease severity is increasing.",
+          "Apply only at locally approved label rate and interval."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "This class can overlap with other foliar symptom patterns, so confirmation is important."
+        ]
+      },
+      "reasoning_intro": "The visible symptom pattern suggests a blight-type foliar issue, but confirmation remains important because similar damage can overlap with other leaf problems."
+    },
+
+    "Mold": {
+      "title": "Suspected mold-related issue management",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect affected areas closely and confirm whether the visible growth is consistent with mold development rather than surface contamination.",
+          "Assess how widespread the issue is across the plot and whether humidity may be contributing to persistence."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reassess whether the earlier treatment matched the actual problem and whether environmental conditions are still favoring recurrence."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring whether visible mold growth is stabilizing after the previous action."
+        ],
+        "default": [
+          "Monitor spread carefully and confirm the symptom source."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Locally approved fungicide only if the mold-like issue is confirmed as an active disease problem"
+        ],
+        "instructions": [
+          "Do not select treatment until mold-like growth is distinguished from environmental contamination or superficial growth.",
+          "Use local approved label guidance if intervention is needed."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Mold-like appearance should be confirmed carefully because environmental surface growth can sometimes be misleading."
+        ]
+      },
+      "reasoning_intro": "The visible pattern suggests a mold-related problem, but environmental conditions and confirmation are important before action."
+    },
+
+    "Phosphorus_Deficiency": {
+      "title": "Suspected Phosphorus deficiency management",
+      "actions": {
+        "no_previous_treatment": [
+          "Review fertilizer history and phosphorus availability in the soil rather than treating this as a disease problem.",
+          "Inspect whether purple or reddish discoloration is more visible on older leaves and whether the pattern is patchy across the field.",
+          "Check whether cool conditions, root stress, or soil limitations may be reducing nutrient uptake."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reassess whether the earlier action addressed nutrient availability rather than only surface symptoms.",
+          "Check whether the issue is caused by uptake limitation rather than simple nutrient absence."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring whether discoloration is stabilizing after the earlier nutrient-related intervention."
+        ],
+        "default": [
+          "Treat this first as a nutrient-management issue rather than a pathogen problem."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_nutrient_issue",
+        "products": [
+          "Phosphorus fertilizer source chosen according to soil test and local agronomic recommendation"
+        ],
+        "instructions": [
+          "Do not guess the fertilizer rate from the chatbot alone; phosphorus correction should be based on soil condition, fertilizer history, and local agronomic guidance.",
+          "If the issue is due to uptake limitation, correcting root-zone conditions may be as important as adding fertilizer."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Do not use fungicide or insecticide when the issue appears more consistent with nutrient deficiency."
+        ]
+      },
+      "reasoning_intro": "The pattern fits nutrient stress more than an infectious issue, especially when reddish or purple discoloration and field distribution suggest phosphorus-related limitation."
+    },
+
+    "Potassium_Deficiency": {
+      "title": "Suspected Potassium deficiency management",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect older leaves for early edge yellowing or scorching and compare them with younger leaves.",
+          "Review potassium management history before choosing any treatment decision.",
+          "Treat this first as a crop nutrition issue unless field evidence strongly suggests a disease problem."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reassess whether the earlier intervention addressed potassium supply or uptake constraints appropriately.",
+          "Inspect whether the symptom pattern still matches leaf-margin stress rather than foliar disease."
+        ],
+        "previous_treatment_improved": [
+          "Monitor whether leaf-edge symptoms are stabilizing after the earlier nutrient-related correction."
+        ],
+        "default": [
+          "Use field pattern and leaf-margin symptoms to guide the next nutrient-management step."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_nutrient_issue",
+        "products": [
+          "Potassium fertilizer source selected according to soil test and local recommendation"
+        ],
+        "instructions": [
+          "Do not guess the fertilizer rate from the chatbot alone; potassium correction should be based on local agronomic recommendation and field conditions.",
+          "If uptake stress is involved, correcting the field condition may be necessary in addition to fertilizer."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Do not confuse nutrient stress with disease without checking leaf pattern and field distribution carefully."
+        ]
+      },
+      "reasoning_intro": "Leaf-edge symptoms and older-leaf involvement support a potassium-related interpretation more than a pathogen-related one."
+    },
+
+    "Leaf_Beetle": {
+      "title": "Possible pest-related symptom detected",
+      "actions": {
+        "default": [
+          "Inspect the affected plants closely for visible beetles, eggs, or chewing signs.",
+          "Run the insect diagnosis path with a closer image if the farmer believes a pest is directly involved.",
+          "Delay pesticide choice until pest presence is confirmed more clearly."
+        ]
+      },
+      "treatment": {
+        "trigger": "move_to_insect_path",
+        "products": [],
+        "instructions": [
+          "Use the insect diagnosis branch before selecting treatment."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "This output appears pest-related even though it came from the symptom branch."
+        ]
+      },
+      "reasoning_intro": "The symptom output suggests that the visible plant pattern may actually be associated with pest activity rather than a purely foliar symptom."
+    },
+
+    "Red_spider": {
+      "title": "Possible pest-related symptom detected",
+      "actions": {
+        "default": [
+          "Inspect the affected plants closely for fine webbing, speckling, and tiny mites on leaf surfaces.",
+          "Run the insect diagnosis path with a closer image if pest activity is suspected.",
+          "Delay treatment choice until pest presence is confirmed more clearly."
+        ]
+      },
+      "treatment": {
+        "trigger": "move_to_insect_path",
+        "products": [],
+        "instructions": [
+          "Use the insect diagnosis branch before selecting treatment."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "This output appears pest-related even though it came from the symptom branch."
+        ]
+      },
+      "reasoning_intro": "The symptom output suggests a pest-like pattern rather than a purely foliar disease."
+    },
+
+    "sticky_insect": {
+      "title": "Possible pest-related symptom detected",
+      "actions": {
+        "default": [
+          "Inspect for sticky residues, soft-bodied insects, or related pest activity.",
+          "Run the insect diagnosis path with a closer image if possible."
+        ]
+      },
+      "treatment": {
+        "trigger": "move_to_insect_path",
+        "products": [],
+        "instructions": [
+          "Use the insect diagnosis branch before selecting treatment."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "This output appears pest-related even though it came from the symptom branch."
+        ]
+      },
+      "reasoning_intro": "The symptom output suggests pest-associated residue or feeding signs."
+    },
+
+    "yellow_striped_flea_beetle": {
+      "title": "Possible pest-related symptom detected",
+      "actions": {
+        "default": [
+          "Inspect for active beetle presence and feeding marks.",
+          "Run the insect diagnosis path with a closer image if possible."
+        ]
+      },
+      "treatment": {
+        "trigger": "move_to_insect_path",
+        "products": [],
+        "instructions": [
+          "Use the insect diagnosis branch before selecting treatment."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "This output appears pest-related even though it came from the symptom branch."
+        ]
+      },
+      "reasoning_intro": "The symptom output suggests a pest-related feeding pattern rather than a purely disease-driven one."
+    }
+  },
+
+  "insect": {
+    "grasshoper": {
+      "title": "Suspected chewing insect management: grasshoper",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect several plants across the plot and confirm whether fresh chewing damage is still actively increasing.",
+          "Since the crop is still at an important vegetative stage, protect healthy leaf area if feeding pressure is becoming more noticeable.",
+          "Because no previous treatment was reported, first confirm infestation level before deciding whether chemical control is necessary.",
+          "Monitor the plot again within 2 to 3 days so that management can be adjusted based on whether damage is expanding or stabilizing."
+        ],
+        "previous_treatment_no_improvement": [
+          "Inspect several plants again and confirm whether fresh chewing damage is still increasing.",
+          "Because a previous treatment was already applied without clear improvement, reassess whether the selected treatment matched the actual pest and whether the application method was suitable.",
+          "Avoid repeating the same intervention automatically until active feeding pressure is confirmed again.",
+          "Monitor the plot again within 2 to 3 days to decide whether a revised response is needed."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring whether fresh chewing damage is still appearing after the earlier treatment.",
+          "Avoid immediate retreatment unless active insect pressure remains clearly visible."
+        ],
+        "default": [
+          "Inspect active chewing damage and confirm whether pressure is increasing before the next decision."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Use a locally approved insecticide for chewing maize pests if infestation is confirmed and economically important",
+          "Example active ingredient depends on local registration"
+        ],
+        "instructions": [
+          "Do not spray only because the chatbot predicted grasshoper; first confirm active feeding pressure.",
+          "If intervention is justified, follow the local approved label rate, interval, and safety instructions."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Avoid immediate retreatment without confirming that the chewing insect is still actively present.",
+          "If damage is moderate but not rapidly increasing, field monitoring and targeted reassessment may be better than automatic reapplication."
+        ]
+      },
+      "reasoning_intro": "The model and answers support an active chewing-type insect problem because the farmer reported visible insect presence together with leaf-feeding damage."
+    },
+
+    "leaf beetle": {
+      "title": "Suspected chewing insect management: leaf beetle",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect several plants across the plot and confirm whether fresh chewing damage is still actively increasing.",
+          "Since the crop is still at an important vegetative stage, protect healthy leaf area if feeding pressure is becoming more noticeable.",
+          "Because no previous treatment was reported, first confirm infestation level before deciding whether chemical control is necessary.",
+          "Monitor the plot again within 2 to 3 days so that management can be adjusted based on whether damage is expanding or stabilizing."
+        ],
+        "previous_treatment_no_improvement": [
+          "Inspect several plants again and confirm whether fresh chewing damage is still increasing.",
+          "Because a previous treatment was already applied without clear improvement, reassess whether the selected treatment matched the actual pest and whether the application method was suitable.",
+          "Avoid repeating the same intervention automatically until active feeding pressure is confirmed again.",
+          "Monitor the plot again within 2 to 3 days to decide whether a revised response is needed."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring whether fresh chewing damage is still appearing after the earlier treatment.",
+          "Avoid immediate retreatment unless active insect pressure remains clearly visible."
+        ],
+        "default": [
+          "Inspect active chewing damage and confirm whether pressure is increasing before the next decision."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Use a locally approved insecticide for chewing maize pests if infestation is confirmed and economically important",
+          "Example active ingredient depends on local registration"
+        ],
+        "instructions": [
+          "Use field confirmation before treatment.",
+          "Follow the approved local label rate and application timing."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Avoid unnecessary insecticide use if feeding pressure is light and stable."
+        ]
+      },
+      "reasoning_intro": "The model and answers support a chewing-type insect problem because the visible pattern is consistent with leaf feeding."
+    },
+
+    "weevil": {
+      "title": "Suspected chewing insect management: weevil",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect several plants across the plot and confirm whether fresh chewing damage is still actively increasing.",
+          "Since the crop is still at an important vegetative stage, protect healthy leaf area if feeding pressure is becoming more noticeable.",
+          "Because no previous treatment was reported, first confirm infestation level before deciding whether chemical control is necessary.",
+          "Monitor the plot again within 2 to 3 days so that management can be adjusted based on whether damage is expanding or stabilizing."
+        ],
+        "previous_treatment_no_improvement": [
+          "Inspect several plants again and confirm whether fresh chewing damage is still increasing.",
+          "Because a previous treatment was already applied without clear improvement, reassess whether the selected treatment matched the actual pest and whether the application method was suitable.",
+          "Avoid repeating the same intervention automatically until active feeding pressure is confirmed again.",
+          "Monitor the plot again within 2 to 3 days to decide whether a revised response is needed."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring whether fresh chewing damage is still appearing after the earlier treatment.",
+          "Avoid immediate retreatment unless active insect pressure remains clearly visible."
+        ],
+        "default": [
+          "Inspect active chewing damage and confirm whether pressure is increasing before the next decision."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Use a locally approved insecticide for chewing maize pests if infestation is confirmed and economically important",
+          "Example active ingredient depends on local registration"
+        ],
+        "instructions": [
+          "Do not select product or rate blindly; use the approved local label.",
+          "Treatment should follow confirmation of active infestation and economic relevance."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Avoid immediate retreatment without confirming that the chewing insect is still actively present.",
+          "If damage is moderate but not rapidly increasing, field monitoring and targeted reassessment may be better than automatic reapplication."
+        ]
+      },
+      "reasoning_intro": "The model and answers support an active chewing-type insect problem because the farmer reported visible insect presence together with feeding damage."
+    },
+
+    "earwig": {
+      "title": "Suspected chewing insect management: earwig",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect several plants and verify whether the observed damage is fresh and still active.",
+          "If feeding pressure is increasing, prioritize preserving healthy leaf area during the vegetative stage.",
+          "Because no previous treatment was reported, use field confirmation first before deciding whether intervention is necessary."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reassess whether the earlier treatment truly matched the pest and whether damage is still actively increasing.",
+          "Avoid repeating the same action until active insect presence is confirmed again."
+        ],
+        "previous_treatment_improved": [
+          "Monitor whether fresh damage continues after the earlier treatment before deciding on another action."
+        ],
+        "default": [
+          "Inspect active chewing pressure before deciding on intervention."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Use a locally approved insecticide only if active infestation is confirmed and significant"
+        ],
+        "instructions": [
+          "Follow local label directions and avoid treatment if activity is minimal."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Avoid unnecessary treatment if fresh damage is not continuing."
+        ]
+      },
+      "reasoning_intro": "The recommendation focuses on active chewing pressure and whether the observed insect activity is still contributing to plant damage."
+    },
+
+    "aphids": {
+      "title": "Suspected aphid management",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect stems and leaf undersides to determine how concentrated the infestation is.",
+          "Check whether honeydew or sticky residue is present and whether the issue is localized or spreading.",
+          "If infestation remains light, monitoring may be sufficient; if it increases, use a targeted control strategy rather than broad treatment."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reassess whether the earlier product reached the infestation properly and whether colony pressure is still active.",
+          "Check again for honeydew, clustering, and expanding infestation before deciding on another intervention."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring colony pressure and avoid immediate retreatment if infestation is clearly stabilizing."
+        ],
+        "default": [
+          "Use colony density and field spread to guide the next step."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Use a locally approved insecticide for sucking pests if infestation is confirmed and significant",
+          "Specific active ingredient depends on local registration"
+        ],
+        "instructions": [
+          "Treat only if colony pressure is increasing and the infestation is field-relevant.",
+          "Use the approved local label rate and application guidance."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Avoid unnecessary treatment if insect numbers remain low and plant damage is limited."
+        ]
+      },
+      "reasoning_intro": "The model and answers are consistent with a colony-style sucking insect issue, especially when clustering and honeydew-like effects are present."
+    },
+
+    "ants": {
+      "title": "Suspected ant-related insect issue management",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect the plot to determine whether ant activity is directly damaging plants or mainly associated with another pest presence.",
+          "Check whether ant movement is localized or widespread around affected plants.",
+          "Use targeted control only if the activity is clearly contributing to crop damage."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reassess whether the earlier treatment matched the actual source of insect pressure and whether ants are the main issue."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring activity and avoid unnecessary retreatment unless the infestation increases again."
+        ],
+        "default": [
+          "Inspect whether ant activity is directly relevant to crop damage before intervention."
+        ]
+      },
+      "treatment": {
+        "trigger": "only_if_damage_confirmed",
+        "products": [
+          "Use only locally approved treatment if ant activity is clearly linked to crop damage"
+        ],
+        "instructions": [
+          "Do not treat ant presence automatically without confirming it is the actual damaging factor."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Do not assume ant presence alone requires treatment unless it is clearly linked to crop damage."
+        ]
+      },
+      "reasoning_intro": "The recommendation focuses on confirming whether ant activity is truly driving the visible field problem."
+    },
+
+    "red spider": {
+      "title": "Suspected red spider management",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect leaves carefully for fine webbing and tiny moving mites, especially on the underside of leaves and under conditions that make them easier to observe.",
+          "Check whether damage is recent and whether affected areas are expanding.",
+          "If pressure is increasing over the next 3 to 5 days, prepare for a targeted miticide response rather than a generic treatment."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reassess whether the earlier intervention matched mite pressure and whether adequate leaf coverage was achieved, especially on the underside of leaves.",
+          "Confirm that active webbing or mite presence is still visible before repeating treatment.",
+          "Avoid repeating an ineffective intervention without checking whether the product choice and application quality were appropriate."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring whether pest pressure is stabilizing after the previous action.",
+          "Avoid immediate retreatment unless fresh webbing, stippling, or mite activity continues to increase."
+        ],
+        "default": [
+          "Use close inspection and progression of damage to guide the next management step."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Miticide / acaricide selected from locally approved products for maize",
+          "Example active ingredient must match local registration"
+        ],
+        "instructions": [
+          "If mites are confirmed and pressure continues increasing over 3 to 5 days, initiate a targeted miticide program.",
+          "Ensure full leaf coverage, especially the underside of leaves where mites are often concentrated.",
+          "Follow only the locally approved label rate, interval, and safety instructions.",
+          "Do not use fungicide against mites."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Do not rely only on a single observation if the pest is difficult to see directly.",
+          "Avoid using fungicide because it is not an effective treatment for mites."
+        ]
+      },
+      "reasoning_intro": "The recommendation was adapted for a pest that often causes speckling, webbing, and mite-related leaf stress rather than chewing damage."
+    },
+
+    "fall armyworm": {
+      "title": "Suspected Fall Armyworm management",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect the whorl and young central leaves carefully for active feeding, larvae, and frass.",
+          "Check several plants across the plot to estimate whether the infestation is isolated or becoming widespread.",
+          "Monitor the field again within 2 to 3 days because active larval feeding can escalate quickly."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reassess whether the earlier product, timing, and application matched active Fall Armyworm pressure.",
+          "Inspect whorls again for fresh feeding and larvae before deciding on another intervention.",
+          "Avoid repeating the same action blindly if there was no visible improvement."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring whether feeding activity is slowing after the previous treatment.",
+          "Avoid unnecessary retreatment unless fresh larvae or new whorl damage continue appearing."
+        ],
+        "default": [
+          "Inspect for active feeding, larvae, and frass before selecting the next control step."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Use a locally approved insecticide for Fall Armyworm or larval maize pests if infestation is confirmed and economically important"
+        ],
+        "instructions": [
+          "Do not spray only because the chatbot predicted Fall Armyworm; first confirm active larval feeding.",
+          "If intervention is justified, follow the local approved label rate, timing, and safety interval."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Do not repeat treatment automatically without checking whether larvae are still actively present."
+        ]
+      },
+      "reasoning_intro": "The recommendation is based on a likely Fall Armyworm pattern, especially when whorl damage and frass are reported."
+    },
+
+    "corn worm": {
+      "title": "Suspected larval pest management: corn worm",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect ears, silks, or kernels depending on where the visible damage is concentrated.",
+          "Look for fresh feeding, frass, and active larval presence before deciding on intervention.",
+          "Estimate how widespread the infestation is across the plot."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reassess whether the earlier product and timing matched the active larval stage and feeding location.",
+          "Confirm that active feeding is still current before selecting another response."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring whether fresh larval feeding continues after the previous treatment."
+        ],
+        "default": [
+          "Use direct confirmation of larval activity and field spread to guide the next step."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Use a locally approved insecticide for larval maize pests if active feeding is confirmed"
+        ],
+        "instructions": [
+          "Base intervention on active larval presence and field spread.",
+          "Follow the local approved label rate and interval."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Do not apply another treatment without checking that larval activity is still current."
+        ]
+      },
+      "reasoning_intro": "The likely issue is corn worm, so the recommendation focuses on confirming active larval feeding and field spread before intervention."
+    },
+
+    "stem borrer": {
+      "title": "Suspected larval pest management: stem borrer",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect stems and related plant parts for tunneling, dead-heart symptoms, or internal feeding evidence.",
+          "Estimate how many plants appear affected before deciding on intervention.",
+          "Use local guidance if active infestation is confirmed and increasing."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reassess whether the earlier intervention matched the actual pest location and stage of activity.",
+          "Confirm fresh tunneling or active internal feeding before choosing another action."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring whether new symptoms continue to appear after the previous action."
+        ],
+        "default": [
+          "Base the next step on current infestation evidence and how many plants are affected."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Use a locally approved product for stem-boring maize pests only if active infestation is confirmed"
+        ],
+        "instructions": [
+          "Because this pest is associated with internal feeding, correct timing is critical.",
+          "Follow local label directions and avoid repeated ineffective treatment."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Avoid additional intervention without checking that active infestation is still current."
+        ]
+      },
+      "reasoning_intro": "The likely issue is stem borer-type larval activity, so the recommendation focuses on confirming current internal feeding or tunneling pressure."
+    },
+
+    "catterpillar": {
+      "title": "Suspected larval pest management: catterpillar",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect affected plant parts for active larvae, fresh feeding, and recent frass.",
+          "Estimate how widespread the infestation is before choosing intervention.",
+          "Use local guidance if active larval feeding is clearly increasing."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reassess whether the earlier response matched the actual larval stage and feeding pattern.",
+          "Confirm active larval presence again before repeating intervention."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring whether fresh larval feeding persists after the previous action."
+        ],
+        "default": [
+          "Use active larval presence and field spread to guide the next management step."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Use a locally approved insecticide for larval maize pests if active infestation is confirmed"
+        ],
+        "instructions": [
+          "Base intervention on active larval feeding and crop stage.",
+          "Follow local label directions for product rate and interval."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Do not repeat intervention unless active larval damage is still increasing."
+        ]
+      },
+      "reasoning_intro": "The likely issue is a caterpillar-type larval pest, so the recommendation focuses on confirming current feeding activity."
+    },
+
+    "slug": {
+      "title": "Suspected slug management",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect during moist conditions and look for slime trails, feeding marks, and active slug presence.",
+          "Check whether the damage is still increasing or was caused earlier.",
+          "If the issue is active and expanding, use a targeted response rather than a generic treatment."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reassess whether the earlier intervention matched the actual pest and whether slugs are still actively present under current field conditions."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring activity during favorable moist periods before deciding on another action."
+        ],
+        "default": [
+          "Use direct field confirmation and recent damage pattern to guide the next step."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Use a locally approved molluscicide or slug management option only if active slug pressure is confirmed"
+        ],
+        "instructions": [
+          "Base intervention on active slug presence and fresh damage under moist conditions.",
+          "Follow local approved product and label directions."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Do not treat automatically if fresh slug activity is not clearly present."
+        ]
+      },
+      "reasoning_intro": "The recommendation is based on a slug-like damage pattern, which is best confirmed under moist conditions and by direct field observation."
+    },
+
+    "snail": {
+      "title": "Suspected snail management",
+      "actions": {
+        "no_previous_treatment": [
+          "Inspect for shells, active snail presence, and recent feeding marks around affected plants.",
+          "Check whether the issue is localized or affecting a broader part of the plot.",
+          "If damage is still active, use a targeted response based on field confirmation."
+        ],
+        "previous_treatment_no_improvement": [
+          "Reassess whether the earlier intervention matched the actual pest and whether fresh snail activity is still present."
+        ],
+        "previous_treatment_improved": [
+          "Continue monitoring shell presence and fresh feeding before deciding on additional action."
+        ],
+        "default": [
+          "Use direct field confirmation to guide the next management decision."
+        ]
+      },
+      "treatment": {
+        "trigger": "confirmed_and_spreading",
+        "products": [
+          "Use a locally approved molluscicide or snail management option only if active snail pressure is confirmed"
+        ],
+        "instructions": [
+          "Base intervention on active snail presence and fresh feeding evidence.",
+          "Follow local product label directions if treatment is needed."
+        ]
+      },
+      "warnings": {
+        "default": [
+          "Do not treat if the visible damage appears old and fresh snail activity is absent."
+        ]
+      },
+      "reasoning_intro": "The recommendation is based on a snail-like activity pattern, which should be confirmed through direct field observation."
+    }
+  }
+}

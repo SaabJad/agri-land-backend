@@ -1,0 +1,199 @@
+from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
+from typing import Dict, Any
+import json
+
+from app.core.database import get_db
+from app.models import Farm, Plot, User
+from app.schemas.unity import FarmCreateRequest
+from app.services.ai_computation import compute_plot_ai_data
+from app.services.cache_service import invalidate_farm_context_cache
+from app.services.farm_identifier_service import ensure_farm_identifier
+from app.services.unity_payload_service import (
+    build_unity_computed_payload,
+    build_unity_farm_payload,
+    build_unity_full_payload,
+)
+
+router = APIRouter(prefix="/unity/farms", tags=["Unity Farms"])
+
+@router.post("/", status_code=status.HTTP_201_CREATED)
+async def create_unity_farm(
+    request_data: FarmCreateRequest,
+    user_id: int, # Temporary until JWT auth is fully implemented for Unity
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Create a new farm from Unity payload.
+    Validates incoming JSON (Pydantic), stores structured + flexible data.
+    """
+    # Verify user exists
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"User with id {user_id} not found"
+        )
+
+    # 1. Create Farm record
+    farm_data = request_data.farm
+    new_farm = Farm(
+        user_id=user_id,
+        farm_identifier=farm_data.farm_id,
+        name=farm_data.name,
+        width=farm_data.dimensions.width,
+        length=farm_data.dimensions.length,
+        dimension_unit=farm_data.dimensions.unit,
+        default_soil=farm_data.default_soil.model_dump(mode="json"),
+        raw_input_json=request_data.model_dump(by_alias=True, mode="json")
+    )
+
+    if farm_data.location:
+        new_farm.country = farm_data.location.country
+        new_farm.region = farm_data.location.region
+        new_farm.district = farm_data.location.district
+        new_farm.location_lat = farm_data.location.latitude
+        new_farm.location_lng = farm_data.location.longitude
+
+    db.add(new_farm)
+    await db.flush() # flush to get new_farm.id
+    ensure_farm_identifier(new_farm)
+
+    # 2. Create Plot records
+    new_plots = []
+    for plot_data in request_data.plots:
+        new_plot = Plot(
+            farm_id=new_farm.id,
+            external_plot_id=plot_data.plot_id,
+            plot_identifier=plot_data.plot_id,
+            position_x=plot_data.position.x,
+            position_y=plot_data.position.y,
+            position_z=plot_data.position.z,
+            width=plot_data.dimensions.width,
+            length=plot_data.dimensions.length,
+            dimension_unit=plot_data.dimensions.unit,
+            status=plot_data.status or "active",
+            crop_details=plot_data.crop.model_dump(by_alias=True, mode="json")
+        )
+        
+        if plot_data.soil:
+            new_plot.soil_details = plot_data.soil.model_dump(mode="json")
+            
+        db.add(new_plot)
+        new_plots.append(new_plot)
+
+    await db.flush()
+    
+    # Capture IDs before commit to avoid expiration issues
+    plot_response_data = [
+        {"id": p.id, "plot_identifier": p.plot_identifier} 
+        for p in new_plots
+    ]
+    farm_id = new_farm.id
+    farm_identifier = new_farm.farm_identifier
+
+    await db.commit()
+    await invalidate_farm_context_cache(user_id=user_id, farm_id=farm_id)
+
+    # 3. Trigger AI Computation in Background for each Plot
+    for p_data in plot_response_data:
+        background_tasks.add_task(compute_plot_ai_data, p_data["id"])
+
+    # 4. Return Unity-ready response
+    return {
+        "success": True,
+        "message": "Farm and plots created successfully",
+        "farm_id": farm_id,
+        "farm_identifier": farm_identifier,
+        "plots": plot_response_data
+    }
+
+
+@router.get("/")
+async def list_unity_farms(
+    user_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    List all farms and their plots for a specific user.
+    Helpful for retrieving internal IDs (like plot_id) after creation.
+    """
+    result = await db.execute(
+        select(Farm)
+        .options(selectinload(Farm.plots))
+        .where(Farm.user_id == user_id)
+    )
+    farms = result.scalars().all()
+    
+    return [
+        {
+            "farm_id": farm.id,
+            "farm_identifier": farm.farm_identifier,
+            "name": farm.name,
+            "plots": [
+                {
+                    "id": plot.id,
+                    "plot_identifier": plot.plot_identifier
+                } for plot in farm.plots
+            ]
+        } for farm in farms
+    ]
+
+
+async def _get_farm_with_plots(farm_id: int, db: AsyncSession) -> Farm:
+    result = await db.execute(
+        select(Farm)
+        .options(selectinload(Farm.plots))
+        .where(Farm.id == farm_id)
+    )
+    farm = result.scalar_one_or_none()
+
+    if not farm:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Farm with id {farm_id} not found",
+        )
+
+    return farm
+
+
+@router.get("/{farm_id}")
+async def get_unity_farm_layout(
+    farm_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Return Unity-ready structural farm data from the database.
+    Computed AI/agronomy data is intentionally excluded.
+    """
+    farm = await _get_farm_with_plots(farm_id, db)
+    return build_unity_farm_payload(farm)
+
+
+@router.get("/{farm_id}/computed")
+async def get_unity_farm_computed(
+    farm_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Return computed plot data, separate from the Unity structural layout.
+    """
+    farm = await _get_farm_with_plots(farm_id, db)
+    return build_unity_computed_payload(farm)
+
+
+@router.get("/{farm_id}/full")
+async def get_unity_farm_full(
+    farm_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Return structural and computed payloads together for clients that request both.
+    """
+    farm = await _get_farm_with_plots(farm_id, db)
+    return build_unity_full_payload(farm)

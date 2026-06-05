@@ -3,10 +3,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
 from sqlalchemy.orm import selectinload
-import uuid
 
 from app.core.database import get_db
 from app.models import Farm, Plot, User
+from app.services.cache_service import invalidate_farm_context_cache
+from app.services.farm_identifier_service import ensure_farm_identifier
+from app.services.farm_mutation_service import apply_farm_update, apply_plot_update
 from app.schemas import (
     FarmCreate,
     FarmUpdate,
@@ -40,14 +42,22 @@ async def create_farm(
     
     new_farm = Farm(
         user_id=farm_data.user_id,
+        farm_identifier=farm_data.farm_identifier,
         name=farm_data.name,
         location_lat=farm_data.location_lat,
         location_lng=farm_data.location_lng,
-        address=farm_data.address,
-        total_area_sqm=farm_data.total_area_sqm,
+        country=farm_data.country,
+        region=farm_data.region,
+        district=farm_data.district,
+        width=farm_data.width,
+        length=farm_data.length,
+        dimension_unit=farm_data.dimension_unit,
+        default_soil=farm_data.default_soil,
     )
     
     db.add(new_farm)
+    await db.flush()
+    ensure_farm_identifier(new_farm)
     await db.commit()
     await db.refresh(new_farm)
     
@@ -58,6 +68,7 @@ async def create_farm(
         .where(Farm.id == new_farm.id)
     )
     new_farm = result.scalar_one()
+    await invalidate_farm_context_cache(user_id=new_farm.user_id, farm_id=new_farm.id)
     
     return new_farm
 
@@ -101,9 +112,10 @@ async def get_farm(
 
 
 @router.put("/{farm_id}", response_model=FarmResponse)
+@router.patch("/{farm_id}", response_model=FarmResponse)
 async def update_farm(
     farm_id: int,
-    farm_data: FarmCreate,
+    farm_data: FarmUpdate,
     db: AsyncSession = Depends(get_db)
 ):
     """Update farm"""
@@ -121,15 +133,11 @@ async def update_farm(
             detail=f"Farm with id {farm_id} not found"
         )
     
-    # Update fields
-    farm.name = farm_data.name
-    farm.location_lat = farm_data.location_lat
-    farm.location_lng = farm_data.location_lng
-    farm.address = farm_data.address
-    farm.total_area_sqm = farm_data.total_area_sqm
+    apply_farm_update(farm, farm_data.model_dump(exclude_unset=True))
     
     await db.commit()
     await db.refresh(farm)
+    await invalidate_farm_context_cache(user_id=farm.user_id, farm_id=farm.id)
     
     return farm
 
@@ -152,8 +160,11 @@ async def delete_farm(
             detail=f"Farm with id {farm_id} not found"
         )
     
+    cache_user_id = farm.user_id
+    cache_farm_id = farm.id
     await db.delete(farm)
     await db.commit()
+    await invalidate_farm_context_cache(user_id=cache_user_id, farm_id=cache_farm_id)
     
     # Return None for 204 response
     return None
@@ -193,12 +204,14 @@ async def create_plot(
     
     new_plot = Plot(
         farm_id=farm_id,
+        external_plot_id=plot_data.plot_identifier,
         **plot_dict
     )
     
     db.add(new_plot)
     await db.commit()
     await db.refresh(new_plot)
+    await invalidate_farm_context_cache(user_id=farm.user_id, farm_id=farm.id, plot_id=new_plot.id)
     
     return new_plot
 
@@ -242,6 +255,7 @@ async def get_plot(
 
 
 @router.put("/{farm_id}/plots/{plot_id}", response_model=PlotResponse)
+@router.patch("/{farm_id}/plots/{plot_id}", response_model=PlotResponse)
 async def update_plot(
     farm_id: int,
     plot_id: int,
@@ -252,7 +266,9 @@ async def update_plot(
     Update a plot's details.
     """
     result = await db.execute(
-        select(Plot).where(Plot.id == plot_id, Plot.farm_id == farm_id)
+        select(Plot)
+        .options(selectinload(Plot.farm))
+        .where(Plot.id == plot_id, Plot.farm_id == farm_id)
     )
     plot = result.scalar_one_or_none()
     
@@ -262,13 +278,11 @@ async def update_plot(
             detail=f"Plot with id {plot_id} not found in farm {farm_id}"
         )
     
-    # Update only provided fields
-    update_data = plot_data.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(plot, field, value)
+    apply_plot_update(plot, plot_data.model_dump(exclude_unset=True))
     
     await db.commit()
     await db.refresh(plot)
+    await invalidate_farm_context_cache(user_id=plot.farm.user_id if getattr(plot, "farm", None) else None, farm_id=farm_id, plot_id=plot.id)
     
     return plot
 
@@ -283,7 +297,9 @@ async def delete_plot(
     Delete a plot.
     """
     result = await db.execute(
-        select(Plot).where(Plot.id == plot_id, Plot.farm_id == farm_id)
+        select(Plot)
+        .options(selectinload(Plot.farm))
+        .where(Plot.id == plot_id, Plot.farm_id == farm_id)
     )
     plot = result.scalar_one_or_none()
     
@@ -293,7 +309,10 @@ async def delete_plot(
             detail=f"Plot with id {plot_id} not found in farm {farm_id}"
         )
     
+    cache_plot_id = plot.id
+    cache_user_id = plot.farm.user_id if getattr(plot, "farm", None) else None
     await db.delete(plot)
     await db.commit()
+    await invalidate_farm_context_cache(user_id=cache_user_id, farm_id=farm_id, plot_id=cache_plot_id)
     
     return None

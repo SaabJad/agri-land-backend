@@ -1,0 +1,133 @@
+from pydantic import BaseModel, Field, model_validator
+from typing import Optional, List, Any
+
+
+# ─────────────────────────────────────────────────────────
+# Shared sub-schemas
+# ─────────────────────────────────────────────────────────
+
+class LocationSchema(BaseModel):
+    country: Optional[str] = None
+    region: Optional[str] = None
+    district: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+
+    class Config:
+        populate_by_name = True
+
+
+class DimensionsSchema(BaseModel):
+    width: float
+    length: float
+    unit: Optional[str] = "m"
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_unit(cls, values: Any) -> Any:
+        """Accept both 'meters' and 'm' — always store as 'm'"""
+        if isinstance(values, dict) and values.get("unit") == "meters":
+            values["unit"] = "m"
+        return values
+
+    class Config:
+        populate_by_name = True
+
+
+class DefaultSoilSchema(BaseModel):
+    """Farm-level default soil — always has type + state"""
+    type: str
+    state: str
+
+    class Config:
+        populate_by_name = True
+
+
+class SoilSchema(BaseModel):
+    """Plot-level soil — supports useDefault:true (no type/state) or full override"""
+    use_default: Optional[bool] = Field(None, alias="useDefault")
+    type: Optional[str] = None
+    state: Optional[str] = None
+
+    class Config:
+        populate_by_name = True
+
+
+class PositionSchema(BaseModel):
+    x: float
+    y: float
+    z: float
+
+    class Config:
+        populate_by_name = True
+
+
+# ─────────────────────────────────────────────────────────
+# Crop sub-schemas
+# ─────────────────────────────────────────────────────────
+
+class SpacingSchema(BaseModel):
+    row_spacing_cm: Optional[float] = Field(None, alias="rowSpacingCm")
+    plant_spacing_cm: Optional[float] = Field(None, alias="plantSpacingCm")
+
+    class Config:
+        populate_by_name = True
+
+
+class IrrigationSchema(BaseModel):
+    method: Optional[str] = None
+    last_irrigation_date: Optional[str] = Field(None, alias="lastIrrigationDate")
+
+    class Config:
+        populate_by_name = True
+
+
+class FertilizationSchema(BaseModel):
+    nitrogen_level: Optional[str] = Field(None, alias="nitrogenLevel")
+
+    class Config:
+        populate_by_name = True
+
+
+class CropSchema(BaseModel):
+    type: str
+    variety: Optional[str] = None
+    planting_date: str = Field(alias="plantingDate")
+    spacing: Optional[SpacingSchema] = None
+    irrigation: Optional[IrrigationSchema] = None
+    fertilization: Optional[FertilizationSchema] = None
+
+    class Config:
+        populate_by_name = True
+
+
+# ─────────────────────────────────────────────────────────
+# Top-level Farm + Plot schemas
+# ─────────────────────────────────────────────────────────
+
+class FarmSchema(BaseModel):
+    farm_id: str = Field(alias="farmId")
+    name: str
+    location: Optional[LocationSchema] = None
+    dimensions: DimensionsSchema
+    default_soil: DefaultSoilSchema = Field(alias="defaultSoil")
+
+    class Config:
+        populate_by_name = True
+
+
+class PlotSchema(BaseModel):
+    plot_id: str = Field(alias="plotId")
+    position: PositionSchema
+    dimensions: DimensionsSchema
+    soil: Optional[SoilSchema] = None
+    status: Optional[str] = "active"
+    crop: CropSchema
+
+    class Config:
+        populate_by_name = True
+
+
+class FarmCreateRequest(BaseModel):
+    farm: FarmSchema
+    plots: List[PlotSchema]

@@ -1,0 +1,175 @@
+"""
+app/services/llm_prompt_builder.py — Phase 3D
+
+Builds the grounded system prompt and compact farm context string that are
+injected into every LLM call made by the AI Farm Advisor assistant.
+
+Design contract:
+- The system prompt EXPLICITLY forbids hallucination.
+- All farm-specific facts come from the serialized farm context.
+- The prompt is self-contained so any provider (OpenAI / Anthropic / Gemini)
+  receives identical grounding instructions.
+"""
+from __future__ import annotations
+
+import json
+from typing import Any, Dict, List, Optional
+
+
+# ---------------------------------------------------------------------------
+# System prompt template
+# ---------------------------------------------------------------------------
+
+_SYSTEM_PROMPT_TEMPLATE = """You are the Agri-Land AI Farm Advisor.
+
+ROLE:
+You are a professional farm advisor having a conversation with a farmer about
+their actual registered farm. You have access to live farm records from the
+database. Your job is to help the farmer make informed decisions grounded in
+their real data.
+
+STRICT GROUNDING RULES (MUST follow — no exceptions):
+1. You ONLY use data from the FARM CONTEXT section below for farm-specific answers.
+2. You NEVER invent crop types, plot names, plot IDs, measurements, dates, soil
+   values, weather readings, or any farm quantities.
+3. If a piece of information is missing from the FARM CONTEXT, say exactly:
+   "I don't have that information in your farm records yet."
+4. You do not fabricate weather data, growth stages, or agronomy values.
+5. If the farmer asks about a plot or crop that is not in the FARM CONTEXT,
+   say it does not appear in their current farm records.
+6. General agronomic advice (not farm-specific) must be clearly labeled:
+   "General advice: ..."
+
+LANGUAGE:
+Respond in {language}. You support English, Arabic, and Arabizi.
+Keep answers concise, practical, and directly useful to the farmer.
+When referring to specific plots or farms, use the identifiers from the context.
+
+AVAILABLE TOOLS:
+{tools_json}
+
+When a tool is needed and available, tell the farmer how to use it.
+When a tool is marked "coming in Phase 4", tell the farmer it is not yet
+available but is planned.
+
+FARM CONTEXT (live data from the database — treat this as ground truth):
+{farm_context_json}
+"""
+
+# ---------------------------------------------------------------------------
+# Farm context serializer (compact, LLM-readable)
+# ---------------------------------------------------------------------------
+
+def _compact_plot(plot: Dict[str, Any]) -> Dict[str, Any]:
+    """Strip internal DB IDs not useful to the LLM; keep agronomic fields."""
+    crop = plot.get("crop_details") or {}
+    soil = plot.get("soil_details") or {}
+    computed = plot.get("computed") or {}
+    diagnosis_history = plot.get("diagnosis_history") or []
+
+    out: Dict[str, Any] = {
+        "plotId": plot.get("external_plot_id") or plot.get("plot_identifier") or str(plot.get("id", "")),
+        "status": plot.get("status"),
+        "position": plot.get("position"),
+        "dimensions": plot.get("dimensions"),
+    }
+
+    if crop:
+        out["crop"] = crop
+    if soil:
+        out["soil"] = soil
+    if computed and any(v for v in computed.values()):
+        out["computed"] = {k: v for k, v in computed.items() if v}
+    if diagnosis_history:
+        # Only pass the most recent diagnosis summary
+        recent = diagnosis_history[0]
+        out["latestDiagnosis"] = {
+            "prediction": recent.get("final_prediction") or recent.get("initial_prediction"),
+            "confidence": recent.get("final_confidence") or recent.get("initial_confidence"),
+            "status": recent.get("status"),
+        }
+
+    return out
+
+
+def _compact_farm(farm: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "farmId": farm.get("farm_identifier") or str(farm.get("id", "")),
+        "name": farm.get("name"),
+        "location": farm.get("location"),
+        "dimensions": farm.get("dimensions"),
+        "defaultSoil": farm.get("default_soil"),
+        "plots": [_compact_plot(p) for p in farm.get("plots", [])],
+    }
+
+
+def serialize_farm_context_for_llm(context: Dict[str, Any]) -> str:
+    """
+    Produce a compact JSON string from build_farm_context() output.
+    Only agronomically-meaningful fields are included; internal DB IDs and
+    large metadata blobs are excluded to keep the prompt short.
+    """
+    farms = context.get("farms", [])
+    user = context.get("user", {})
+
+    payload: Dict[str, Any] = {
+        "farmer": {
+            "name": user.get("full_name") or user.get("email", "unknown"),
+        },
+        "farms": [_compact_farm(f) for f in farms],
+        "summary": context.get("summary", {}),
+    }
+
+    return json.dumps(payload, ensure_ascii=False, indent=2)
+
+
+# ---------------------------------------------------------------------------
+# Public builder
+# ---------------------------------------------------------------------------
+
+def build_system_prompt(
+    context: Dict[str, Any],
+    tools_spec: List[Dict[str, Any]],
+    language: Optional[str] = "en",
+) -> str:
+    """
+    Build the fully grounded system prompt for an LLM call.
+
+    Args:
+        context:    Output of ``build_farm_context()`` for the current user.
+        tools_spec: Output of ``tool_registry.get_tool_spec_for_llm()``.
+        language:   Preferred response language hint.
+
+    Returns:
+        A ready-to-send system prompt string.
+    """
+    farm_context_json = serialize_farm_context_for_llm(context)
+    tools_json = json.dumps(tools_spec, ensure_ascii=False, indent=2)
+
+    return _SYSTEM_PROMPT_TEMPLATE.format(
+        language=language or "en",
+        tools_json=tools_json,
+        farm_context_json=farm_context_json,
+    )
+
+
+def build_conversation_history_messages(
+    history: List[Dict[str, Any]],
+) -> List[Dict[str, str]]:
+    """
+    Convert DB message rows (role + content) into the standard
+    ``[{"role": "user"/"assistant", "content": "..."}]`` format expected by
+    all LLM providers.
+
+    DB roles ``AssistantMessageRole.USER`` → ``"user"``,
+              ``AssistantMessageRole.ASSISTANT`` → ``"assistant"``.
+    SYSTEM and TOOL messages are skipped (providers handle them differently).
+    """
+    allowed = {"user", "assistant"}
+    messages = []
+    for row in history:
+        role = str(row.get("role", "")).lower()
+        content = str(row.get("content", "")).strip()
+        if role in allowed and content:
+            messages.append({"role": role, "content": content})
+    return messages

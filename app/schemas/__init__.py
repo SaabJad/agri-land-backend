@@ -15,6 +15,28 @@ from app.schemas.farm import (
     PlotUpdate,
     PlotResponse,
 )
+from app.schemas.unity import (
+    FarmCreateRequest,
+    FarmSchema,
+    PlotSchema,
+    LocationSchema,
+    DimensionsSchema,
+    DefaultSoilSchema,
+    SoilSchema,
+    PositionSchema,
+    CropSchema,
+    SpacingSchema,
+    IrrigationSchema,
+    FertilizationSchema,
+)
+from app.schemas.ai import (
+    AssistantChatRequest,
+    AssistantChatResponse,
+    AssistantContextUsed,
+    FarmChatRequest,
+    FarmChatResponse,
+    AIContextScopeResponse,
+)
 
 __all__ = [
     # User schemas
@@ -33,4 +55,24 @@ __all__ = [
     "PlotCreate",
     "PlotUpdate",
     "PlotResponse",
+    # Unity schemas
+    "FarmCreateRequest",
+    "FarmSchema",
+    "PlotSchema",
+    "LocationSchema",
+    "DimensionsSchema",
+    "DefaultSoilSchema",
+    "SoilSchema",
+    "PositionSchema",
+    "CropSchema",
+    "SpacingSchema",
+    "IrrigationSchema",
+    "FertilizationSchema",
+    # AI schemas
+    "AssistantChatRequest",
+    "AssistantChatResponse",
+    "AssistantContextUsed",
+    "FarmChatRequest",
+    "FarmChatResponse",
+    "AIContextScopeResponse",
 ]

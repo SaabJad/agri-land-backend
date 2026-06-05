@@ -61,7 +61,7 @@ async def init_db() -> None:
     """
     async with engine.begin() as conn:
         # Import all models here to ensure they're registered
-        from app.models import user, farm, plot  # noqa: F401
+        from app.models import user, farm, plot, diagnosis  # noqa: F401
         from app.detection import models as detection_models  # noqa: F401
         
         # Create all tables

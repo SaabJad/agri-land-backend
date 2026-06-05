@@ -1,0 +1,20 @@
+{
+  "P01": {
+    "cropType": "maize",
+    "variety": "Hybrid_A",
+    "plantingDate": "2026-03-01",
+    "growthStage": "V6",
+    "daysSincePlanting": 42,
+    "weather": {
+      "tmax": 27.3,
+      "tmin": 16.1,
+      "humidity": 63,
+      "rainfall": 3.2
+    },
+    "agronomy": {
+      "gdd": 12.5,
+      "cumulativeGdd": 410.7
+    },
+    "history": {}
+  }
+}

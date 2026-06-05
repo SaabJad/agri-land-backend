@@ -1,6 +1,7 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 from functools import lru_cache
-from typing import List, Optional
+from typing import Any, List, Optional
 
 
 class Settings(BaseSettings):
@@ -39,6 +40,24 @@ class Settings(BaseSettings):
     AZURE_SPEECH_KEY: Optional[str] = None  # From .env
     AZURE_SPEECH_REGION: Optional[str] = None  # From .env
     ANTHROPIC_API_KEY: Optional[str] = None  # From .env
+    OPENAI_API_KEY: Optional[str] = None  # From .env
+    LLM_PROVIDER: str = "deterministic"   # deterministic | mock | openai | anthropic | gemini
+    LLM_MODEL: str = "mock-farm-assistant"
+    LLM_API_KEY: Optional[str] = None  # From .env
+    GEMINI_API_KEY: Optional[str] = None  # From .env
+    GEMINI_MODEL: str = "gemini-2.0-flash"  # Gemini model name
+    LLM_HISTORY_LIMIT: int = 10  # Number of prior messages to inject into LLM context
+
+    @field_validator("DEBUG", mode="before")
+    @classmethod
+    def parse_debug_value(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in {"true", "1", "yes", "y", "on", "debug"}:
+                return True
+            if normalized in {"false", "0", "no", "n", "off", "release"}:
+                return False
+        return value
     
     class Config:
         env_file = ".env"
