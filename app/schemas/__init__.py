@@ -33,9 +33,11 @@ from app.schemas.ai import (
     AssistantChatRequest,
     AssistantChatResponse,
     AssistantContextUsed,
+    AssistantVoiceChatRequest,
     FarmChatRequest,
     FarmChatResponse,
     AIContextScopeResponse,
+    VoiceLanguage,
 )
 
 __all__ = [
@@ -72,6 +74,8 @@ __all__ = [
     "AssistantChatRequest",
     "AssistantChatResponse",
     "AssistantContextUsed",
+    "AssistantVoiceChatRequest",
+    "VoiceLanguage",
     "FarmChatRequest",
     "FarmChatResponse",
     "AIContextScopeResponse",

@@ -6,7 +6,13 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.schemas.ai import AssistantChatRequest, AssistantChatResponse, FarmChatRequest, FarmChatResponse
+from app.schemas.ai import (
+    AssistantChatRequest,
+    AssistantChatResponse,
+    AssistantVoiceChatRequest,
+    FarmChatRequest,
+    FarmChatResponse,
+)
 from app.services.ai_context_service import AIContextError
 from app.services.ai_router_service import handle_farm_chat_request
 from app.services.assistant_service import handle_assistant_chat_request
@@ -32,6 +38,41 @@ async def assistant_chat(
     """
     try:
         payload = await handle_assistant_chat_request(db=db, request=request)
+    except AIContextError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+    return AssistantChatResponse(**payload)
+
+
+# ---------------------------------------------------------------------------
+# POST /ai/chat/voice — transcript-based voice foundation
+# ---------------------------------------------------------------------------
+
+@router.post("/chat/voice", response_model=AssistantChatResponse)
+async def assistant_chat_voice(
+    request: AssistantVoiceChatRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Send a transcribed voice message to the AI Farm Advisor.
+
+    This is the transcript-based foundation for future real-time voice.
+    Voice uses the same assistant sessions, messages, context, and LLM path
+    as text chat. Lebanese voice uses Arabic transcription semantics while
+    asking the assistant to respond in Lebanese dialect.
+    """
+    chat_request = AssistantChatRequest(
+        user_id=request.user_id,
+        message=request.transcript,
+        language=request.voice_language.value,
+        session_id=request.session_id,
+        farm_id=request.farm_id,
+        plot_id=request.plot_id,
+        voice_language=request.voice_language,
+    )
+
+    try:
+        payload = await handle_assistant_chat_request(db=db, request=chat_request)
     except AIContextError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 

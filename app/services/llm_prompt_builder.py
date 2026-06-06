@@ -41,7 +41,7 @@ STRICT GROUNDING RULES (MUST follow — no exceptions):
    "General advice: ..."
 
 LANGUAGE:
-Respond in {language}. You support English, Arabic, and Arabizi.
+{language_instruction}
 Keep answers concise, practical, and directly useful to the farmer.
 When referring to specific plots or farms, use the identifiers from the context.
 
@@ -145,12 +145,25 @@ def build_system_prompt(
     """
     farm_context_json = serialize_farm_context_for_llm(context)
     tools_json = json.dumps(tools_spec, ensure_ascii=False, indent=2)
+    language_instruction = build_language_instruction(language)
 
     return _SYSTEM_PROMPT_TEMPLATE.format(
-        language=language or "en",
+        language_instruction=language_instruction,
         tools_json=tools_json,
         farm_context_json=farm_context_json,
     )
+
+
+def build_language_instruction(language: Optional[str] = "en") -> str:
+    normalized = (language or "en").strip().lower()
+    if normalized == "ar":
+        return "Respond in Arabic (Modern Standard Arabic)."
+    if normalized == "leb":
+        return (
+            "Respond in Lebanese Arabic dialect as spoken in Lebanon. "
+            "Avoid formal MSA unless necessary."
+        )
+    return "Respond in English."
 
 
 def build_conversation_history_messages(

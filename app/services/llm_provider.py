@@ -115,8 +115,10 @@ async def _call_gemini(
     messages: List[Dict[str, str]],
     context: Dict[str, Any],
 ) -> Optional[LLMProviderResult]:
+    log.info("[llm_provider] Gemini provider path reached")
     api_key = settings.GEMINI_API_KEY
     if not api_key:
+        log.info("[llm_provider] Deterministic fallback will be used because Gemini API key is missing")
         log.warning("[llm_provider] gemini selected but GEMINI_API_KEY not set — falling back to deterministic")
         return None
 
@@ -130,6 +132,7 @@ async def _call_gemini(
         return None
 
     model_name = settings.GEMINI_MODEL or "gemini-2.0-flash"
+    log.info("[llm_provider] Calling Gemini provider with model '%s'", model_name)
 
     try:
         genai.configure(api_key=api_key)
@@ -169,9 +172,11 @@ async def _call_gemini(
         )
         answer = response.text.strip() if hasattr(response, "text") else ""
         if not answer:
+            log.info("[llm_provider] Deterministic fallback will be used because Gemini returned an empty response")
             log.warning("[llm_provider] Gemini returned empty response — falling back")
             return None
 
+        log.info("[llm_provider] Gemini provider returned a response")
         return LLMProviderResult(
             answer=answer,
             provider="gemini",
@@ -180,6 +185,7 @@ async def _call_gemini(
         )
 
     except Exception as exc:
+        log.info("[llm_provider] Deterministic fallback will be used because Gemini call failed")
         log.warning("[llm_provider] Gemini call failed: %s — falling back", exc)
         return None
 
@@ -206,9 +212,11 @@ async def generate_farm_response(
         deterministic reply when this returns ``None``.
     """
     provider = _effective_provider()
+    log.info("[llm_provider] Selected provider: %s", provider)
 
     # Deterministic / mock → skip LLM entirely
     if _is_deterministic(provider):
+        log.info("[llm_provider] Deterministic fallback selected; skipping external LLM call")
         return None
 
     # Build the full message list: system + history + current user message

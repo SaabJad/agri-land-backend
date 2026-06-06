@@ -1,8 +1,15 @@
 from __future__ import annotations
 
+from enum import Enum
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
+
+
+class VoiceLanguage(str, Enum):
+    EN = "en"
+    AR = "ar"
+    LEB = "leb"
 
 
 class FarmChatRequest(BaseModel):
@@ -46,6 +53,7 @@ class AssistantChatRequest(BaseModel):
     farm_id: Optional[int] = None
     plot_id: Optional[int] = None
     diagnosis_type: Optional[str] = "symptom"
+    voice_language: Optional[VoiceLanguage] = None
 
 
 class AssistantContextUsed(BaseModel):
@@ -63,3 +71,12 @@ class AssistantChatResponse(BaseModel):
     context_used: AssistantContextUsed
     requires_image: bool = False
     suggested_actions: List[str] = Field(default_factory=list)
+
+
+class AssistantVoiceChatRequest(BaseModel):
+    user_id: int
+    transcript: str = Field(..., min_length=1)
+    voice_language: VoiceLanguage = VoiceLanguage.EN
+    session_id: Optional[int] = None
+    farm_id: Optional[int] = None
+    plot_id: Optional[int] = None

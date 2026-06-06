@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import logging
 from typing import Any, Dict, List
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -169,6 +170,22 @@ async def test_gemini_api_call_failure_falls_back():
             mock_model.return_value.generate_content_async.side_effect = RuntimeError("API down")
             res = await generate_farm_response("system", [], "user", {})
             assert res is None
+
+
+@pytest.mark.asyncio
+async def test_invalid_gemini_key_falls_back_and_logs(caplog):
+    """If Gemini rejects the configured key, the provider should log and return None."""
+    caplog.set_level(logging.INFO)
+    with patch.object(settings, "LLM_PROVIDER", "gemini"), \
+         patch.object(settings, "GEMINI_API_KEY", "invalid-test-key"):
+        with patch("google.generativeai.GenerativeModel") as mock_model:
+            mock_model.return_value.generate_content_async.side_effect = PermissionError("API key invalid")
+            res = await generate_farm_response("system", [], "user", {})
+
+    assert res is None
+    assert "Selected provider: gemini" in caplog.text
+    assert "Gemini provider path reached" in caplog.text
+    assert "Deterministic fallback will be used because Gemini call failed" in caplog.text
 
 
 # ---------------------------------------------------------------------------

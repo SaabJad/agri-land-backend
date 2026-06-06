@@ -14,12 +14,26 @@ import sys
 from pathlib import Path
 from typing import Optional, Tuple
 
+from app.schemas.ai import VoiceLanguage
+
 _AI_SYSTEM_DIR = Path(__file__).resolve().parents[2] / "ml_models" / "agri_ai_system"
 
 if str(_AI_SYSTEM_DIR) not in sys.path:
     sys.path.insert(0, str(_AI_SYSTEM_DIR))
 
 from core.voice import VoiceAssistant
+
+
+def voice_language_to_transcription_hint(voice_language: VoiceLanguage | str | None) -> str:
+    if voice_language is None:
+        return VoiceLanguage.EN.value
+
+    normalized = voice_language.value if isinstance(voice_language, VoiceLanguage) else str(voice_language).lower()
+    if normalized == VoiceLanguage.LEB.value:
+        return VoiceLanguage.AR.value
+    if normalized in {VoiceLanguage.EN.value, VoiceLanguage.AR.value}:
+        return normalized
+    return VoiceLanguage.EN.value
 
 
 def _missing_transcription_dependencies() -> list[str]:

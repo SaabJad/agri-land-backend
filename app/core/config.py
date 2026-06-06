@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "mock-farm-assistant"
     LLM_API_KEY: Optional[str] = None  # From .env
     GEMINI_API_KEY: Optional[str] = None  # From .env
-    GEMINI_MODEL: str = "gemini-2.0-flash"  # Gemini model name
+    GEMINI_MODEL: str = "gemini-3.5-flash"  # Gemini model name
     LLM_HISTORY_LIMIT: int = 10  # Number of prior messages to inject into LLM context
 
     @field_validator("DEBUG", mode="before")
