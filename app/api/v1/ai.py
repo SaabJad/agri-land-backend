@@ -10,12 +10,15 @@ from app.schemas.ai import (
     AssistantChatRequest,
     AssistantChatResponse,
     AssistantVoiceChatRequest,
+    AssistantVoiceAudioChatResponse,
     FarmChatRequest,
     FarmChatResponse,
+    VoiceLanguage,
 )
 from app.services.ai_context_service import AIContextError
 from app.services.ai_router_service import handle_farm_chat_request
 from app.services.assistant_service import handle_assistant_chat_request
+from app.services.voice_service import transcribe_audio_bytes, voice_language_to_transcription_hint
 
 router = APIRouter(prefix="/ai", tags=["AI"])
 
@@ -77,6 +80,65 @@ async def assistant_chat_voice(
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
     return AssistantChatResponse(**payload)
+
+
+# ---------------------------------------------------------------------------
+# POST /ai/chat/voice/audio — multipart audio voice chat
+# ---------------------------------------------------------------------------
+
+@router.post("/chat/voice/audio", response_model=AssistantVoiceAudioChatResponse)
+async def assistant_chat_voice_audio(
+    user_id: int = Form(...),
+    audio: UploadFile = File(...),
+    voice_language: VoiceLanguage = Form(default=VoiceLanguage.EN),
+    session_id: Optional[int] = Form(default=None),
+    farm_id: Optional[int] = Form(default=None),
+    plot_id: Optional[int] = Form(default=None),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Send an audio voice message to the AI Farm Advisor.
+
+    Audio is transcribed through the existing agri_ai_system Whisper/Speech
+    Recognition adapter, then routed into the same assistant session, context,
+    Gemini, and deterministic fallback path as normal text chat.
+    """
+    audio_bytes = await audio.read()
+    if not audio_bytes:
+        raise HTTPException(status_code=422, detail="Uploaded audio is empty")
+
+    language_hint = voice_language_to_transcription_hint(voice_language)
+    try:
+        transcript = transcribe_audio_bytes(
+            audio_bytes=audio_bytes,
+            filename=audio.filename or "voice-message.wav",
+            language_hint=language_hint,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"Audio transcription failed: {exc}")
+
+    chat_request = AssistantChatRequest(
+        user_id=user_id,
+        message=transcript,
+        language=voice_language.value,
+        session_id=session_id,
+        farm_id=farm_id,
+        plot_id=plot_id,
+        voice_language=voice_language,
+    )
+
+    try:
+        payload = await handle_assistant_chat_request(db=db, request=chat_request)
+    except AIContextError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+    return AssistantVoiceAudioChatResponse(
+        **payload,
+        transcript=transcript,
+        voice_language=voice_language,
+    )
 
 
 # ---------------------------------------------------------------------------

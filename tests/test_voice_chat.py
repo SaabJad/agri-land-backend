@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 from unittest.mock import patch
 
 from fastapi import FastAPI
@@ -219,11 +220,186 @@ def test_voice_endpoint_uses_existing_assistant_session():
     assert not any(isinstance(obj, AssistantSession) for obj in db.added)
 
 
+def test_audio_voice_endpoint_exists():
+    route_paths = [route.path for route in ai_router.routes]
+    assert "/ai/chat/voice/audio" in route_paths
+
+
+def test_english_audio_voice_chat_transcribes_and_uses_assistant_flow():
+    db = make_db()
+
+    with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="What crops do I have?") as mock_transcribe:
+        with patch("app.services.llm_provider.generate_farm_response") as mock_generate:
+            mock_generate.return_value = None
+            with make_client(db) as client:
+                response = client.post(
+                    "/api/v1/ai/chat/voice/audio",
+                    data={"user_id": "1", "voice_language": "en"},
+                    files={"audio": ("question.wav", io.BytesIO(b"fake wav"), "audio/wav")},
+                )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["transcript"] == "What crops do I have?"
+    assert payload["voice_language"] == "en"
+    assert payload["session_id"] == 100
+    assert "maize in plot P01" in payload["answer"]
+    mock_transcribe.assert_called_once()
+    assert mock_transcribe.call_args.kwargs["language_hint"] == "en"
+    user_message = next(obj for obj in db.added if isinstance(obj, AssistantMessage) and obj.content == "What crops do I have?")
+    assert user_message.language == "en"
+
+
+def test_arabic_audio_voice_chat_uses_arabic_transcription_hint():
+    db = make_db()
+
+    async def fake_generate_farm_response(system_prompt, conversation_history, user_message, context):
+        assert "Respond in Arabic (Modern Standard Arabic)." in system_prompt
+        return LLMProviderResult(answer="Arabic answer", provider="gemini", model="gemini-3.5-flash")
+
+    with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="ما هي محاصيلي؟") as mock_transcribe:
+        with patch("app.services.llm_provider.generate_farm_response", side_effect=fake_generate_farm_response):
+            with make_client(db) as client:
+                response = client.post(
+                    "/api/v1/ai/chat/voice/audio",
+                    data={"user_id": "1", "voice_language": "ar"},
+                    files={"audio": ("question.wav", io.BytesIO(b"fake wav"), "audio/wav")},
+                )
+
+    assert response.status_code == 200
+    assert response.json()["answer"] == "Arabic answer"
+    assert response.json()["voice_language"] == "ar"
+    assert mock_transcribe.call_args.kwargs["language_hint"] == "ar"
+
+
+def test_lebanese_audio_voice_chat_uses_arabic_transcription_and_lebanese_output():
+    db = make_db()
+
+    async def fake_generate_farm_response(system_prompt, conversation_history, user_message, context):
+        assert "Respond in Lebanese Arabic dialect as spoken in Lebanon." in system_prompt
+        assert "Avoid formal MSA unless necessary." in system_prompt
+        assert user_message == "شو لازم ازرع بهالأرض؟"
+        return LLMProviderResult(answer="Lebanese answer", provider="gemini", model="gemini-3.5-flash")
+
+    with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="شو لازم ازرع بهالأرض؟") as mock_transcribe:
+        with patch("app.services.llm_provider.generate_farm_response", side_effect=fake_generate_farm_response):
+            with make_client(db) as client:
+                response = client.post(
+                    "/api/v1/ai/chat/voice/audio",
+                    data={"user_id": "1", "voice_language": "leb"},
+                    files={"audio": ("question.wav", io.BytesIO(b"fake wav"), "audio/wav")},
+                )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["transcript"] == "شو لازم ازرع بهالأرض؟"
+    assert payload["answer"] == "Lebanese answer"
+    assert payload["voice_language"] == "leb"
+    assert mock_transcribe.call_args.kwargs["language_hint"] == "ar"
+    session = next(obj for obj in db.added if isinstance(obj, AssistantSession))
+    assert session.metadata_json["voice_language"] == "leb"
+
+
+def test_audio_voice_whisper_failure_returns_clean_error():
+    db = make_db()
+
+    with patch("app.api.v1.ai.transcribe_audio_bytes", side_effect=RuntimeError("Whisper failed")):
+        with make_client(db) as client:
+            response = client.post(
+                "/api/v1/ai/chat/voice/audio",
+                data={"user_id": "1", "voice_language": "en"},
+                files={"audio": ("question.wav", io.BytesIO(b"fake wav"), "audio/wav")},
+            )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Whisper failed"
+    assert db.added == []
+
+
+def test_audio_voice_gemini_failure_falls_back():
+    db = make_db()
+
+    async def fake_generate_farm_response(*args, **kwargs):
+        return None
+
+    with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="What crops do I have?"):
+        with patch("app.services.llm_provider.generate_farm_response", side_effect=fake_generate_farm_response):
+            with make_client(db) as client:
+                response = client.post(
+                    "/api/v1/ai/chat/voice/audio",
+                    data={"user_id": "1", "voice_language": "en"},
+                    files={"audio": ("question.wav", io.BytesIO(b"fake wav"), "audio/wav")},
+                )
+
+    assert response.status_code == 200
+    assert "maize in plot P01" in response.json()["answer"]
+
+
+def test_audio_voice_endpoint_uses_existing_assistant_session():
+    existing_session = AssistantSession(id=50, user_id=1, title="Voice Session", metadata_json={})
+    db = make_db(existing_session=existing_session)
+
+    with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="What crops do I have?"):
+        with patch("app.services.llm_provider.generate_farm_response") as mock_generate:
+            mock_generate.return_value = None
+            with make_client(db) as client:
+                response = client.post(
+                    "/api/v1/ai/chat/voice/audio",
+                    data={"user_id": "1", "session_id": "50", "voice_language": "leb"},
+                    files={"audio": ("question.wav", io.BytesIO(b"fake wav"), "audio/wav")},
+                )
+
+    assert response.status_code == 200
+    assert response.json()["session_id"] == 50
+    assert existing_session.metadata_json["voice_language"] == "leb"
+    assert not any(isinstance(obj, AssistantSession) for obj in db.added)
+
+
+def test_existing_chat_endpoint_still_works():
+    db = make_db()
+
+    with patch("app.services.llm_provider.generate_farm_response") as mock_generate:
+        mock_generate.return_value = None
+        with make_client(db) as client:
+            response = client.post(
+                "/api/v1/ai/chat",
+                json={"user_id": 1, "message": "What crops do I have?", "language": "en"},
+            )
+
+    assert response.status_code == 200
+    assert "maize in plot P01" in response.json()["answer"]
+
+
+def test_existing_image_endpoint_still_works():
+    db = make_db()
+    mock_diagnosis = {
+        "status": "success",
+        "label": "Northern_Leaf_Blight",
+        "confidence": 0.87,
+        "type": "symptom",
+        "mocked": True,
+    }
+
+    with patch("app.services.assistant_tools.try_run_diagnosis", return_value=mock_diagnosis):
+        with patch("app.services.llm_provider.generate_farm_response") as mock_generate:
+            mock_generate.return_value = None
+            with make_client(db) as client:
+                response = client.post(
+                    "/api/v1/ai/chat/image",
+                    data={"user_id": "1", "message": "Diagnose this maize disease", "diagnosis_type": "symptom"},
+                    files={"image": ("leaf.jpg", io.BytesIO(b"fake image"), "image/jpeg")},
+                )
+
+    assert response.status_code == 200
+    assert "Northern_Leaf_Blight" in response.json()["answer"]
+
+
 def test_existing_chat_and_image_routes_still_registered():
     route_paths = [route.path for route in ai_router.routes]
     assert "/ai/chat" in route_paths
     assert "/ai/chat/image" in route_paths
     assert "/ai/chat/voice" in route_paths
+    assert "/ai/chat/voice/audio" in route_paths
 
 
 def test_voice_language_transcription_hints():

@@ -73,6 +73,11 @@ class AssistantChatResponse(BaseModel):
     suggested_actions: List[str] = Field(default_factory=list)
 
 
+class AssistantVoiceAudioChatResponse(AssistantChatResponse):
+    transcript: str
+    voice_language: VoiceLanguage
+
+
 class AssistantVoiceChatRequest(BaseModel):
     user_id: int
     transcript: str = Field(..., min_length=1)
