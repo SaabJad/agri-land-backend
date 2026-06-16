@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import logging
 from typing import Optional
 from urllib.parse import quote as _urlquote
 
@@ -8,6 +9,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.schemas.ai import (
     AssistantChatRequest,
@@ -24,6 +26,7 @@ from app.services.assistant_service import handle_assistant_chat_request
 from app.services.voice_service import transcribe_audio_bytes, voice_language_to_transcription_hint
 
 router = APIRouter(prefix="/ai", tags=["AI"])
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -163,6 +166,18 @@ _GTTS_LANG_MAP: dict[VoiceLanguage, str] = {
 _HEADER_SAFE = "".join(chr(c) for c in range(0x20, 0x7F))
 
 
+def strip_markdown(text: str) -> str:
+    import re
+    text = re.sub(r'#{1,6}\s*', '', text)
+    text = re.sub(r'\*{1,3}([^*]+)\*{1,3}', r'\1', text)
+    text = re.sub(r'`[^`]+`', '', text)
+    text = re.sub(r'^\s*[\*\-]\s+', '', text, flags=re.MULTILINE)
+    text = re.sub(r'\n{2,}', '. ', text)
+    text = re.sub(r'\n', ', ', text)
+    text = re.sub(r'\s{2,}', ' ', text)
+    return text.strip()
+
+
 @router.post("/chat/voice/audio/speak")
 async def assistant_chat_voice_audio_speak(
     user_id: int = Form(...),
@@ -241,12 +256,51 @@ async def assistant_chat_voice_audio_speak(
     answer: str = payload["answer"]
     session_id_out: str = str(payload["session_id"])
 
-    # --- Convert answer to speech with gTTS ---
-    gtts_lang = _GTTS_LANG_MAP.get(voice_language, "en")
-    audio_buffer = io.BytesIO()
-    tts = gTTS(text=answer, lang=gtts_lang)
-    tts.write_to_fp(audio_buffer)
-    audio_buffer.seek(0)
+    # --- Convert answer to speech ---
+    clean_answer = strip_markdown(answer)
+    audio_buffer = None
+
+    if settings.ELEVENLABS_API_KEY:
+        try:
+            from elevenlabs.client import ElevenLabs
+            from elevenlabs import VoiceSettings
+
+            client = ElevenLabs(api_key=settings.ELEVENLABS_API_KEY)
+
+            # Voice ID map by language
+            VOICE_ID_MAP = {
+                "en": "e0kBCN6KP30USsCwnSlg",  # English (en)
+                "ar": "pO3ZuaXj0mFWxTrn1tPt",  # Arabic (ar)
+                "leb": "IYnFszSKzmym2OstwHS0", # Lebanese (leb)
+            }
+            lang_key = voice_language.value if hasattr(voice_language, "value") else voice_language
+            voice_id = VOICE_ID_MAP.get(lang_key, VOICE_ID_MAP["en"])
+
+            audio_generator = client.text_to_speech.convert(
+                voice_id=voice_id,
+                text=clean_answer,
+                model_id="eleven_multilingual_v2",
+                voice_settings=VoiceSettings(
+                    stability=0.5,
+                    similarity_boost=0.75,
+                    style=0.3,
+                    use_speaker_boost=True,
+                ),
+            )
+
+            audio_bytes = b"".join(audio_generator)
+            audio_buffer = io.BytesIO(audio_bytes)
+            audio_buffer.seek(0)
+        except Exception as e:
+            logger.warning(f"ElevenLabs TTS failed, falling back to gTTS: {e}")
+
+    if audio_buffer is None:
+        # --- Fallback: Convert answer to speech with gTTS ---
+        gtts_lang = _GTTS_LANG_MAP.get(voice_language, "en")
+        audio_buffer = io.BytesIO()
+        tts = gTTS(text=clean_answer, lang=gtts_lang)
+        tts.write_to_fp(audio_buffer)
+        audio_buffer.seek(0)
 
     return StreamingResponse(
         audio_buffer,

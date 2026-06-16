@@ -615,3 +615,112 @@ def test_lebanese_current_crops_returns_lebanese():
     assert "Your current crops" not in reply["answer"]
     assert "I found" not in reply["answer"]
     assert "مزرعة" in reply["answer"] or "F001" in reply["answer"]
+
+
+def test_strip_markdown_helper():
+    from app.api.v1.ai import strip_markdown
+    text = "### Header\n* Bold text * with `code block` and - list item.\n\nNew paragraph."
+    cleaned = strip_markdown(text)
+    assert "Header" in cleaned
+    assert "Bold text" in cleaned
+    assert "code block" not in cleaned
+    assert "list item" in cleaned
+
+
+def test_speak_endpoint_with_elevenlabs_success():
+    db = make_db()
+    fake_mp3 = b"elevenlabs-mp3-stream"
+    
+    class FakeTextToSpeech:
+        def convert(self, voice_id, text, model_id, voice_settings):
+            assert voice_id == "e0kBCN6KP30USsCwnSlg"
+            assert model_id == "eleven_multilingual_v2"
+            assert "maize in plot P01" in text
+            return [fake_mp3]
+
+    class FakeElevenLabs:
+        def __init__(self, api_key):
+            assert api_key == "mock-elevenlabs-key"
+            self.text_to_speech = FakeTextToSpeech()
+
+    from app.core.config import settings
+
+    with patch.object(settings, "ELEVENLABS_API_KEY", "mock-elevenlabs-key"):
+        with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="What crops do I have?"):
+            with patch("app.services.llm_provider.generate_farm_response", return_value=None):
+                with patch("elevenlabs.client.ElevenLabs", FakeElevenLabs):
+                    with make_client(db) as client:
+                        response = client.post(
+                            "/api/v1/ai/chat/voice/audio/speak",
+                            data={"user_id": "1", "voice_language": "en"},
+                            files={"audio": ("q.wav", io.BytesIO(b"fake wav"), "audio/wav")},
+                        )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/mpeg"
+    assert response.headers["x-transcript"] == "What crops do I have?"
+    assert response.headers["x-session-id"] == "100"
+    assert response.content == fake_mp3
+
+
+def test_speak_endpoint_with_elevenlabs_lebanese_voice_id():
+    db = make_db()
+    fake_mp3 = b"elevenlabs-mp3-leb-stream"
+    
+    class FakeTextToSpeech:
+        def convert(self, voice_id, text, model_id, voice_settings):
+            assert voice_id == "IYnFszSKzmym2OstwHS0"
+            return [fake_mp3]
+
+    class FakeElevenLabs:
+        def __init__(self, api_key):
+            self.text_to_speech = FakeTextToSpeech()
+
+    from app.core.config import settings
+    from urllib.parse import quote as _urlquote
+
+    with patch.object(settings, "ELEVENLABS_API_KEY", "mock-elevenlabs-key"):
+        with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="شو لازم ازرع بهالأرض؟"):
+            with patch("app.services.llm_provider.generate_farm_response", return_value=None):
+                with patch("elevenlabs.client.ElevenLabs", FakeElevenLabs):
+                    with make_client(db) as client:
+                        response = client.post(
+                            "/api/v1/ai/chat/voice/audio/speak",
+                            data={"user_id": "1", "voice_language": "leb"},
+                            files={"audio": ("q.wav", io.BytesIO(b"fake wav"), "audio/wav")},
+                        )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/mpeg"
+    expected_header = _urlquote("شو لازم ازرع بهالأرض؟", safe="".join(chr(c) for c in range(0x20, 0x7F)))
+    assert response.headers["x-transcript"] == expected_header
+    assert response.content == fake_mp3
+
+
+def test_speak_endpoint_with_elevenlabs_failure_falls_back():
+    db = make_db()
+    fake_mp3 = b"ID3\x00fake-gtts-mp3-payload"
+    fake_gtts = _make_fake_gtts_module(fake_mp3)
+
+    class FakeElevenLabs:
+        def __init__(self, api_key):
+            raise RuntimeError("API quota exceeded")
+
+    from app.core.config import settings
+
+    with patch.object(settings, "ELEVENLABS_API_KEY", "mock-elevenlabs-key"):
+        with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="What crops do I have?"):
+            with patch("app.services.llm_provider.generate_farm_response", return_value=None):
+                with patch("elevenlabs.client.ElevenLabs", FakeElevenLabs):
+                    with patch.dict(sys.modules, {"gtts": fake_gtts}):
+                        with make_client(db) as client:
+                            response = client.post(
+                                "/api/v1/ai/chat/voice/audio/speak",
+                                data={"user_id": "1", "voice_language": "en"},
+                                files={"audio": ("q.wav", io.BytesIO(b"fake wav"), "audio/wav")},
+                            )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/mpeg"
+    assert response.content == fake_mp3
+
