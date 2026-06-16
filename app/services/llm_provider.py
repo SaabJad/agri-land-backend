@@ -7,9 +7,7 @@ Supported providers (set via LLM_PROVIDER in .env):
   - deterministic  — no LLM call; returns None so assistant_service uses its
                      grounded deterministic reply (default, safe)
   - mock           — backward-compatible alias for deterministic
-  - openai         — delegates to existing LLMClient OpenAI path
-  - anthropic      — delegates to existing LLMClient Anthropic path
-  - gemini         — Google Generative AI (google-generativeai package,
+  - gemini         — Google Generative AI (google-genai package,
                      lazy import; gracefully falls back if missing/key absent)
 
 INVARIANT: This module never raises an exception to the caller.
@@ -34,7 +32,7 @@ log = logging.getLogger(__name__)
 @dataclass
 class LLMProviderResult:
     answer: str
-    provider: str           # "deterministic" | "openai" | "anthropic" | "gemini"
+    provider: str           # "deterministic" | "gemini"
     model: str
     mocked: bool = False
     fallback_reason: Optional[str] = None
@@ -54,61 +52,7 @@ def _effective_provider() -> str:
 
 
 # ---------------------------------------------------------------------------
-# OpenAI path  (reuses existing LLMClient)
-# ---------------------------------------------------------------------------
-
-async def _call_openai(
-    messages: List[Dict[str, str]],
-    context: Dict[str, Any],
-) -> Optional[LLMProviderResult]:
-    api_key = settings.LLM_API_KEY or settings.OPENAI_API_KEY
-    if not api_key:
-        log.warning("[llm_provider] openai selected but no API key found — falling back to deterministic")
-        return None
-    try:
-        from app.services.llm_client import LLMClient
-        client = LLMClient(provider="openai", api_key=api_key, model=settings.LLM_MODEL)
-        raw = await client._generate_openai_response(messages)
-        return LLMProviderResult(
-            answer=raw["text"],
-            provider="openai",
-            model=raw.get("model", settings.LLM_MODEL),
-            mocked=False,
-        )
-    except Exception as exc:
-        log.warning("[llm_provider] OpenAI call failed: %s — falling back", exc)
-        return None
-
-
-# ---------------------------------------------------------------------------
-# Anthropic path  (reuses existing LLMClient)
-# ---------------------------------------------------------------------------
-
-async def _call_anthropic(
-    messages: List[Dict[str, str]],
-    context: Dict[str, Any],
-) -> Optional[LLMProviderResult]:
-    api_key = settings.LLM_API_KEY or settings.ANTHROPIC_API_KEY
-    if not api_key:
-        log.warning("[llm_provider] anthropic selected but no API key found — falling back to deterministic")
-        return None
-    try:
-        from app.services.llm_client import LLMClient
-        client = LLMClient(provider="anthropic", api_key=api_key, model=settings.LLM_MODEL)
-        raw = await client._generate_anthropic_response(messages)
-        return LLMProviderResult(
-            answer=raw["text"],
-            provider="anthropic",
-            model=raw.get("model", settings.LLM_MODEL),
-            mocked=False,
-        )
-    except Exception as exc:
-        log.warning("[llm_provider] Anthropic call failed: %s — falling back", exc)
-        return None
-
-
-# ---------------------------------------------------------------------------
-# Gemini path  (google-generativeai, lazy import)
+# Gemini path  (google-genai, lazy import)
 # ---------------------------------------------------------------------------
 
 async def _call_gemini(
@@ -118,16 +62,16 @@ async def _call_gemini(
     log.info("[llm_provider] Gemini provider path reached")
     api_key = settings.GEMINI_API_KEY
     if not api_key:
-        log.info("[llm_provider] Deterministic fallback will be used because Gemini API key is missing")
         log.warning("[llm_provider] gemini selected but GEMINI_API_KEY not set — falling back to deterministic")
         return None
 
     try:
-        import google.generativeai as genai  # type: ignore[import]
+        from google import genai                     # google-genai package
+        from google.genai import types as gentypes
     except ImportError:
         log.warning(
-            "[llm_provider] google-generativeai not installed "
-            "(pip install google-generativeai) — falling back to deterministic"
+            "[llm_provider] google-genai not installed "
+            "(pip install google-genai) — falling back to deterministic"
         )
         return None
 
@@ -135,7 +79,7 @@ async def _call_gemini(
     log.info("[llm_provider] Calling Gemini provider with model '%s'", model_name)
 
     try:
-        genai.configure(api_key=api_key)
+        client = genai.Client(api_key=api_key)
 
         # Convert messages to Gemini format:
         # system → prepend to first user message; others → contents list
@@ -162,18 +106,18 @@ async def _call_gemini(
             # No user message yet — create one carrying the system prompt
             contents = [{"role": "user", "parts": [{"text": "\n\n".join(system_parts)}]}]
 
-        model = genai.GenerativeModel(model_name)
-        response = await model.generate_content_async(
-            contents,
-            generation_config=genai.types.GenerationConfig(
+        response = await client.aio.models.generate_content(
+            model=model_name,
+            contents=contents,
+            config=gentypes.GenerateContentConfig(
                 temperature=0.2,
-                max_output_tokens=600,
+                max_output_tokens=1200,
             ),
         )
-        answer = response.text.strip() if hasattr(response, "text") else ""
+
+        answer = response.text.strip() if response.text else ""
         if not answer:
-            log.info("[llm_provider] Deterministic fallback will be used because Gemini returned an empty response")
-            log.warning("[llm_provider] Gemini returned empty response — falling back")
+            log.warning("[llm_provider] Gemini returned empty response — falling back to deterministic")
             return None
 
         log.info("[llm_provider] Gemini provider returned a response")
@@ -185,8 +129,7 @@ async def _call_gemini(
         )
 
     except Exception as exc:
-        log.info("[llm_provider] Deterministic fallback will be used because Gemini call failed")
-        log.warning("[llm_provider] Gemini call failed: %s — falling back", exc)
+        log.warning("[llm_provider] Gemini call failed: %s — falling back to deterministic", exc)
         return None
 
 
@@ -225,12 +168,6 @@ async def generate_farm_response(
         + conversation_history
         + [{"role": "user", "content": user_message}]
     )
-
-    if provider == "openai":
-        return await _call_openai(messages, context)
-
-    if provider == "anthropic":
-        return await _call_anthropic(messages, context)
 
     if provider == "gemini":
         return await _call_gemini(messages, context)

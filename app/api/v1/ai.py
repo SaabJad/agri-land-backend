@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import io
 from typing import Optional
+from urllib.parse import quote as _urlquote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -138,6 +141,123 @@ async def assistant_chat_voice_audio(
         **payload,
         transcript=transcript,
         voice_language=voice_language,
+    )
+
+
+# ---------------------------------------------------------------------------
+# POST /ai/chat/voice/audio/speak — audio in → transcript → AI → audio out
+# ---------------------------------------------------------------------------
+
+# gTTS lang codes: en→"en", ar→"ar", leb→"ar" (Lebanese uses Arabic TTS)
+_GTTS_LANG_MAP: dict[VoiceLanguage, str] = {
+    VoiceLanguage.EN: "en",
+    VoiceLanguage.AR: "ar",
+    VoiceLanguage.LEB: "ar",
+}
+
+# HTTP headers must be latin-1 encodable.  Percent-encode everything outside
+# printable ASCII so non-Latin transcripts (Arabic, etc.) are transmitted safely.
+# All printable ASCII codepoints (0x20-0x7E) are kept as-is so English text
+# passes through unchanged and existing tests that assert exact header values
+# continue to work.
+_HEADER_SAFE = "".join(chr(c) for c in range(0x20, 0x7F))
+
+
+@router.post("/chat/voice/audio/speak")
+async def assistant_chat_voice_audio_speak(
+    user_id: int = Form(...),
+    audio: UploadFile = File(...),
+    voice_language: VoiceLanguage = Form(default=VoiceLanguage.EN),
+    session_id: Optional[int] = Form(default=None),
+    farm_id: Optional[int] = Form(default=None),
+    plot_id: Optional[int] = Form(default=None),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Full voice round-trip: audio in → transcript → AI answer → audio out.
+
+    Runs the identical pipeline as ``POST /chat/voice/audio`` (transcribe → AI
+    assistant), then converts the answer text to speech via gTTS and returns an
+    ``audio/mpeg`` :class:`~fastapi.responses.StreamingResponse`.
+
+    Response headers
+    ----------------
+    - ``X-Transcript``  — the transcribed text of the uploaded audio.
+    - ``X-Session-Id``  — the assistant session ID used for this conversation.
+
+    Language → TTS mapping
+    ----------------------
+    - ``en``  → ``"en"`` (English)
+    - ``ar``  → ``"ar"`` (Arabic)
+    - ``leb`` → ``"ar"`` (Lebanese uses Arabic TTS engine)
+
+    Requires **gTTS** to be installed (``pip install gTTS``).  If the package
+    is absent the endpoint returns ``503`` with install instructions.
+    """
+    # --- Verify gTTS is available before touching the audio ---
+    try:
+        from gtts import gTTS
+    except ImportError:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Text-to-speech is unavailable: gTTS is not installed. "
+                "Install it with: pip install gTTS"
+            ),
+        )
+
+    # --- Read & transcribe audio ---
+    audio_bytes = await audio.read()
+    if not audio_bytes:
+        raise HTTPException(status_code=422, detail="Uploaded audio is empty")
+
+    language_hint = voice_language_to_transcription_hint(voice_language)
+    try:
+        transcript = transcribe_audio_bytes(
+            audio_bytes=audio_bytes,
+            filename=audio.filename or "voice-message.wav",
+            language_hint=language_hint,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"Audio transcription failed: {exc}")
+
+    # --- AI answer (same pipeline as /audio) ---
+    chat_request = AssistantChatRequest(
+        user_id=user_id,
+        message=transcript,
+        language=voice_language.value,
+        session_id=session_id,
+        farm_id=farm_id,
+        plot_id=plot_id,
+        voice_language=voice_language,
+    )
+    try:
+        payload = await handle_assistant_chat_request(db=db, request=chat_request)
+    except AIContextError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+    answer: str = payload["answer"]
+    session_id_out: str = str(payload["session_id"])
+
+    # --- Convert answer to speech with gTTS ---
+    gtts_lang = _GTTS_LANG_MAP.get(voice_language, "en")
+    audio_buffer = io.BytesIO()
+    tts = gTTS(text=answer, lang=gtts_lang)
+    tts.write_to_fp(audio_buffer)
+    audio_buffer.seek(0)
+
+    return StreamingResponse(
+        audio_buffer,
+        media_type="audio/mpeg",
+        headers={
+            # HTTP headers must be latin-1 encodable. Percent-encode everything
+            # outside printable ASCII (Arabic, CJK, etc.) so non-Latin transcripts
+            # are transmitted safely. ASCII text is kept as-is.
+            "X-Transcript": _urlquote(transcript, safe=_HEADER_SAFE),
+            "X-Session-Id": session_id_out,
+        },
     )
 
 

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agri-Land Voice Tester</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0f1a0f;
+    color: #d4e8c2;
+    font-family: 'Courier New', monospace;
+    min-height: 100vh;
+    padding: 2rem;
+  }
+
+  h1 {
+    font-size: 1.1rem;
+    font-weight: normal;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #6abf4b;
+    margin-bottom: 0.25rem;
+  }
+
+  .subtitle {
+    font-size: 0.75rem;
+    color: #4a6e3a;
+    letter-spacing: 0.1em;
+    margin-bottom: 2rem;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    max-width: 860px;
+  }
+
+  .card {
+    background: #162016;
+    border: 1px solid #2a3d2a;
+    padding: 1.25rem;
+  }
+
+  label {
+    display: block;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #6abf4b;
+    margin-bottom: 0.4rem;
+  }
+
+  input, select {
+    width: 100%;
+    background: #0f1a0f;
+    border: 1px solid #2a3d2a;
+    color: #d4e8c2;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    padding: 0.5rem 0.6rem;
+    margin-bottom: 1rem;
+    outline: none;
+  }
+
+  input:focus, select:focus {
+    border-color: #6abf4b;
+  }
+
+  input[type="file"] {
+    cursor: pointer;
+    padding: 0.4rem;
+  }
+
+  .full { grid-column: 1 / -1; }
+
+  button {
+    width: 100%;
+    background: #6abf4b;
+    color: #0f1a0f;
+    border: none;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    font-weight: bold;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.75rem;
+    cursor: pointer;
+    transition: background 0.15s;
+    margin-top: 0.5rem;
+  }
+
+  button:hover { background: #7fd95a; }
+  button:disabled { background: #2a3d2a; color: #4a6e3a; cursor: not-allowed; }
+
+  .status {
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    min-height: 1.2rem;
+    margin-top: 1rem;
+    color: #4a6e3a;
+  }
+
+  .status.error { color: #bf4b4b; }
+  .status.ok { color: #6abf4b; }
+
+  .result-box {
+    grid-column: 1 / -1;
+    background: #162016;
+    border: 1px solid #2a3d2a;
+    padding: 1.25rem;
+    display: none;
+  }
+
+  .result-box.visible { display: block; }
+
+  .result-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #6abf4b;
+    margin-bottom: 0.5rem;
+  }
+
+  .transcript-text {
+    font-size: 0.85rem;
+    color: #d4e8c2;
+    background: #0f1a0f;
+    border: 1px solid #2a3d2a;
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+  }
+
+  audio {
+    width: 100%;
+    margin-top: 0.5rem;
+    filter: invert(1) hue-rotate(90deg) brightness(0.8);
+  }
+
+  .meta {
+    font-size: 0.7rem;
+    color: #4a6e3a;
+    margin-top: 0.75rem;
+    letter-spacing: 0.05em;
+  }
+
+  .divider {
+    border: none;
+    border-top: 1px solid #2a3d2a;
+    margin: 1rem 0;
+  }
+
+  select option { background: #162016; }
+</style>
+</head>
+<body>
+
+<h1>Agri-Land // Voice Tester</h1>
+<p class="subtitle">POST /api/v1/ai/chat/voice/audio/speak</p>
+
+<div class="grid">
+
+  <div class="card">
+    <label>Backend URL</label>
+    <input type="text" id="baseUrl" value="http://127.0.0.1:8000" />
+
+    <label>User ID</label>
+    <input type="number" id="userId" value="18" />
+
+    <label>Session ID <span style="color:#4a6e3a">(leave blank for new)</span></label>
+    <input type="number" id="sessionId" placeholder="optional" />
+
+    <label>Farm ID <span style="color:#4a6e3a">(optional)</span></label>
+    <input type="number" id="farmId" placeholder="optional" />
+
+    <label>Plot ID <span style="color:#4a6e3a">(optional)</span></label>
+    <input type="number" id="plotId" placeholder="optional" />
+  </div>
+
+  <div class="card">
+    <label>Voice Language</label>
+    <select id="voiceLang">
+      <option value="en">English (en)</option>
+      <option value="ar">Arabic (ar)</option>
+      <option value="leb">Lebanese (leb)</option>
+    </select>
+
+    <label>Audio File</label>
+    <input type="file" id="audioFile" accept="audio/*" />
+
+    <div class="status" id="status">Select an audio file and hit Send.</div>
+
+    <button id="sendBtn" onclick="sendVoice()">▶ Send &amp; Play Response</button>
+  </div>
+
+  <div class="result-box" id="resultBox">
+    <div class="result-label">Transcript (what Whisper heard)</div>
+    <div class="transcript-text" id="transcriptText">—</div>
+
+    <hr class="divider">
+
+    <div class="result-label">AI Voice Response</div>
+    <audio id="audioPlayer" controls></audio>
+
+    <div class="meta" id="metaText"></div>
+  </div>
+
+</div>
+
+<script>
+async function sendVoice() {
+  const btn = document.getElementById('sendBtn');
+  const status = document.getElementById('status');
+  const resultBox = document.getElementById('resultBox');
+  const audioFile = document.getElementById('audioFile').files[0];
+
+  if (!audioFile) {
+    setStatus('error', 'No audio file selected.');
+    return;
+  }
+
+  const baseUrl = document.getElementById('baseUrl').value.replace(/\/$/, '');
+  const userId = document.getElementById('userId').value;
+  const sessionId = document.getElementById('sessionId').value;
+  const farmId = document.getElementById('farmId').value;
+  const plotId = document.getElementById('plotId').value;
+  const voiceLang = document.getElementById('voiceLang').value;
+
+  const form = new FormData();
+  form.append('user_id', userId);
+  form.append('audio', audioFile);
+  form.append('voice_language', voiceLang);
+  if (sessionId) form.append('session_id', sessionId);
+  if (farmId) form.append('farm_id', farmId);
+  if (plotId) form.append('plot_id', plotId);
+
+  btn.disabled = true;
+  resultBox.classList.remove('visible');
+  setStatus('', '⏳ Sending audio...');
+
+  try {
+    const res = await fetch(`${baseUrl}/api/v1/ai/chat/voice/audio/speak`, {
+      method: 'POST',
+      body: form,
+    });
+
+    if (!res.ok) {
+      const err = await res.text();
+      setStatus('error', `Server error ${res.status}: ${err}`);
+      return;
+    }
+
+    const transcript = res.headers.get('x-transcript') || '(transcript not returned)';
+    const returnedSession = res.headers.get('x-session-id') || '—';
+
+    const blob = await res.blob();
+    const audioUrl = URL.createObjectURL(blob);
+
+    document.getElementById('transcriptText').textContent = transcript;
+    document.getElementById('metaText').textContent =
+      `session_id: ${returnedSession}  |  file: ${audioFile.name}  |  lang: ${voiceLang}  |  size: ${(blob.size / 1024).toFixed(1)} KB`;
+
+    const player = document.getElementById('audioPlayer');
+    player.src = audioUrl;
+    player.load();
+    player.play();
+
+    resultBox.classList.add('visible');
+    setStatus('ok', '✓ Response received — playing now.');
+
+    // update session id field for easy continuation
+    if (returnedSession !== '—') {
+      document.getElementById('sessionId').value = returnedSession;
+    }
+
+  } catch (e) {
+    setStatus('error', `Request failed: ${e.message}`);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function setStatus(type, msg) {
+  const el = document.getElementById('status');
+  el.className = 'status' + (type ? ' ' + type : '');
+  el.textContent = msg;
+}
+</script>
+</body>
+</html>
