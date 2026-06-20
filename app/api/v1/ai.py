@@ -269,9 +269,9 @@ async def assistant_chat_voice_audio_speak(
 
             # Voice ID map by language
             VOICE_ID_MAP = {
-                "en": "e0kBCN6KP30USsCwnSlg",  # English (en)
-                "ar": "pO3ZuaXj0mFWxTrn1tPt",  # Arabic (ar)
-                "leb": "IYnFszSKzmym2OstwHS0", # Lebanese (leb)
+                "en": "21m00Tcm4TlvDq8ikWAM",   # Rachel — free default
+                "ar": "21m00Tcm4TlvDq8ikWAM",   # same until you find a free Arabic voice
+                "leb": "21m00Tcm4TlvDq8ikWAM",  # same
             }
             lang_key = voice_language.value if hasattr(voice_language, "value") else voice_language
             voice_id = VOICE_ID_MAP.get(lang_key, VOICE_ID_MAP["en"])

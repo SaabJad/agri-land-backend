@@ -24,6 +24,14 @@ from app.core.config import settings
 
 log = logging.getLogger(__name__)
 
+try:
+    from google import genai
+    from google.genai import types as gentypes
+except ImportError:
+    genai = None
+    gentypes = None
+
+
 
 # ---------------------------------------------------------------------------
 # Result type
@@ -65,10 +73,7 @@ async def _call_gemini(
         log.warning("[llm_provider] gemini selected but GEMINI_API_KEY not set — falling back to deterministic")
         return None
 
-    try:
-        from google import genai                     # google-genai package
-        from google.genai import types as gentypes
-    except ImportError:
+    if genai is None or gentypes is None:
         log.warning(
             "[llm_provider] google-genai not installed "
             "(pip install google-genai) — falling back to deterministic"

@@ -633,7 +633,7 @@ def test_speak_endpoint_with_elevenlabs_success():
     
     class FakeTextToSpeech:
         def convert(self, voice_id, text, model_id, voice_settings):
-            assert voice_id == "e0kBCN6KP30USsCwnSlg"
+            assert voice_id == "21m00Tcm4TlvDq8ikWAM"
             assert model_id == "eleven_multilingual_v2"
             assert "maize in plot P01" in text
             return [fake_mp3]
@@ -669,7 +669,7 @@ def test_speak_endpoint_with_elevenlabs_lebanese_voice_id():
     
     class FakeTextToSpeech:
         def convert(self, voice_id, text, model_id, voice_settings):
-            assert voice_id == "IYnFszSKzmym2OstwHS0"
+            assert voice_id == "21m00Tcm4TlvDq8ikWAM"
             return [fake_mp3]
 
     class FakeElevenLabs:

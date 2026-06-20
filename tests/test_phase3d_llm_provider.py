@@ -178,14 +178,16 @@ async def test_invalid_gemini_key_falls_back_and_logs(caplog):
     caplog.set_level(logging.INFO)
     with patch.object(settings, "LLM_PROVIDER", "gemini"), \
          patch.object(settings, "GEMINI_API_KEY", "invalid-test-key"):
-        with patch("google.generativeai.GenerativeModel") as mock_model:
-            mock_model.return_value.generate_content_async.side_effect = PermissionError("API key invalid")
+        with patch("app.services.llm_provider.genai.Client") as mock_genai_client:
+            mock_client = AsyncMock()
+            mock_client.aio.models.generate_content.side_effect = PermissionError("API key invalid")
+            mock_genai_client.return_value = mock_client
             res = await generate_farm_response("system", [], "user", {})
 
     assert res is None
     assert "Selected provider: gemini" in caplog.text
     assert "Gemini provider path reached" in caplog.text
-    assert "Deterministic fallback will be used because Gemini call failed" in caplog.text
+    assert "Gemini call failed: API key invalid — falling back to deterministic" in caplog.text
 
 
 # ---------------------------------------------------------------------------
@@ -317,9 +319,11 @@ def test_ai_chat_endpoint_with_active_llm():
     # Use patched settings
     with patch.object(settings, "LLM_PROVIDER", "gemini"), \
          patch.object(settings, "GEMINI_API_KEY", "test-api-key"), \
-         patch("google.generativeai.GenerativeModel") as mock_model:
+         patch("app.services.llm_provider.genai.Client") as mock_genai_client:
          
-        mock_model.return_value.generate_content_async = mock_generate_content_async
+        mock_client = AsyncMock()
+        mock_client.aio.models.generate_content = mock_generate_content_async
+        mock_genai_client.return_value = mock_client
         
         with make_client(db) as client:
             response = client.post(
@@ -376,9 +380,11 @@ def test_ai_chat_image_endpoint_with_active_llm():
     with patch.object(settings, "LLM_PROVIDER", "gemini"), \
          patch.object(settings, "GEMINI_API_KEY", "test-api-key"), \
          patch("app.services.assistant_tools.try_run_diagnosis", return_value=mock_diagnosis), \
-         patch("google.generativeai.GenerativeModel") as mock_model:
+         patch("app.services.llm_provider.genai.Client") as mock_genai_client:
          
-        mock_model.return_value.generate_content_async = mock_generate_content_async
+        mock_client = AsyncMock()
+        mock_client.aio.models.generate_content = mock_generate_content_async
+        mock_genai_client.return_value = mock_client
         
         with make_client(db) as client:
             response = client.post(
