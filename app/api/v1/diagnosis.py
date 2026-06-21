@@ -20,6 +20,7 @@ from app.schemas.diagnosis import (
 )
 from app.services.chatbot_service import advance_chat_session, initialize_chat_session
 from app.services.cache_service import invalidate_farm_context_cache
+from app.services.stage_plausibility import apply_stage_plausibility
 from app.services.voice_service import (
     synthesize_text_to_base64,
     synthesize_text_to_bytes,
@@ -215,6 +216,10 @@ async def create_diagnosis_session(
         diagnosis_type,
         str(plot_id),
     )
+
+    plot_ai_data = (plot.plot_metadata or {}).get("ai") or {}
+    plot_stage_code = (plot_ai_data.get("growth") or {}).get("stageCode")
+    ml_result = apply_stage_plausibility(ml_result, plot_stage_code)
 
     session_status = (
         SessionStatus.IN_PROGRESS
