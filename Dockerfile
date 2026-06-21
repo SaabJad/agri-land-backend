@@ -14,6 +14,22 @@ COPY requirements.txt .
 # Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
+# ML dependencies for the disease/insect detection endpoints (requirements-ml.txt also lists
+# voice-feature packages — edge-tts/faster-whisper/pyttsx3/playsound/sounddevice — that are a
+# separate, not-yet-requested feature and risk failing to install on a headless container with
+# no audio device, so only the detection-relevant subset is installed here.
+#
+# torch/torchvision are installed from PyTorch's CPU-only index first: the default PyPI wheel
+# pulls multi-gigabyte NVIDIA CUDA libraries that are useless on Railway's CPU-only containers
+# and would bloat both image size and build time for no benefit. Installing the CPU build first
+# means later installs (ultralytics depends on torch) see it already satisfied and don't try to
+# replace it with the CUDA version.
+#
+# opencv-python-headless (not opencv-python) avoids a libGL.so.1 ImportError on this slim base
+# image — the headless build has no GUI dependencies, which a server never needs anyway.
+RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
+RUN pip install --no-cache-dir "opencv-python-headless<4.13" ultralytics pillow "numpy<2" pyyaml
+
 # Copy application code
 COPY . .
 
