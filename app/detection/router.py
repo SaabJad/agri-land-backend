@@ -1,4 +1,7 @@
-from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, status
+import os
+import tempfile
+
+from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List, Union
@@ -6,18 +9,53 @@ import uuid
 from datetime import datetime
 
 from .detector import run_detection
-from .classifier_bridge import send_to_classifier
 from .schemas import DetectionResponse, DetectionErrorResponse, BoundingBox
 from .models import DetectionLog
 from app.core.database import get_db
+from ml_models.agri_ai_system.models.classification.hybrid_symptom_classifier import predict_symptom_image
+from ml_models.agri_ai_system.models.classification.insect_classifier import predict_insect_image
 
 router = APIRouter(prefix="/detection", tags=["Detection"])
+
+
+def _run_classification(crop, diagnosis_type: str) -> dict:
+    """
+    Runs the real in-process ResNet classifier (symptom or insect) on a cropped corn region.
+
+    The classifiers load images from a file path (Image.open), not an in-memory array, so the
+    crop is written to a temp file first. Both classifier modules lazily load and cache their
+    PyTorch models on first call (get_symptom_classifier/get_insect_classifier), so only the
+    first request after a cold start pays the model-loading cost.
+    """
+    from PIL import Image
+
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as tmp:
+            tmp_path = tmp.name
+        Image.fromarray(crop).save(tmp_path)
+
+        if diagnosis_type == "insect":
+            result = predict_insect_image(tmp_path)
+        else:
+            result = predict_symptom_image(tmp_path)
+
+        return {"status": "ok", "diagnosis_type": diagnosis_type, **result}
+    except Exception as e:
+        return {"status": "error", "diagnosis_type": diagnosis_type, "message": str(e)}
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.remove(tmp_path)
 
 @router.post("/analyze", response_model=Union[DetectionResponse, DetectionErrorResponse])
 async def analyze_image(
     file: UploadFile = File(...),
+    diagnosis_type: str = Form(default="symptom"),
     db: AsyncSession = Depends(get_db)
 ):
+    if diagnosis_type not in {"symptom", "insect"}:
+        raise HTTPException(status_code=422, detail="diagnosis_type must be 'symptom' or 'insect'")
+
     image_bytes = await file.read()
     result = run_detection(image_bytes)
     filename = file.filename or "upload.jpg"
@@ -36,7 +74,7 @@ async def analyze_image(
         return DetectionErrorResponse(message=error_msg)
 
     # Proceed to classification
-    classification = await send_to_classifier(result["crop"])
+    classification = _run_classification(result["crop"], diagnosis_type)
     
     detection_id = str(uuid.uuid4())
     best = result["detection"]
@@ -71,10 +109,14 @@ async def analyze_image(
 @router.post("/analyze-batch", response_model=List[Union[DetectionResponse, DetectionErrorResponse]])
 async def analyze_batch(
     files: List[UploadFile] = File(...),
+    diagnosis_type: str = Form(default="symptom"),
     db: AsyncSession = Depends(get_db)
 ):
+    if diagnosis_type not in {"symptom", "insect"}:
+        raise HTTPException(status_code=422, detail="diagnosis_type must be 'symptom' or 'insect'")
+
     responses = []
-    
+
     for file in files:
         image_bytes = await file.read()
         filename = file.filename or "upload.jpg"
@@ -92,7 +134,7 @@ async def analyze_batch(
             responses.append(DetectionErrorResponse(message=error_msg))
             continue
             
-        classification = await send_to_classifier(result["crop"])
+        classification = _run_classification(result["crop"], diagnosis_type)
         det_id = str(uuid.uuid4())
         best = result["detection"]
         bbox = best["bbox"]
