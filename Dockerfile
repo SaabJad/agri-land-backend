@@ -25,10 +25,15 @@ RUN pip install --no-cache-dir -r requirements.txt
 # means later installs (ultralytics depends on torch) see it already satisfied and don't try to
 # replace it with the CUDA version.
 #
-# opencv-python-headless (not opencv-python) avoids a libGL.so.1 ImportError on this slim base
-# image — the headless build has no GUI dependencies, which a server never needs anyway.
+# ultralytics depends on regular opencv-python (not -headless) itself, so pip installs it
+# regardless of which opencv variant is requested explicitly — fighting that dependency
+# resolution is fragile, so instead just install the system library opencv-python actually
+# needs (libGL.so.1) directly. Standard fix for "ultralytics on a slim Debian image".
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
-RUN pip install --no-cache-dir "opencv-python-headless<4.13" ultralytics pillow "numpy<2" pyyaml
+RUN pip install --no-cache-dir ultralytics pillow "numpy<2" pyyaml
 
 # Copy application code
 COPY . .
