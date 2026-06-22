@@ -1,87 +1,171 @@
-import asyncio
 import random
 from datetime import datetime, timezone
+
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.database import AsyncSessionLocal
-from app.models.plot import Plot
+from app.models import Farm, Plot
 from app.services.cache_service import invalidate_farm_context_cache
+from app.services.weather_service import fetch_weather_series
+from app.services.agronomy_features import compute_gdd_series, estimate_canopy_features, soil_moisture_pct
+from ml_models.serving.growth_stage_predictor import get_growth_stage_predictor, to_stage_code
+
+# Day-since-planting thresholds for the fallback path (no farm location, no planting date, or
+# the weather API call failed) — mapped onto the real 7-stage vocabulary so Unity's
+# stageCode-driven visuals and stage_plausibility.py's diagnosis gating always receive a valid
+# code, even when the real weather-driven pipeline can't run.
+FALLBACK_DAY_THRESHOLDS = [
+    (7, "Germination"),
+    (14, "Emergence"),
+    (35, "Early Vegetative"),
+    (60, "Late Vegetative"),
+    (75, "Tasseling"),
+    (100, "Grain Filling"),
+]  # beyond the last threshold -> "Maturity"
+
+
+def _fallback_stage_from_days(days_since_planting: int) -> str:
+    for threshold, stage_name in FALLBACK_DAY_THRESHOLDS:
+        if days_since_planting <= threshold:
+            return stage_name
+    return "Maturity"
+
 
 async def compute_plot_ai_data(plot_id: int):
     """
-    Simulates the AI computation for a specific plot's growth, weather, and agronomy data.
-    Runs asynchronously and updates the Plot record.
+    Computes growth/weather/agronomy data for a plot: fetches real weather+soil data for the
+    farm's location, derives the growth-stage model's 9 features, and runs the real classifier.
+    Falls back to a day-based heuristic when location data is missing or the weather API call
+    fails, so Unity always receives a valid stageCode either way.
     """
-    # Small delay to simulate computation/external API calls
-    await asyncio.sleep(2)
-    
     async with AsyncSessionLocal() as session:
         result = await session.execute(select(Plot).where(Plot.id == plot_id))
         plot = result.scalar_one_or_none()
-        
+
         if not plot:
             print(f"[AI Computation] Plot {plot_id} not found.")
             return
 
         print(f"[AI Computation] Computing data for plot {plot_id}...")
 
-        # Get planting date to simulate realistic growth data if available
+        farm = None
+        if plot.farm_id:
+            farm_result = await session.execute(select(Farm).where(Farm.id == plot.farm_id))
+            farm = farm_result.scalar_one_or_none()
+
         crop_json = plot.crop_details or {}
         planting_date_str = crop_json.get("plantingDate")
-        
+
         days_since_planting = 0
+        planting_date = None
         if planting_date_str:
             try:
-                # Remove 'Z' for fromisoformat or handle appropriately
-                if planting_date_str.endswith("Z"):
-                    planting_date_str = planting_date_str[:-1] + "+00:00"
-                planting_date = datetime.fromisoformat(planting_date_str)
+                normalized = planting_date_str
+                if normalized.endswith("Z"):
+                    normalized = normalized[:-1] + "+00:00"
+                planting_date = datetime.fromisoformat(normalized)
                 now = datetime.now(timezone.utc)
                 delta = now - planting_date
                 days_since_planting = max(0, delta.days)
             except Exception as e:
                 print(f"[AI Computation] Date parsing error: {e}")
 
-        # Simulate Growth Stage
-        growth_stages = ["Emergence", "Vegetative", "Flowering", "Yield Formation", "Ripening"]
-        stage_idx = min(days_since_planting // 15, len(growth_stages) - 1)
-        current_stage = growth_stages[stage_idx]
+        has_location = (
+            farm is not None
+            and farm.location_lat is not None
+            and farm.location_lng is not None
+        )
 
-        # Simulate Weather Data (Randomized for realism)
-        tmax = round(random.uniform(22.0, 35.0), 1)
-        tmin = round(random.uniform(10.0, 20.0), 1)
-        
-        # Build AI Data Dictionary
-        ai_data = {
-            "ai": {
-                "growth": {
-                    "stage": current_stage,
-                    "confidence": round(random.uniform(0.7, 0.98), 2),
-                    "daysSincePlanting": days_since_planting
-                },
-                "weather": {
-                    "tmax": tmax,
-                    "tmin": tmin,
-                    "humidity": random.randint(40, 80),
-                    "rainfall": round(random.uniform(0.0, 15.0), 1)
-                },
-                "agronomy": {
-                    "gdd": round((tmax + tmin) / 2 - 10, 1), # Simplified GDD formula
-                    "cumulativeGdd": round(days_since_planting * 12.5, 1) # Fake cumulative
-                }
+        weather_series = None
+        if has_location and planting_date is not None:
+            today = datetime.now(timezone.utc).date()
+            weather_series = await fetch_weather_series(
+                farm.location_lat, farm.location_lng, planting_date.date(), today
+            )
+
+        if weather_series and weather_series.get("dates"):
+            # Real path: real weather/soil data from NASA POWER + the real growth-stage model.
+            gdd_daily = compute_gdd_series(weather_series["t2m_max"], weather_series["t2m_min"])
+            cumulative_gdd = round(sum(gdd_daily), 1)
+
+            tmax = weather_series["t2m_max"][-1]
+            tmin = weather_series["t2m_min"][-1]
+            humidity = weather_series["rh2m"][-1]
+            rainfall = weather_series["precipitation"][-1]
+            solar_radiation = weather_series["solar_radiation"][-1]
+            soil_moisture = soil_moisture_pct(weather_series["soil_moisture"][-1])
+
+            canopy = estimate_canopy_features(
+                days_since_planting,
+                crop_json.get("plantHeightCategory"),
+                crop_json.get("cropGreennessLevel"),
+                crop_json.get("leafCanopyDensity"),
+            )
+
+            features = {
+                "Temperature": round((tmax + tmin) / 2, 1),
+                "Humidity": humidity,
+                "Soil_Moisture": soil_moisture,
+                "Rainfall": rainfall,
+                "Solar_Radiation": solar_radiation,
+                "GDD": cumulative_gdd,
+                "Plant_Height": canopy["plant_height"],
+                "NDVI": canopy["ndvi"],
+                "LAI": canopy["lai"],
             }
-        }
 
-        # Ensure plot_metadata is a dict
+            prediction = get_growth_stage_predictor().predict(features)
+
+            growth = {**prediction, "daysSincePlanting": days_since_planting}
+            weather = {
+                "tmax": round(tmax, 1),
+                "tmin": round(tmin, 1),
+                "humidity": round(humidity, 1),
+                "rainfall": round(rainfall, 1),
+                "source": "nasa_power",
+            }
+            agronomy = {
+                "gdd": round(gdd_daily[-1], 1) if gdd_daily else 0.0,
+                "cumulativeGdd": cumulative_gdd,
+            }
+        else:
+            # Fallback path: no location, no planting date, or the weather API call failed.
+            stage_name = _fallback_stage_from_days(days_since_planting)
+            tmax = round(random.uniform(22.0, 35.0), 1)
+            tmin = round(random.uniform(10.0, 20.0), 1)
+
+            growth = {
+                "stage": stage_name,
+                "stageCode": to_stage_code(stage_name),
+                "confidence": round(random.uniform(0.5, 0.7), 2),
+                "daysSincePlanting": days_since_planting,
+                "model_used": "fallback_heuristic",
+            }
+            weather = {
+                "tmax": tmax,
+                "tmin": tmin,
+                "humidity": random.randint(40, 80),
+                "rainfall": round(random.uniform(0.0, 15.0), 1),
+                "source": "fallback",
+            }
+            agronomy = {
+                "gdd": round((tmax + tmin) / 2 - 10, 1),
+                "cumulativeGdd": round(days_since_planting * 12.5, 1),
+            }
+
+        ai_data = {"ai": {"growth": growth, "weather": weather, "agronomy": agronomy}}
+
         if not isinstance(plot.plot_metadata, dict):
             plot.plot_metadata = {}
 
-        # Update metadata and flag it as modified for SQLAlchemy to detect JSON change
         plot.plot_metadata.update(ai_data)
         flag_modified(plot, "plot_metadata")
-        
+
         await session.commit()
         if plot.farm_id:
             await invalidate_farm_context_cache(plot_id=plot.id, farm_id=plot.farm_id)
-        print(f"[AI Computation] Successfully saved AI data for plot {plot_id}.")
+        print(
+            f"[AI Computation] Successfully saved AI data for plot {plot_id} "
+            f"(model_used={growth.get('model_used')})."
+        )

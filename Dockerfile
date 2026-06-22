@@ -35,6 +35,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2
 RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir ultralytics pillow "numpy<2" pyyaml
 
+# Growth-stage tabular model (rf_v4.pkl is the only one actually loaded — xgboost is not
+# installed since nothing in the code loads xgb_v4.pkl). Pure-Python/wheel packages, no CUDA or
+# system libraries needed, unlike torch above. scikit-learn pinned to match the exact version
+# the delivered .pkl was trained with (confirmed via InconsistentVersionWarning under 1.4.0).
+RUN pip install --no-cache-dir scikit-learn==1.8.0 joblib==1.3.2
+
 # Copy application code
 COPY . .
 

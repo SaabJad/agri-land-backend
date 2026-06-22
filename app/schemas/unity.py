@@ -90,12 +90,22 @@ class FertilizationSchema(BaseModel):
 
 
 class CropSchema(BaseModel):
+    """
+    plant_height_category: "Short" | "Medium" | "Tall"
+    crop_greenness_level:  "Pale" | "Moderate" | "Vibrant"
+    leaf_canopy_density:   "Sparse" | "Average" | "Dense"
+    All three are free-form (farmer-facing, not enum-validated) — unrecognized values are
+    treated as the middle tier by the growth-stage feature estimator rather than rejected.
+    """
     type: str
     variety: Optional[str] = None
     planting_date: str = Field(alias="plantingDate")
     spacing: Optional[SpacingSchema] = None
     irrigation: Optional[IrrigationSchema] = None
     fertilization: Optional[FertilizationSchema] = None
+    plant_height_category: Optional[str] = Field(None, alias="plantHeightCategory")
+    crop_greenness_level: Optional[str] = Field(None, alias="cropGreennessLevel")
+    leaf_canopy_density: Optional[str] = Field(None, alias="leafCanopyDensity")
 
     class Config:
         populate_by_name = True
