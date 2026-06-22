@@ -1,0 +1,100 @@
+/* ═══════════════════════════════════════════════
+   AGROMIND — Design Tokens (Agricultural System)
+   ═══════════════════════════════════════════════ */
+:root {
+  /* ── Agriculture Green Scale ── */
+  --g-50:  #f0f9f1;
+  --g-100: #d9f0db;
+  --g-200: #b2e0b8;
+  --g-300: #7dca88;
+  --g-400: #4baf5a;
+  --g-500: #2d8c3e;  /* primary brand */
+  --g-600: #236e31;
+  --g-700: #1b5426;
+  --g-800: #133d1c;
+  --g-900: #0c2812;
+
+  /* ── Forest Sidebar Gradient ── */
+  --sidebar-top:    #0e2415;
+  --sidebar-mid:    #152e1c;
+  --sidebar-bot:    #1c3e25;
+  --sidebar-glow:   rgba(78,196,96,.18);
+
+  /* ── Earth / Soil Tones ── */
+  --earth-50:  #faf6f0;
+  --earth-100: #f2e8d6;
+  --earth-300: #d4a96a;
+  --earth-500: #9a6b38;
+  --earth-700: #5e3d1e;
+
+  /* ── Harvest Gold ── */
+  --gold-100: #fef9e7;
+  --gold-300: #fcd44e;
+  --gold-500: #d4960c;
+  --gold-700: #93670a;
+
+  /* ── Sky / Water ── */
+  --sky-100: #dff3fc;
+  --sky-400: #36b4f5;
+  --sky-600: #0a7ec4;
+  --sky-800: #075591;
+
+  /* ── Alert Red ── */
+  --red-100: #fde8e8;
+  --red-500: #e03535;
+  --red-700: #b21c1c;
+
+  /* ── Semantic Tokens ── */
+  --bg:           #eef8ee;
+  --bg-elev:      #ffffff;
+  --bg-sunken:    #e3f2e4;
+  --bg-tint:      #d9eedb;
+  --border:       #c8e4cb;
+  --border-strong:#afd4b3;
+
+  --txt:  #0b2210;
+  --txt2: #325837;
+  --txt3: #6a8f6e;
+
+  --green:      var(--g-500);
+  --green-deep: var(--g-800);
+  --green-soft: var(--g-100);
+  --green-bright: #4cce5c;
+
+  --amber:      var(--gold-500);
+  --amber-soft: var(--gold-100);
+
+  --sky:        var(--sky-600);
+  --sky-soft:   var(--sky-100);
+
+  --red:        var(--red-500);
+  --red-soft:   var(--red-100);
+
+  /* ── Radius ── */
+  --r-xs:  6px;
+  --r-sm:  10px;
+  --r-md:  16px;
+  --r-lg:  22px;
+  --r-xl:  30px;
+  --r-2xl: 42px;
+
+  /* ── Typography ── */
+  --font-d: 'Plus Jakarta Sans', 'Outfit', sans-serif;
+  --font-b: 'Inter', sans-serif;
+
+  /* ── Shadows ── */
+  --sh-1:    0 1px 3px rgba(11,34,16,.06), 0 1px 2px rgba(11,34,16,.04);
+  --sh-2:    0 4px 14px rgba(11,34,16,.08), 0 2px 5px rgba(11,34,16,.05);
+  --sh-3:    0 12px 36px rgba(11,34,16,.12), 0 4px 10px rgba(11,34,16,.06);
+  --sh-glow: 0 0 0 1px rgba(45,140,62,.18), 0 6px 24px rgba(45,140,62,.20), 0 2px 8px rgba(45,140,62,.12);
+  --sh-gold: 0 4px 20px rgba(212,150,12,.22), 0 2px 6px rgba(212,150,12,.12);
+  --sh-inset:0 2px 5px rgba(11,34,16,.07) inset;
+  --focus-ring: 0 0 0 3px rgba(45,140,62,.28);
+
+  /* ── Transition Presets ── */
+  --ease-spring: cubic-bezier(.16, 1, .3, 1);
+  --ease-out:    cubic-bezier(.22, 1, .36, 1);
+  --t-fast:  .14s;
+  --t-mid:   .22s;
+  --t-slow:  .38s;
+}
