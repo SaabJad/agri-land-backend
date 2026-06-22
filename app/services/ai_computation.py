@@ -94,7 +94,8 @@ async def compute_plot_ai_data(plot_id: int):
             humidity = weather_series["rh2m"][-1]
             rainfall = weather_series["precipitation"][-1]
             solar_radiation = weather_series["solar_radiation"][-1]
-            soil_moisture = soil_moisture_pct(weather_series["soil_moisture"][-1])
+            soil_moisture_fraction = weather_series["soil_moisture"][-1]  # NASA GWETROOT, 0-1
+            soil_moisture = soil_moisture_pct(soil_moisture_fraction)  # 0-100, for the model feature
 
             canopy = estimate_canopy_features(
                 days_since_planting,
@@ -128,12 +129,27 @@ async def compute_plot_ai_data(plot_id: int):
             agronomy = {
                 "gdd": round(gdd_daily[-1], 1) if gdd_daily else 0.0,
                 "cumulativeGdd": cumulative_gdd,
+                "soilMoisture": round(soil_moisture_fraction, 2),
+                "ndvi": canopy["ndvi"],
+                "lai": canopy["lai"],
+                # Not computed yet - no ET source wired in (would need a Hargreaves-style
+                # estimate or a NASA POWER ET parameter). Unity's Agronomy tab renders this as
+                # "0.00 mm/d" rather than failing, but it isn't a real reading.
+                "evapotranspiration": 0.0,
             }
         else:
             # Fallback path: no location, no planting date, or the weather API call failed.
+            # estimate_canopy_features() only needs days-since-planting + the qualitative crop
+            # fields (no weather data), so it can still run here for a consistent UI.
             stage_name = _fallback_stage_from_days(days_since_planting)
             tmax = round(random.uniform(22.0, 35.0), 1)
             tmin = round(random.uniform(10.0, 20.0), 1)
+            canopy = estimate_canopy_features(
+                days_since_planting,
+                crop_json.get("plantHeightCategory"),
+                crop_json.get("cropGreennessLevel"),
+                crop_json.get("leafCanopyDensity"),
+            )
 
             growth = {
                 "stage": stage_name,
@@ -152,6 +168,10 @@ async def compute_plot_ai_data(plot_id: int):
             agronomy = {
                 "gdd": round((tmax + tmin) / 2 - 10, 1),
                 "cumulativeGdd": round(days_since_planting * 12.5, 1),
+                "soilMoisture": 0.4,  # no real source without weather data — neutral default
+                "ndvi": canopy["ndvi"],
+                "lai": canopy["lai"],
+                "evapotranspiration": 0.0,
             }
 
         ai_data = {"ai": {"growth": growth, "weather": weather, "agronomy": agronomy}}
