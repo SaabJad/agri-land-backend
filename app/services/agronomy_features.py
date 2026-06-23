@@ -9,6 +9,7 @@ NDVI/LAI decline after Grain Filling — a known, accepted limitation for this v
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Dict, List, Optional
 
 MATURITY_CYCLE_DAYS = 100.0
@@ -21,6 +22,18 @@ MAX_LAI = 4.5
 HEIGHT_MULTIPLIERS = {"short": 0.6, "medium": 1.0, "tall": 1.3}
 GREENNESS_MULTIPLIERS = {"pale": 0.6, "moderate": 1.0, "vibrant": 1.3}
 DENSITY_MULTIPLIERS = {"sparse": 0.6, "average": 1.0, "dense": 1.3}
+
+
+def parse_planting_date(date_str: Optional[str]) -> Optional[datetime]:
+    if not date_str:
+        return None
+    try:
+        normalized = date_str
+        if normalized.endswith("Z"):
+            normalized = normalized[:-1] + "+00:00"
+        return datetime.fromisoformat(normalized)
+    except Exception:
+        return None
 
 
 def compute_gdd_series(t2m_max: List[float], t2m_min: List[float], base_temp: float = 10.0) -> List[float]:

@@ -8,7 +8,12 @@ from app.core.database import AsyncSessionLocal
 from app.models import Farm, Plot
 from app.services.cache_service import invalidate_farm_context_cache
 from app.services.weather_service import fetch_weather_series
-from app.services.agronomy_features import compute_gdd_series, estimate_canopy_features, soil_moisture_pct
+from app.services.agronomy_features import (
+    compute_gdd_series,
+    estimate_canopy_features,
+    parse_planting_date,
+    soil_moisture_pct,
+)
 from ml_models.serving.growth_stage_predictor import get_growth_stage_predictor, to_stage_code
 
 # Day-since-planting thresholds for the fallback path (no farm location, no planting date, or
@@ -55,21 +60,12 @@ async def compute_plot_ai_data(plot_id: int):
             farm = farm_result.scalar_one_or_none()
 
         crop_json = plot.crop_details or {}
-        planting_date_str = crop_json.get("plantingDate")
+        planting_date = parse_planting_date(crop_json.get("plantingDate"))
 
         days_since_planting = 0
-        planting_date = None
-        if planting_date_str:
-            try:
-                normalized = planting_date_str
-                if normalized.endswith("Z"):
-                    normalized = normalized[:-1] + "+00:00"
-                planting_date = datetime.fromisoformat(normalized)
-                now = datetime.now(timezone.utc)
-                delta = now - planting_date
-                days_since_planting = max(0, delta.days)
-            except Exception as e:
-                print(f"[AI Computation] Date parsing error: {e}")
+        if planting_date is not None:
+            now = datetime.now(timezone.utc)
+            days_since_planting = max(0, (now - planting_date).days)
 
         has_location = (
             farm is not None
@@ -96,6 +92,22 @@ async def compute_plot_ai_data(plot_id: int):
             solar_radiation = weather_series["solar_radiation"][-1]
             soil_moisture_fraction = weather_series["soil_moisture"][-1]  # NASA GWETROOT, 0-1
             soil_moisture = soil_moisture_pct(soil_moisture_fraction)  # 0-100, for the model feature
+
+            # Farmer-provided overrides, applied independently per field — present only when the
+            # farmer actually edited that specific auto-filled reading in the web app's preview.
+            # A temperature override is a single reading, not a max/min pair, so it sets both.
+            if crop_json.get("tempOverrideC") is not None:
+                tmax = tmin = crop_json["tempOverrideC"]
+            if crop_json.get("humidityOverridePct") is not None:
+                humidity = crop_json["humidityOverridePct"]
+            if crop_json.get("rainfallOverrideMm") is not None:
+                rainfall = crop_json["rainfallOverrideMm"]
+            if crop_json.get("solarOverrideMjM2") is not None:
+                solar_radiation = crop_json["solarOverrideMjM2"]
+            if crop_json.get("gddOverride") is not None:
+                # Overrides the running total fed to the model/UI, not the daily series — there's
+                # no sane way to retroactively edit history from one scalar override.
+                cumulative_gdd = crop_json["gddOverride"]
 
             canopy = estimate_canopy_features(
                 days_since_planting,

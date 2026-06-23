@@ -106,6 +106,15 @@ class CropSchema(BaseModel):
     plant_height_category: Optional[str] = Field(None, alias="plantHeightCategory")
     crop_greenness_level: Optional[str] = Field(None, alias="cropGreennessLevel")
     leaf_canopy_density: Optional[str] = Field(None, alias="leafCanopyDensity")
+    # Optional per-field overrides for the auto-fetched NASA POWER weather/GDD values — set only
+    # when the farmer has edited an auto-filled reading away from what the live preview showed.
+    # ai_computation.py's real branch uses these in place of the corresponding live value when
+    # present, leaving any field the farmer didn't touch on the live NASA POWER reading.
+    temp_override_c: Optional[float] = Field(None, alias="tempOverrideC")
+    humidity_override_pct: Optional[float] = Field(None, alias="humidityOverridePct")
+    rainfall_override_mm: Optional[float] = Field(None, alias="rainfallOverrideMm")
+    solar_override_mj_m2: Optional[float] = Field(None, alias="solarOverrideMjM2")
+    gdd_override: Optional[float] = Field(None, alias="gddOverride")
 
     class Config:
         populate_by_name = True
