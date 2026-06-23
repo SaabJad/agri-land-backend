@@ -9,7 +9,7 @@ NDVI/LAI decline after Grain Filling — a known, accepted limitation for this v
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 MATURITY_CYCLE_DAYS = 100.0
@@ -25,13 +25,22 @@ DENSITY_MULTIPLIERS = {"sparse": 0.6, "average": 1.0, "dense": 1.3}
 
 
 def parse_planting_date(date_str: Optional[str]) -> Optional[datetime]:
+    """
+    Accepts either a full ISO datetime (with or without a trailing "Z") or a plain date-only
+    string (e.g. what an HTML <input type="date"> sends, like "2026-05-01"). Always returns a
+    timezone-aware UTC datetime — a plain date-only string parses to a naive datetime otherwise,
+    which crashes any later subtraction against datetime.now(timezone.utc).
+    """
     if not date_str:
         return None
     try:
         normalized = date_str
         if normalized.endswith("Z"):
             normalized = normalized[:-1] + "+00:00"
-        return datetime.fromisoformat(normalized)
+        parsed = datetime.fromisoformat(normalized)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed
     except Exception:
         return None
 
