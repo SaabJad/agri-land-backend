@@ -1,9 +1,10 @@
 /* ═══════════════════════════════════════════════
    AGROMIND — API Service (Jad's Backend)
-   Base: http://localhost:8000/api/v1
+   Base: https://agri-land-backend-production.up.railway.app/api/v1
    ═══════════════════════════════════════════════ */
 
-const API_BASE = 'http://localhost:8000/api/v1';
+const API_BASE = 'https://agri-land-backend-production.up.railway.app/api/v1';
+const HEALTH_BASE = API_BASE.replace('/api/v1', '');
 
 /* ── Shared fetch wrapper ── */
 async function apiFetch(path, options = {}) {
@@ -60,6 +61,9 @@ const Users = {
 
 /* ══════════════════════════════
    FARMS & PLOTS
+   LEGACY — DO NOT USE. This API never triggers the AI computation pipeline and never returns
+   growth/weather/agronomy data. Farm/plot creation now goes through Unity.uploadScene() below,
+   which is the same API Unity itself uses. Kept only for reference.
 ══════════════════════════════ */
 const Farms = {
   /** POST /farms/ — create a farm */
@@ -303,6 +307,20 @@ const Detection = {
     const res = await fetch(API_BASE + '/detection/analyze-batch', { method: 'POST', body: form });
     if (!res.ok) throw new Error(`Batch detection error ${res.status}`);
     return res.json();
+  },
+};
+
+/* ══════════════════════════════
+   GROWTH-STAGE PREVIEW
+   Real NASA POWER weather + real model prediction, no farm/plot required yet.
+══════════════════════════════ */
+const Preview = {
+  /** POST /ml/preview/growth-stage */
+  async growthStage({ latitude, longitude, plantingDate, plantHeightCategory, cropGreennessLevel, leafCanopyDensity }) {
+    return apiJSON('/ml/preview/growth-stage', {
+      method: 'POST',
+      body: JSON.stringify({ latitude, longitude, plantingDate, plantHeightCategory, cropGreennessLevel, leafCanopyDensity }),
+    });
   },
 };
 

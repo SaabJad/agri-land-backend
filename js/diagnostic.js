@@ -1,6 +1,5 @@
 /* ═══════════════════════════════════════════════
-   AGROMIND — AI Growth Stage Diagnostic Engine
-   (mirrors Python backend logic — no .pkl needed)
+   AGROMIND — AI Growth Stage Diagnostic (Real API: /ml/preview/growth-stage)
    ═══════════════════════════════════════════════ */
 
 const stageNames = {
@@ -13,29 +12,14 @@ const stageNames = {
   6: 'Maturity'
 };
 
-function predictStage(d) {
-  let score = 0;
-  score += Math.min(d.gdd / 150, 10);
-  score += d.height / 12;
-  score += d.lai * 1.6;
-  score += d.ndvi * 6;
-  if (d.gdd < 50)  return 0;
-  if (d.gdd < 150) return 1;
-  if (score < 8)   return 2;
-  if (score < 13)  return 3;
-  if (score < 17)  return 4;
-  if (score < 21)  return 5;
-  return 6;
-}
-
-function explainStage(d, stage) {
+function explainStage(preview) {
+  const g = preview.growth, a = preview.agronomy;
   return [
-    `GDD accumulation of ${d.gdd} matches the expected range for ${stageNames[stage]}.`,
-    d.height > 0 ? `Plant height of ${d.height}cm is consistent with this stage's typical canopy development.` : null,
-    d.ndvi > 0   ? `NDVI reading of ${d.ndvi.toFixed(2)} indicates ${d.ndvi > 0.6 ? 'strong, healthy' : 'developing'} canopy density.` : null,
-    d.lai > 0    ? `Leaf Area Index of ${d.lai.toFixed(1)} reflects ${d.lai < 1.5 ? 'early' : d.lai < 3 ? 'mid' : 'full'}-stage leaf coverage.` : null,
-    `Soil moisture at ${d.soilm}% and ${d.temp}°C ambient temperature support continued development at this stage.`,
-  ].filter(Boolean);
+    `Cumulative GDD of ${a.cumulativeGdd} matches the expected range for ${g.stage}.`,
+    `NDVI of ${a.ndvi.toFixed(2)} and LAI of ${a.lai.toFixed(1)} (estimated from your plant
+      height/greenness/density selections) are consistent with this stage.`,
+    `Model confidence: ${Math.round(g.confidence * 100)}% (${g.model_used === 'ml' ? 'Random Forest classifier' : 'rule-based fallback — model unavailable'}).`,
+  ];
 }
 
 function fertilizerRecommendation(stage) {
@@ -51,14 +35,14 @@ function fertilizerRecommendation(stage) {
   return table[stage] ?? 'Insufficient data to generate a fertilizer recommendation.';
 }
 
-function irrigationAdvice(soilMoisture, humidity) {
-  if (soilMoisture < 30)
-    return `Soil moisture is critically low at ${soilMoisture}%. Irrigate within 24 hours — apply 20-25mm. Low humidity (${humidity}%) will accelerate further drying.`;
-  if (soilMoisture < 45)
-    return `Soil moisture at ${soilMoisture}% is below optimal (55-65%). Schedule irrigation in the next 1-2 days.`;
-  if (soilMoisture < 60)
-    return `Soil moisture at ${soilMoisture}% is in an acceptable range. Monitor daily; irrigate if it drops below 45%.`;
-  return `Soil moisture at ${soilMoisture}% is well saturated. Hold off irrigation — risk of waterlogging if more rain arrives.`;
+function irrigationAdvice(soilMoisturePct, humidity) {
+  if (soilMoisturePct < 30)
+    return `Soil moisture is critically low at ${soilMoisturePct.toFixed(0)}%. Irrigate within 24 hours — apply 20-25mm. Low humidity (${humidity}%) will accelerate further drying.`;
+  if (soilMoisturePct < 45)
+    return `Soil moisture at ${soilMoisturePct.toFixed(0)}% is below optimal (55-65%). Schedule irrigation in the next 1-2 days.`;
+  if (soilMoisturePct < 60)
+    return `Soil moisture at ${soilMoisturePct.toFixed(0)}% is in an acceptable range. Monitor daily; irrigate if it drops below 45%.`;
+  return `Soil moisture at ${soilMoisturePct.toFixed(0)}% is well saturated. Hold off irrigation — risk of waterlogging if more rain arrives.`;
 }
 
 function diseaseRisk(humidity, rainfall) {
@@ -69,46 +53,56 @@ function diseaseRisk(humidity, rainfall) {
   return `Low risk — current humidity (${humidity}%) and rainfall (${rainfall}mm) are not favorable for major fungal disease.`;
 }
 
-function runDiagnostic() {
-  const d = {
-    temp:     parseFloat(document.getElementById('ai_temp').value)     || 0,
-    humidity: parseFloat(document.getElementById('ai_humidity').value) || 0,
-    rainfall: parseFloat(document.getElementById('ai_rainfall').value) || 0,
-    solar:    parseFloat(document.getElementById('ai_solar').value)    || 0,
-    gdd:      parseFloat(document.getElementById('ai_gdd').value)      || 0,
-    soilm:    parseFloat(document.getElementById('ai_soilm').value)    || 0,
-    height:   parseFloat(document.getElementById('ai_height').value)   || 0,
-    ndvi:     parseFloat(document.getElementById('ai_ndvi').value)     || 0,
-    lai:      parseFloat(document.getElementById('ai_lai').value)      || 0,
-  };
-
+async function runDiagnostic() {
   const btn = document.getElementById('diagBtn');
   btn.disabled = true;
   btn.innerHTML = '<svg class="ic"><use href="#i-clock"/></svg> Running model…';
 
-  setTimeout(() => {
-    const stageIdx  = predictStage(d);
+  try {
+    const lat  = parseFloat((document.getElementById('lat')       || {}).value) || 33.8886;
+    const lon  = parseFloat((document.getElementById('lon')       || {}).value) || 35.4955;
+    const date = (document.getElementById('plantDate') || {}).value || new Date().toISOString().split('T')[0];
+
+    // Reuse the preview already fetched on entering this step if nothing's changed since —
+    // avoids a redundant NASA POWER + model call for the common case (farmer just clicks Run).
+    let preview = window._lastPreview;
+    const overrides = typeof detectOverrides === 'function' ? detectOverrides() : {};
+    if (!preview || Object.keys(overrides).length > 0) {
+      preview = await Preview.growthStage({
+        latitude: lat, longitude: lon, plantingDate: date,
+        plantHeightCategory, cropGreennessLevel, leafCanopyDensity,
+      });
+      window._lastPreview = preview;
+    }
+
+    const stageIdx  = preview.growth.stageIndex;
     window.diagnosedStage = stageIdx;
-    const stageName = stageNames[stageIdx];
+    const stageName = preview.growth.stage;
+    const modelLabel = preview.growth.model_used === 'ml' ? 'Random Forest' : 'Rule-based estimate';
 
     document.getElementById('resStage').textContent = stageName;
     document.getElementById('resConf').textContent =
-      `Confidence: ${(82 + Math.random() * 12).toFixed(0)}% · Random Forest v4`;
+      `Confidence: ${Math.round(preview.growth.confidence * 100)}% · ${modelLabel}`;
 
-    const why = explainStage(d, stageIdx);
-    document.getElementById('whyList').innerHTML = why
+    document.getElementById('whyList').innerHTML = explainStage(preview)
       .map(r => `<li><svg class="ic ic-sm"><use href="#i-check"/></svg>${r}</li>`)
       .join('');
 
+    // agronomy.soilMoisture is a 0-1 fraction (matches Unity's Soil tab) — irrigationAdvice()'s
+    // thresholds assume a 0-100 percentage.
     document.getElementById('repFert').textContent = fertilizerRecommendation(stageIdx);
-    document.getElementById('repIrr').textContent  = irrigationAdvice(d.soilm, d.humidity);
-    document.getElementById('repDis').textContent  = diseaseRisk(d.humidity, d.rainfall);
+    document.getElementById('repIrr').textContent  = irrigationAdvice(preview.agronomy.soilMoisture * 100, preview.weather.humidity);
+    document.getElementById('repDis').textContent  = diseaseRisk(preview.weather.humidity, preview.weather.rainfall);
 
     document.getElementById('diagResult').style.display = 'block';
     document.getElementById('toStep5Btn').disabled = false;
+    document.getElementById('diagResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  } catch (e) {
+    console.error('[Diagnostic]', e);
+    if (typeof showApiStatus === 'function') showApiStatus(`Diagnostic failed: ${e.message}`, 'err');
+  } finally {
     btn.innerHTML = '<svg class="ic"><use href="#i-zap"/></svg> Re-run Diagnostic';
     btn.disabled = false;
-
-    document.getElementById('diagResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, 1200);
+  }
 }

@@ -215,18 +215,18 @@
         <div class="fg"><label class="flbl">Variety</label><select class="fin"><option>Pioneer P0937 (High yield hybrid)</option><option>Dekalb DKC 63-57 (Drought tolerant)</option><option>Local Heritage variety</option><option>Sweet corn</option></select></div>
         <div class="fg"><label class="flbl">Planting Date</label><input class="fin" type="date" id="plantDate" value="2025-04-10"></div>
       </div>
-      <div class="brow"><button class="btns" onclick="goStep(2)"><svg class="ic ic-sm"><use href="#i-arrow-left"/></svg> Back</button><button class="btnp" onclick="goStep(4)">Continue <svg class="ic ic-sm"><use href="#i-arrow-right"/></svg></button></div>
+      <div class="brow"><button class="btns" onclick="goStep(2)"><svg class="ic ic-sm"><use href="#i-arrow-left"/></svg> Back</button><button class="btnp" onclick="goStep(4); loadAutoFields();">Continue <svg class="ic ic-sm"><use href="#i-arrow-right"/></svg></button></div>
     </div>
 
     <!-- Step 4: AI Diagnostic -->
     <div id="s4" style="display:none">
       <h1 class="stitle">AI growth stage diagnostic</h1>
-      <p class="ssub">Auto-filled from weather data — add manual field readings and our model diagnoses your exact growth stage.</p>
+      <p class="ssub">Auto-filled from real weather data for your coordinates — tell us what your plot looks like and our model diagnoses your exact growth stage.</p>
       <div class="sdots"><div class="sd done"></div><div class="sd done"></div><div class="sd done"></div><div class="sd on"></div><div class="sd"></div></div>
       <div class="diag-card">
         <div class="diag-head">
           <div class="diag-ic-wrap"><svg class="ic-lg"><use href="#i-satellite"/></svg></div>
-          <div><div class="diag-head-tit">Auto-filled from weather &amp; location</div><div class="diag-head-sub">Pulled from NASA POWER for your coordinates — edit if your field reading differs</div></div>
+          <div><div class="diag-head-tit">Auto-filled from weather &amp; location</div><div class="diag-head-sub">Pulled live from NASA POWER for your coordinates — edit if your field reading differs</div></div>
         </div>
         <div class="fr3">
           <div class="fg"><label class="flbl"><svg class="ic ic-sm"><use href="#i-thermo"/></svg>Temperature<span class="autofill-tag">Auto</span></label><div class="input-suffix"><input class="fin" type="number" id="ai_temp" value="24.5" step="0.1"><span class="suf">°C</span></div></div>
@@ -241,14 +241,32 @@
       <div class="diag-card">
         <div class="diag-head">
           <div class="diag-ic-wrap" style="background:var(--gold-100);color:var(--gold-700)"><svg class="ic-lg"><use href="#i-ruler"/></svg></div>
-          <div><div class="diag-head-tit">Quick field check — takes 2 minutes</div><div class="diag-head-sub">We can't see your plants yet, so we need a few readings from you</div></div>
+          <div><div class="diag-head-tit">Tell us what your plot looks like</div><div class="diag-head-sub">We can't see your plants yet, so a quick visual description helps the model</div></div>
         </div>
-        <div class="fg"><label class="flbl"><svg class="ic ic-sm"><use href="#i-droplet"/></svg>Soil Moisture<span class="manual-tag">Manual</span></label><div class="input-suffix"><input class="fin" type="number" id="ai_soilm" value="41" step="1" min="0" max="100"><span class="suf">%</span></div><div class="fg-sub">Push a moisture probe 10cm into the soil near the root zone.</div></div>
-        <div class="fr">
-          <div class="fg"><label class="flbl"><svg class="ic ic-sm"><use href="#i-ruler"/></svg>Plant Height<span class="manual-tag">Manual</span></label><div class="input-suffix"><input class="fin" type="number" id="ai_height" value="58" step="1"><span class="suf">cm</span></div></div>
-          <div class="fg"><label class="flbl">NDVI<span class="manual-tag">Manual</span></label><input class="fin" type="number" id="ai_ndvi" value="0.71" step="0.01" min="0" max="1"><div class="fg-sub">0–1 scale. Higher = greener canopy.</div></div>
+        <div class="fg">
+          <label class="flbl"><svg class="ic ic-sm"><use href="#i-ruler"/></svg>Plant Height</label>
+          <div class="sgrid" id="heightGrid">
+            <div class="sc" onclick="pickPlantHeight(this,'Short')" tabindex="0" role="button"><div class="scl">Short</div></div>
+            <div class="sc on" onclick="pickPlantHeight(this,'Medium')" tabindex="0" role="button"><div class="scl">Medium</div></div>
+            <div class="sc" onclick="pickPlantHeight(this,'Tall')" tabindex="0" role="button"><div class="scl">Tall</div></div>
+          </div>
         </div>
-        <div class="fg"><label class="flbl">LAI (Leaf Area Index)<span class="manual-tag">Manual</span></label><input class="fin" type="number" id="ai_lai" value="2.8" step="0.1" min="0" max="8"><div class="fg-sub">Typical corn range: 0.5 (seedling) → 4–5 (full canopy).</div></div>
+        <div class="fg">
+          <label class="flbl"><svg class="ic ic-sm"><use href="#i-leaf"/></svg>Leaf Greenness</label>
+          <div class="sgrid" id="greennessGrid">
+            <div class="sc" onclick="pickGreenness(this,'Pale')" tabindex="0" role="button"><div class="scl">Pale</div></div>
+            <div class="sc on" onclick="pickGreenness(this,'Moderate')" tabindex="0" role="button"><div class="scl">Moderate</div></div>
+            <div class="sc" onclick="pickGreenness(this,'Vibrant')" tabindex="0" role="button"><div class="scl">Vibrant</div></div>
+          </div>
+        </div>
+        <div class="fg">
+          <label class="flbl"><svg class="ic ic-sm"><use href="#i-rows"/></svg>Leaf Canopy Density</label>
+          <div class="sgrid" id="densityGrid">
+            <div class="sc" onclick="pickDensity(this,'Sparse')" tabindex="0" role="button"><div class="scl">Sparse</div></div>
+            <div class="sc on" onclick="pickDensity(this,'Average')" tabindex="0" role="button"><div class="scl">Average</div></div>
+            <div class="sc" onclick="pickDensity(this,'Dense')" tabindex="0" role="button"><div class="scl">Dense</div></div>
+          </div>
+        </div>
       </div>
       <button class="btnp" onclick="runDiagnostic()" id="diagBtn"><svg class="ic"><use href="#i-zap"/></svg> Run AI Growth Stage Diagnostic</button>
       <div id="diagResult" style="display:none;margin-top:18px">
@@ -336,6 +354,7 @@
     <button class="nb"    id="nb-chat"  onclick="nav('chat')"  aria-label="AI Assistant"><svg class="ic"><use href="#i-chat"/></svg><span class="tip">AI Assistant</span></button>
     <button class="nb"    id="nb-analy" onclick="nav('analy')" aria-label="Analytics"><svg class="ic"><use href="#i-chart"/></svg><span class="tip">Analytics</span></button>
     <button class="nb"    id="nb-sched" onclick="nav('sched')" aria-label="Schedule"><svg class="ic"><use href="#i-calendar"/></svg><span class="tip">Schedule</span></button>
+    <button class="nb"    id="nb-live"  onclick="nav('live')"  aria-label="Live Farm View"><svg class="ic"><use href="#i-satellite"/></svg><span class="tip">Live Farm View</span></button>
     <div class="sbot">
       <button class="nb" id="nb-sett" onclick="nav('sett')" aria-label="Settings"><svg class="ic"><use href="#i-settings"/></svg><span class="tip">Settings</span></button>
       <div class="av" id="avInitials">AH</div>
@@ -371,15 +390,15 @@
         <div class="wxm">
           <div class="wxi-wrap"><svg class="ic-lg" style="animation:pulseSoft 3s ease infinite"><use href="#i-sun"/></svg></div>
           <div>
-            <div class="wxt">24<span style="font-size:20px;opacity:.6">°C</span></div>
-            <div class="wxd">Sunny and clear</div>
+            <div class="wxt"><span id="wxTemp">24</span><span style="font-size:20px;opacity:.6">°C</span></div>
+            <div class="wxd" id="wxDesc">Sunny and clear</div>
             <div class="wxl"><svg class="ic ic-sm"><use href="#i-pin"/></svg>Bekaa Valley, Lebanon</div>
           </div>
         </div>
         <div class="wxs">
-          <div class="wxst"><div class="wxsv">62%</div><div class="wxsl">Humidity</div></div>
+          <div class="wxst"><div class="wxsv" id="wxHumidity">62%</div><div class="wxsl">Humidity</div></div>
           <div class="wxst"><div class="wxsv">12 km/h</div><div class="wxsl">Wind</div></div>
-          <div class="wxst"><div class="wxsv">0 mm</div><div class="wxsl">Rainfall</div></div>
+          <div class="wxst"><div class="wxsv" id="wxRainfall">0 mm</div><div class="wxsl">Rainfall</div></div>
           <div class="wxst"><div class="wxsv">UV 6</div><div class="wxsl">UV Index</div></div>
         </div>
         <div class="wxf">
@@ -395,24 +414,24 @@
       <!-- Metric Cards -->
       <div class="dgrid g3">
         <div class="mc au delay-1">
-          <div class="ml">Crop Health Index</div>
-          <div class="mv"><span data-count="87" data-suffix="">87</span><span class="mu">/100</span></div>
+          <div class="ml">Crop Health Index <span style="font-size:10px;font-weight:600;color:var(--txt3)">(estimated from NDVI/LAI)</span></div>
+          <div class="mv"><span id="mHealthCount" data-count="87" data-suffix="">87</span><span class="mu">/100</span></div>
           <div class="mbadge bg"><svg class="ic ic-sm"><use href="#i-trending"/></svg> +3 this week</div>
-          <div class="mbar"><div class="mbarf cg" style="--w:87%"></div></div>
+          <div class="mbar"><div class="mbarf cg" id="mHealthBar" style="--w:87%"></div></div>
           <div class="mico ig"><svg class="ic"><use href="#i-leaf"/></svg></div>
         </div>
         <div class="mc au delay-2">
           <div class="ml">Soil Moisture</div>
-          <div class="mv"><span data-count="41" data-suffix="">41</span><span class="mu">%</span></div>
+          <div class="mv"><span id="mSoilCount" data-count="41" data-suffix="">41</span><span class="mu">%</span></div>
           <div class="mbadge bw"><svg class="ic ic-sm"><use href="#i-droplet"/></svg> Water soon</div>
-          <div class="mbar"><div class="mbarf ca" style="--w:41%"></div></div>
+          <div class="mbar"><div class="mbarf ca" id="mSoilBar" style="--w:41%"></div></div>
           <div class="mico ia"><svg class="ic"><use href="#i-droplet"/></svg></div>
         </div>
         <div class="mc au delay-3">
-          <div class="ml">Est. Yield Forecast</div>
-          <div class="mv"><span data-count="8.4" data-dec="1" data-suffix="">8.4</span><span class="mu"> t/ha</span></div>
+          <div class="ml">Est. Yield Forecast <span style="font-size:10px;font-weight:600;color:var(--txt3)">(approximate)</span></div>
+          <div class="mv"><span id="mYieldCount" data-count="8.4" data-dec="1" data-suffix="">8.4</span><span class="mu"> t/ha</span></div>
           <div class="mbadge bg"><svg class="ic ic-sm"><use href="#i-trending"/></svg> Above avg</div>
-          <div class="mbar"><div class="mbarf cg" style="--w:72%"></div></div>
+          <div class="mbar"><div class="mbarf cg" id="mYieldBar" style="--w:72%"></div></div>
           <div class="mico ig"><svg class="ic"><use href="#i-corn"/></svg></div>
         </div>
       </div>
@@ -672,6 +691,16 @@
               <div style="display:flex;gap:6px;align-items:center"><div style="width:10px;height:10px;background:var(--sky-100);border-radius:3px;border:1px solid var(--sky-400)"></div><span style="color:var(--txt3)">Rain forecast</span></div>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── LIVE FARM VIEW (embedded Unity WebGL build) ── -->
+    <div id="scr-live" class="scr">
+      <div class="pg" style="height:100%;display:flex;flex-direction:column">
+        <div style="margin-bottom:16px"><div class="dg">Live 3D View</div><div class="dt">Your farm, rendered live from real data</div></div>
+        <div style="flex:1;border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--border);background:#000;min-height:480px">
+          <iframe id="unityFrame" src="" style="width:100%;height:100%;border:0" allow="autoplay" title="Live Farm View"></iframe>
         </div>
       </div>
     </div>

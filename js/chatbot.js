@@ -144,7 +144,7 @@ async function sendMsg() {
   } catch(e) {
     rmTyping();
     console.error('[Chat API]', e);
-    addBot(`Sorry, I couldn't reach the server right now. (${e.message})\n\nPlease check that the backend is running at \`localhost:8000\`.`, ['Try again', 'Check weather', 'Irrigation advice']);
+    addBot(`Sorry, I couldn't reach the server right now. (${e.message})\n\nThe backend may be temporarily down — please try again shortly.`, ['Try again', 'Check weather', 'Irrigation advice']);
   }
 }
 

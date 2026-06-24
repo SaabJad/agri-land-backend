@@ -6,7 +6,15 @@ let curStep = 1;
 let plotsArr = [];
 let setupSkipped = false;
 let crop = 'Corn';
+let plantHeightCategory = 'Medium';
+let cropGreennessLevel = 'Moderate';
+let leafCanopyDensity = 'Average';
 window.diagnosedStage = null;
+
+// Maps the web app's crop picker to the exact crop.type Unity's MaizePlotCropSpawner expects —
+// only "maize" actually renders visually in Unity today (a project-wide, pre-existing scope
+// limitation, not something introduced here).
+const UNITY_CROP_TYPE = { Corn: 'maize' };
 
 /* ══════════════════════════════
    AUTH
@@ -33,7 +41,7 @@ function clearAuthErr() {
 /* Detect if backend is reachable */
 async function isBackendUp() {
   try {
-    const r = await fetch('http://localhost:8000/health', { signal: AbortSignal.timeout(2500) });
+    const r = await fetch(HEALTH_BASE + '/health', { signal: AbortSignal.timeout(2500) });
     return r.ok;
   } catch(_) { return false; }
 }
@@ -77,8 +85,7 @@ async function doLogin() {
   } catch(e) {
     if (isNetworkError(e)) {
       showAuthErr('authErr',
-        '⚠️ Cannot reach the server (localhost:8000). ' +
-        'Ask Jad to start the backend, or use Demo Mode below.');
+        '⚠️ Cannot reach the server. The backend may be temporarily down — try again shortly, or use Demo Mode below.');
     } else {
       showAuthErr('authErr', e.message || 'Login failed — check your credentials.');
     }
@@ -97,7 +104,7 @@ async function doRegister() {
   const pass2 = document.getElementById('regPass2').value;
   if (!name || !email || !pass) return showAuthErr('authErr2', 'Name, email and password are required.');
   if (pass !== pass2)           return showAuthErr('authErr2', 'Passwords do not match.');
-  if (pass.length < 6)          return showAuthErr('authErr2', 'Password must be at least 6 characters.');
+  if (pass.length < 8)          return showAuthErr('authErr2', 'Password must be at least 8 characters.');
 
   const btn = event.currentTarget;
   btn.disabled = true;
@@ -112,8 +119,7 @@ async function doRegister() {
   } catch(e) {
     if (isNetworkError(e)) {
       showAuthErr('authErr2',
-        '⚠️ Cannot reach the server (localhost:8000). ' +
-        'Ask Jad to start the backend, or use Demo Mode below.');
+        '⚠️ Cannot reach the server. The backend may be temporarily down — try again shortly, or use Demo Mode below.');
     } else {
       showAuthErr('authErr2', e.message || 'Registration failed — email may already be in use.');
     }
@@ -150,9 +156,83 @@ function goStep(n) {
 }
 
 function pickCrop(el, c) {
-  document.querySelectorAll('.sc').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('#cgrid .sc').forEach(x => x.classList.remove('on'));
   el.classList.add('on');
   crop = c;
+}
+
+function pickPlantHeight(el, v) {
+  document.querySelectorAll('#heightGrid .sc').forEach(x => x.classList.remove('on'));
+  el.classList.add('on');
+  plantHeightCategory = v;
+}
+
+function pickGreenness(el, v) {
+  document.querySelectorAll('#greennessGrid .sc').forEach(x => x.classList.remove('on'));
+  el.classList.add('on');
+  cropGreennessLevel = v;
+}
+
+function pickDensity(el, v) {
+  document.querySelectorAll('#densityGrid .sc').forEach(x => x.classList.remove('on'));
+  el.classList.add('on');
+  leafCanopyDensity = v;
+}
+
+/* ── Real weather/GDD preview, called on entering step 4 ── */
+async function loadAutoFields() {
+  const lat  = parseFloat((document.getElementById('lat')       || {}).value) || 33.8886;
+  const lon  = parseFloat((document.getElementById('lon')       || {}).value) || 35.4955;
+  const date = (document.getElementById('plantDate') || {}).value || new Date().toISOString().split('T')[0];
+
+  try {
+    const preview = await Preview.growthStage({
+      latitude: lat, longitude: lon, plantingDate: date,
+      plantHeightCategory, cropGreennessLevel, leafCanopyDensity,
+    });
+    window._lastPreview = preview;
+    window._previewBaseline = {
+      ai_temp:     preview.weather.tmax,
+      ai_humidity: preview.weather.humidity,
+      ai_rainfall: preview.weather.rainfall,
+      ai_solar:    preview.weather.solarRadiation,
+      ai_gdd:      preview.agronomy.cumulativeGdd,
+    };
+    Object.entries(window._previewBaseline).forEach(([id, val]) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    });
+    if (!preview.dataAvailable) {
+      showApiStatus('Could not fetch live weather data — using estimated defaults', 'pending');
+    }
+  } catch (e) {
+    console.warn('[Preview] growth-stage preview failed:', e.message);
+    showApiStatus('Could not fetch live weather data — using defaults', 'pending');
+  }
+}
+
+/* Compares the current Auto-field values against the last preview's baseline — only fields the
+   farmer actually edited become an override; everything else stays on the live NASA value. */
+function detectOverrides() {
+  if (!window._previewBaseline) return {};
+  const FIELD_TO_OVERRIDE = {
+    ai_temp:     'tempOverrideC',
+    ai_humidity: 'humidityOverridePct',
+    ai_rainfall: 'rainfallOverrideMm',
+    ai_solar:    'solarOverrideMjM2',
+    ai_gdd:      'gddOverride',
+  };
+  const overrides = {};
+  Object.entries(FIELD_TO_OVERRIDE).forEach(([inputId, overrideKey]) => {
+    const el = document.getElementById(inputId);
+    if (!el) return;
+    const current  = parseFloat(el.value);
+    const baseline = window._previewBaseline[inputId];
+    if (!isNaN(current) && Math.abs(current - baseline) > 0.001) {
+      overrides[overrideKey] = current;
+    }
+  });
+  return overrides;
 }
 
 function collectCurrentPlot() {
@@ -171,56 +251,44 @@ function collectCurrentPlot() {
     soilPH:        parseFloat((document.getElementById('sph') || {}).value)  || 6.8,
     organicMatter: parseFloat((document.getElementById('som') || {}).value)  || 3.0,
     userId:        Session.userId,
-    sensors: {
-      temp:         parseFloat((document.getElementById('ai_temp')     || {}).value) || 0,
-      humidity:     parseFloat((document.getElementById('ai_humidity') || {}).value) || 0,
-      rainfall:     parseFloat((document.getElementById('ai_rainfall') || {}).value) || 0,
-      solar:        parseFloat((document.getElementById('ai_solar')    || {}).value) || 0,
-      gdd:          parseFloat((document.getElementById('ai_gdd')      || {}).value) || 0,
-      soilMoisture: parseFloat((document.getElementById('ai_soilm')    || {}).value) || 0,
-      plantHeight:  parseFloat((document.getElementById('ai_height')   || {}).value) || 0,
-      ndvi:         parseFloat((document.getElementById('ai_ndvi')     || {}).value) || 0,
-      lai:          parseFloat((document.getElementById('ai_lai')      || {}).value) || 0,
-    },
+    plantHeightCategory,
+    cropGreennessLevel,
+    leafCanopyDensity,
+    overrides:     detectOverrides(),
     healthIndex: Math.round(60 + (window.diagnosedStage !== null ? window.diagnosedStage * 4 : 10) + Math.random() * 10),
-    dbPlotId: null, // filled after API call
+    dbPlotId: null, // filled in once the farm is actually submitted, in launch()
   };
   plotsArr.push(plot);
   return plot;
 }
 
-async function finishPlot() {
-  const plot = collectCurrentPlot();
+/* Transforms a locally-collected plot into the exact PlotSchema shape /unity/farms/ expects. */
+function toUnityPlotPayload(plot, index) {
+  const cropPayload = {
+    type:         UNITY_CROP_TYPE[plot.crop] || (plot.crop || 'corn').toLowerCase(),
+    variety:      plot.crop || 'Standard',
+    plantingDate: plot.plantingDate || new Date().toISOString().split('T')[0],
+    plantHeightCategory: plot.plantHeightCategory,
+    cropGreennessLevel:  plot.cropGreennessLevel,
+    leafCanopyDensity:   plot.leafCanopyDensity,
+    ...plot.overrides,
+  };
+  return {
+    plotId: plot.id,
+    position: { x: index, y: 0, z: 0 },
+    dimensions: { width: plot.widthM, length: plot.heightM, unit: 'm' },
+    soil: {
+      useDefault: false,
+      type:  (plot.soilType || 'Sandy loam').toUpperCase().replace(/\s+/g, '_'),
+      state: 'MOIST',
+    },
+    crop: cropPayload,
+    status: 'active',
+  };
+}
 
-  /* ── Push to backend (non-blocking — always continues) ── */
-  if (Session.userId) {
-    const btn = document.querySelector('#s5 .btnp');
-    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
-    try {
-      if (!Session.farmId) {
-        const farmName = (document.getElementById('fna') || {}).value || 'My Farm';
-        const farm = await Farms.create({
-          userId: Session.userId,
-          name:   farmName,
-          lat:    plot.lat,
-          lon:    plot.lon,
-          widthM: plot.widthM,
-          heightM:plot.heightM,
-        });
-        Session.farmId = farm.id;
-      }
-      const dbPlot = await Farms.createPlot(Session.farmId, plot);
-      plot.dbPlotId = dbPlot.id;
-      Session.plotIds.push(dbPlot.id);
-      Session.save();
-      showApiStatus('Plot saved to server ✓', 'ok');
-    } catch(e) {
-      console.warn('[API] Plot save skipped:', e.message);
-      showApiStatus('Saved locally — backend offline', 'pending');
-    } finally {
-      if (btn) { btn.disabled = false; btn.innerHTML = '<svg class="ic ic-sm"><use href="#i-check"/></svg> Save Plot'; }
-    }
-  }
+function finishPlot() {
+  const plot = collectCurrentPlot();
 
   document.getElementById('plotSavedSummary').textContent =
     `${plot.name} added — ${plot.crop}, ${((plot.widthM * plot.heightM) / 10000).toFixed(1)} ha, stage: ${plot.stage}.`;
@@ -272,17 +340,29 @@ function renderPlotsSoFar() {
 }
 
 function addAnotherPlot() {
-  ['pln','lat','lon','pw','ph','ai_soilm','ai_height','ai_ndvi','ai_lai'].forEach((id, i) => {
+  ['pln','lat','lon','pw','ph'].forEach((id, i) => {
     const el = document.getElementById(id);
     if (!el) return;
-    const defaults = ['Field '+(plotsArr.length+1), 33.8886, 35.4955, 200, 150, 41, 58, 0.71, 2.8];
+    const defaults = ['Field '+(plotsArr.length+1), 33.8886, 35.4955, 200, 150];
     el.value = defaults[i];
   });
-  document.querySelectorAll('.sc').forEach(x => x.classList.remove('on'));
-  const first = document.querySelector('.sc');
-  if (first) first.classList.add('on');
-  crop = 'Corn';
+
+  const resetGrid = (gridId, value, setter) => {
+    const grid = document.getElementById(gridId);
+    if (!grid) return;
+    grid.querySelectorAll('.sc').forEach(x => x.classList.remove('on'));
+    const match = Array.from(grid.querySelectorAll('.sc')).find(x => x.querySelector('.scl')?.textContent === value);
+    (match || grid.querySelector('.sc'))?.classList.add('on');
+    setter(value);
+  };
+  resetGrid('cgrid', 'Corn', v => { crop = v; });
+  resetGrid('heightGrid', 'Medium', v => { plantHeightCategory = v; });
+  resetGrid('greennessGrid', 'Moderate', v => { cropGreennessLevel = v; });
+  resetGrid('densityGrid', 'Average', v => { leafCanopyDensity = v; });
+
   window.diagnosedStage = null;
+  window._previewBaseline = null;
+  window._lastPreview = null;
   const dr = document.getElementById('diagResult');
   if (dr) dr.style.display = 'none';
   const tb = document.getElementById('toStep5Btn');
@@ -323,40 +403,97 @@ function launch() {
 
   const steps = [
     { t: 'Fetching NASA climate data…',       s: 'Connecting to NASA POWER API',                          p: 20,  lst: 0 },
-    { t: 'Loading soil composition…',          s: 'Cross-referencing SoilGrids global database',           p: 42,  lst: 1 },
-    { t: 'Running growth-stage AI…',           s: `Diagnosing ${window.fd.plots.length} plot(s) with Random Forest`, p: 64, lst: 2 },
+    { t: 'Loading soil composition…',          s: 'Cross-referencing live soil moisture data',             p: 42,  lst: 1 },
+    { t: 'Running growth-stage AI…',           s: `Diagnosing ${plotsArr.length || 1} plot(s) with Random Forest`, p: 64, lst: 2 },
     { t: 'Building yield forecast…',           s: 'Generating personalised recommendations',               p: 84,  lst: 3 },
     { t: 'Preparing your dashboard…',          s: 'Almost ready — polishing the final touches!',           p: 100, lst: 4 },
   ];
 
-  let i = 0;
-  const tick = () => {
-    if (i < steps.length) {
-      const st = steps[i];
-      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-      set('lt', st.t); set('ls', st.s);
-      const lpf = document.getElementById('lpf');
-      if (lpf) lpf.style.width = st.p + '%';
-      for (let k = 0; k <= st.lst; k++) {
-        const el = document.getElementById('lst' + k);
-        if (!el) continue;
-        el.classList.remove('active');
-        el.classList.toggle('done',   k < st.lst);
-        el.classList.toggle('active', k === st.lst);
-      }
-      i++;
-      setTimeout(tick, 900);
-    } else {
-      for (let k = 0; k < 5; k++) {
-        const el = document.getElementById('lst' + k);
-        if (el) { el.classList.remove('active'); el.classList.add('done'); }
-      }
-      const btn = document.getElementById('enterDashBtn');
-      if (btn) btn.style.display = 'flex';
-      setTimeout(openDash, 700);
+  const advanceVisual = (i) => {
+    const st = steps[i];
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('lt', st.t); set('ls', st.s);
+    const lpf = document.getElementById('lpf');
+    if (lpf) lpf.style.width = st.p + '%';
+    for (let k = 0; k <= st.lst; k++) {
+      const el = document.getElementById('lst' + k);
+      if (!el) continue;
+      el.classList.remove('active');
+      el.classList.toggle('done',   k < st.lst);
+      el.classList.toggle('active', k === st.lst);
     }
   };
-  setTimeout(tick, 300);
+
+  // Visual pacing ticks forward on its own schedule purely for UX — the actual transition to the
+  // dashboard happens once the real backend computation is done (or times out), not on this timer.
+  let visualStep = 0;
+  advanceVisual(0);
+  const visualInterval = setInterval(() => {
+    visualStep++;
+    if (visualStep < steps.length) advanceVisual(visualStep);
+    else clearInterval(visualInterval);
+  }, 900);
+
+  submitFarmAndWait();
+}
+
+async function submitFarmAndWait() {
+  if (!Session.userId) {
+    // Demo mode / not logged in via the real backend — nothing to submit.
+    setTimeout(openDash, 3000);
+    return;
+  }
+
+  try {
+    const farmPayload = {
+      farmId: `F-${Date.now()}`,
+      name: window.fd.farm,
+      location: {
+        country:   'Lebanon',
+        region:    'Bekaa',
+        district:  'Zahle',
+        // Backend location is farm-level only — using the first plot's coordinates as a
+        // pragmatic stand-in since this UI lets farmers enter per-plot coordinates.
+        latitude:  plotsArr[0]?.lat ?? 33.8886,
+        longitude: plotsArr[0]?.lon ?? 35.4955,
+      },
+      dimensions: { width: 1000, length: 1000, unit: 'm' },
+      defaultSoil: { type: 'LOAMY', state: 'MOIST' },
+    };
+    const plotsPayload = plotsArr.map((p, i) => toUnityPlotPayload(p, i));
+
+    const response = await Unity.uploadScene(Session.userId, farmPayload, plotsPayload);
+    Session.farmId  = response.farm_id;
+    Session.plotIds = (response.plots || []).map(p => p.id);
+    Session.save();
+
+    const plotIdentifiers = plotsArr.map(p => p.id); // string plotId values, match /computed's plotId
+    const ready = await waitForComputedData(Session.farmId, Session.userId, plotIdentifiers);
+    showApiStatus(ready ? 'Farm saved to server ✓' : 'Saved — still computing, check back shortly', ready ? 'ok' : 'pending');
+  } catch (e) {
+    console.warn('[API] Farm save failed:', e.message);
+    showApiStatus('Saved locally — backend offline', 'pending');
+  }
+
+  openDash();
+}
+
+async function waitForComputedData(farmId, userId, plotIdentifiers, maxAttempts = 20, intervalMs = 1500) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const computed = await Unity.getComputed(farmId, userId);
+      const plots = computed?.computed?.plots || [];
+      const allReady = plotIdentifiers.every(pid =>
+        plots.some(cp => cp.plotId === pid && cp.growth && cp.growth.stageCode)
+      );
+      if (allReady) {
+        window.fd.computed = computed;
+        return true;
+      }
+    } catch (_) { /* keep polling */ }
+    await new Promise(r => setTimeout(r, intervalMs));
+  }
+  return false;
 }
 
 function openDash() {
@@ -385,6 +522,7 @@ function openDash() {
     }
 
     setTimeout(() => {
+      if (typeof populateDashboardMetrics === 'function') populateDashboardMetrics(window.fd.computed);
       if (typeof animateCounters === 'function') animateCounters();
       if (typeof animateBars    === 'function') animateBars();
       if (typeof animateCharts  === 'function') animateCharts();

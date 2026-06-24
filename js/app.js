@@ -12,6 +12,19 @@ function nav(id) {
   if (b) b.classList.add('on');
   const main = document.getElementById('main');
   if (main) main.scrollTop = 0;
+
+  if (id === 'live') loadLiveFarmView();
+}
+
+/* ── Embedded Unity WebGL build — set the iframe src once, carrying the logged-in farmer's
+   userId/farmId so FarmAdvisorConfig.cs's WebGL branch loads the right farm. ── */
+let liveFarmViewLoaded = false;
+function loadLiveFarmView() {
+  if (liveFarmViewLoaded) return;
+  const frame = document.getElementById('unityFrame');
+  if (!frame || !Session.userId || !Session.farmId) return;
+  frame.src = `unity-build/index.html?userId=${Session.userId}&farmId=${Session.farmId}`;
+  liveFarmViewLoaded = true;
 }
 
 /* ── Notifications ── */
@@ -116,18 +129,18 @@ async function checkServerHealth() {
   const dot = document.getElementById('serverDot');
   const msg = document.getElementById('serverMsg');
   try {
-    const r = await fetch('http://localhost:8000/health', {
+    const r = await fetch(HEALTH_BASE + '/health', {
       signal: AbortSignal.timeout(3000)
     });
     if (r.ok) {
       if (dot) dot.style.background = 'var(--g-500)';
-      if (msg) msg.textContent = 'Backend online — localhost:8000 ✓';
+      if (msg) msg.textContent = 'Backend online ✓';
     } else {
       throw new Error('not ok');
     }
   } catch(_) {
     if (dot) { dot.style.background = 'var(--red-500)'; dot.style.animation = 'none'; }
-    if (msg) msg.innerHTML = 'Backend offline &mdash; use Demo Mode or ask Jad to start the server';
+    if (msg) msg.innerHTML = 'Backend offline &mdash; use Demo Mode or try again shortly';
   }
 }
 checkServerHealth();
@@ -164,6 +177,65 @@ function animateBars() {
       bar.style.width = w;
     });
   });
+}
+
+/* ── Real dashboard data, called once after farm creation's background computation completes.
+   Health Index and Yield Forecast have no real model behind them in the backend — they're
+   simple, clearly-labeled deterministic derivations from real NDVI/LAI/stage/confidence, not
+   random placeholders and not pretending to be ML outputs themselves. ── */
+const YIELD_BASELINE_BY_STAGE_T_HA = {
+  GERMINATION: 0.5, EMERGENCE: 1.5, EARLY_VEGETATIVE: 3.0, LATE_VEGETATIVE: 5.0,
+  TASSELING: 6.5, GRAIN_FILLING: 8.0, MATURITY: 9.5,
+};
+const YIELD_BAR_MAX_T_HA = 12.0;
+
+function setMetric(countId, barId, displayValue, barPercent, decimals = 0) {
+  const countEl = document.getElementById(countId);
+  const barEl   = document.getElementById(barId);
+  if (countEl) {
+    countEl.dataset.count = displayValue.toFixed(decimals);
+    countEl.textContent   = displayValue.toFixed(decimals);
+  }
+  if (barEl) barEl.style.setProperty('--w', Math.min(100, Math.max(0, barPercent)) + '%');
+}
+
+function populateDashboardMetrics(computed) {
+  const plots = computed?.computed?.plots || [];
+  const plot = plots.find(p => p.growth && p.growth.stageCode) || plots[0];
+  if (!plot) return; // no real data yet — leave the static placeholder numbers in place
+
+  const growth   = plot.growth   || {};
+  const agronomy = plot.agronomy || {};
+  const weather  = plot.weather  || {};
+
+  if (agronomy.ndvi != null && agronomy.lai != null) {
+    const healthIndex = Math.round(((agronomy.ndvi / 0.85) * 0.5 + (agronomy.lai / 4.5) * 0.5) * 100);
+    setMetric('mHealthCount', 'mHealthBar', healthIndex, healthIndex);
+  }
+
+  if (agronomy.soilMoisture != null) {
+    const soilPct = agronomy.soilMoisture * 100;
+    setMetric('mSoilCount', 'mSoilBar', soilPct, soilPct);
+  }
+
+  if (growth.stageCode) {
+    const baseline = YIELD_BASELINE_BY_STAGE_T_HA[growth.stageCode] ?? 0;
+    const yieldForecast = baseline * (growth.confidence ?? 0.7);
+    setMetric('mYieldCount', 'mYieldBar', yieldForecast, (yieldForecast / YIELD_BAR_MAX_T_HA) * 100, 1);
+  }
+
+  if (weather.tmax != null) {
+    const tempEl = document.getElementById('wxTemp');
+    if (tempEl) tempEl.textContent = Math.round(weather.tmax);
+  }
+  if (weather.humidity != null) {
+    const humEl = document.getElementById('wxHumidity');
+    if (humEl) humEl.textContent = Math.round(weather.humidity) + '%';
+  }
+  if (weather.rainfall != null) {
+    const rainEl = document.getElementById('wxRainfall');
+    if (rainEl) rainEl.textContent = weather.rainfall.toFixed(1) + ' mm';
+  }
 }
 
 /* ── Chart line draw-on animation (SVG stroke-dasharray trick) ── */
