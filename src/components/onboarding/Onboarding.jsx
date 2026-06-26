@@ -100,6 +100,32 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
 
   const visualIntervalRef = useRef(null);
 
+  // Unity.getFull() returns each plot in the raw backend/Unity payload shape (plotId, dimensions:
+  // {width,length}, crop: {type, variety, ...} as an OBJECT, soil: {type, state}, no name/lat/lon
+  // of its own). Plots.jsx/Analytics.jsx/Dashboard.jsx all expect the wizard's flatter shape
+  // instead (id, name, crop as a STRING, widthM, heightM, lat/lon, soilType...) — rendering the
+  // raw crop object directly as `{plot.crop}` is what threw "Objects are not valid as a React
+  // child". Map one shape into the other here so both the fresh-signup and returning-login paths
+  // produce identical plot objects for downstream screens.
+  function normalizeUnityPlot(rawPlot, index, farm, dbPlotsByStringId) {
+    const loc = farm?.location || {};
+    return {
+      id: rawPlot.plotId,
+      dbPlotId: dbPlotsByStringId.get(rawPlot.plotId) ?? null,
+      name: `Plot ${index + 1}`,
+      crop: rawPlot.crop?.variety || rawPlot.crop?.type || 'Corn',
+      widthM: rawPlot.dimensions?.width ?? null,
+      heightM: rawPlot.dimensions?.length ?? null,
+      lat: loc.latitude ?? null,
+      lon: loc.longitude ?? null,
+      country: loc.country || '',
+      region: loc.region || '',
+      district: loc.district || '',
+      plantingDate: rawPlot.crop?.plantingDate || '',
+      soilType: rawPlot.soil?.type || '',
+    };
+  }
+
   // After login, check whether this farmer already has a farm saved from a previous session —
   // if so, load it straight into the dashboard instead of re-asking onboarding questions they've
   // already answered. Only first-time signups (no existing farms) go through the wizard.
@@ -116,7 +142,17 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
       Session.plotIds = (mostRecent.plots || []).map(p => p.id);
       Session.save();
 
-      const firstPlot = full?.plots?.[0];
+      // mostRecent.plots gives {id (raw DB int), plot_identifier (string)} pairs — the only place
+      // the raw DB id is exposed — so irrigation logging (which needs that int) still works after
+      // a login, not just right after signup.
+      const dbPlotsByStringId = new Map(
+        (mostRecent.plots || []).map(p => [p.plot_identifier, p.id])
+      );
+
+      const rawPlots = full?.plots || [];
+      const normalizedPlots = rawPlots.map((p, i) => normalizeUnityPlot(p, i, full?.farm, dbPlotsByStringId));
+
+      const firstPlot = rawPlots[0];
       const firstComputed = full?.computed?.plots?.find(p => p.plotId === firstPlot?.plotId) || full?.computed?.plots?.[0];
 
       onLaunch({
@@ -124,9 +160,10 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
         farm: full?.farm?.name || mostRecent.name,
         userId: Session.userId,
         farmId: Session.farmId,
-        plots: full?.plots || [],
-        crop: firstPlot?.crop?.variety || firstPlot?.crop?.type || 'Unknown',
+        plots: normalizedPlots,
+        crop: normalizedPlots[0]?.crop || 'Unknown',
         stage: firstComputed?.growth?.stage || 'Unknown',
+        locationLabel: [full?.farm?.location?.district, full?.farm?.location?.country].filter(Boolean).join(', ') || null,
         computed: full?.computed || null,
       }, false);
       return true;
