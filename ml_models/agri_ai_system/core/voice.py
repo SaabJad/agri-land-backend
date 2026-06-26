@@ -15,12 +15,14 @@ def _get_whisper_model():
     if _whisper_model is None:
         from faster_whisper import WhisperModel
 
-        # The actual fix for the multi-minute replies/"Failed to fetch" was the caching itself
-        # (re-creating a WhisperModel from scratch on every single voice message was the real
-        # cost, not the model size) — "base" gives meaningfully better multilingual/Arabic
-        # accuracy than "tiny" and is only loaded once now, so there's no longer a reason to
-        # trade accuracy for size here.
-        _whisper_model = WhisperModel("base", device="cpu", compute_type="int8")
+        # Reverted back to "tiny": "base" reliably crashed the container (502 "Application
+        # failed to respond", reproduced directly even with a tiny 96KB test clip) the first
+        # time it tried to load, almost certainly memory pressure on top of torch/ultralytics/
+        # scikit-learn/faster-whisper all resident in the same container. A working voice
+        # feature with so-so Arabic accuracy beats a crashing one — revisit model size only
+        # after the container has more memory headroom (a Railway plan/resource decision, not
+        # a code one).
+        _whisper_model = WhisperModel("tiny", device="cpu", compute_type="int8")
     return _whisper_model
 
 
