@@ -1,11 +1,11 @@
 /* ═══════════════════════════════════════════════
-   AGROMIND — UI Components
+   AGRILAND — UI Components
    ═══════════════════════════════════════════════ */
 
 /* ── Buttons ── */
 .btnp {
   width: 100%;
-  background: linear-gradient(135deg, var(--g-500) 0%, var(--g-700) 100%);
+  background: var(--grad-btn);
   color: #fff;
   border: none;
   border-radius: var(--r-sm);
@@ -14,9 +14,9 @@
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  transition: transform var(--t-fast), box-shadow var(--t-fast), filter var(--t-fast);
+  transition: transform var(--t-mid) var(--ease-spring), box-shadow var(--t-mid), filter var(--t-fast);
   display: flex; align-items: center; justify-content: center; gap: 8px;
-  box-shadow: 0 4px 14px rgba(45,140,62,.35), 0 1px 4px rgba(45,140,62,.2);
+  box-shadow: var(--sh-3d-2);
   position: relative;
   overflow: hidden;
   letter-spacing: .01em;
@@ -25,13 +25,13 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(255,255,255,.15), transparent);
+  background: linear-gradient(135deg, rgba(255,255,255,.18), transparent);
   opacity: 0;
   transition: opacity var(--t-fast);
 }
 .btnp:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(45,140,62,.4), 0 2px 8px rgba(45,140,62,.25);
+  transform: translateY(-2px) scale(1.01);
+  box-shadow: var(--sh-3d-3), var(--sh-glow-strong);
 }
 .btnp:hover::after { opacity: 1; }
 .btnp:active { transform: translateY(0); }
@@ -103,30 +103,33 @@
   animation: pulseSoft 2.5s ease infinite;
 }
 
-/* ── Metric Card ── */
+/* ── Metric Card (Organic Gradient 3D) ── */
 .mc {
-  background: var(--bg-elev);
+  background: var(--grad-card);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   padding: 22px;
   position: relative;
-  transition: transform var(--t-mid), box-shadow var(--t-mid);
-  box-shadow: var(--sh-1);
+  transition: transform var(--t-mid) var(--ease-spring), box-shadow var(--t-mid), background var(--t-mid);
+  box-shadow: var(--sh-3d-1);
   overflow: hidden;
+  transform: var(--tilt-card);
+  transform-style: preserve-3d;
 }
 .mc::before {
   content: '';
   position: absolute;
   top: 0; left: 0;
   width: 4px; height: 100%;
-  background: linear-gradient(180deg, var(--g-400), var(--g-600));
+  background: var(--grad-brand);
   border-radius: 4px 0 0 4px;
   opacity: 0;
   transition: opacity var(--t-mid);
 }
 .mc:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--sh-glow);
+  background: var(--grad-card-hover);
+  transform: var(--tilt-card-hover);
+  box-shadow: var(--sh-3d-3), var(--sh-glow-strong);
 }
 .mc:hover::before { opacity: 1; }
 
@@ -138,10 +141,10 @@
   padding: 4px 10px; border-radius: 20px;
   font-size: 11px; font-weight: 700;
 }
-.bg { background: var(--g-100); color: var(--g-700); }
-.bw { background: var(--gold-100); color: var(--gold-700); }
-.bi { background: var(--sky-100); color: var(--sky-800); }
-.bd { background: var(--red-100); color: var(--red-700); }
+.bg { background: var(--chip-g-bg); color: var(--chip-g-fg); }
+.bw { background: var(--chip-gold-bg); color: var(--chip-gold-fg); }
+.bi { background: var(--chip-sky-bg); color: var(--chip-sky-fg); }
+.bd { background: var(--chip-red-bg); color: var(--chip-red-fg); }
 
 .mico {
   width: 40px; height: 40px;
@@ -149,9 +152,9 @@
   position: absolute; right: 20px; top: 20px;
   display: flex; align-items: center; justify-content: center;
 }
-.mico.ig { background: var(--g-100); color: var(--g-700); }
-.mico.ia { background: var(--gold-100); color: var(--gold-700); }
-.mico.is { background: var(--sky-100); color: var(--sky-800); }
+.mico.ig { background: var(--chip-g-bg); color: var(--chip-g-fg); }
+.mico.ia { background: var(--chip-gold-bg); color: var(--chip-gold-fg); }
+.mico.is { background: var(--chip-sky-bg); color: var(--chip-sky-fg); }
 
 .mbar {
   height: 6px;
@@ -171,16 +174,16 @@
 .ca { background: linear-gradient(90deg, var(--gold-300), var(--gold-700)); }
 .cs { background: linear-gradient(90deg, var(--sky-400), var(--sky-800)); }
 
-/* ── Chart Card ── */
+/* ── Chart Card (Organic Gradient 3D) ── */
 .cc {
-  background: var(--bg-elev);
+  background: var(--grad-card);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   padding: 22px;
-  box-shadow: var(--sh-1);
-  transition: box-shadow var(--t-mid);
+  box-shadow: var(--sh-3d-1);
+  transition: box-shadow var(--t-mid), transform var(--t-mid) var(--ease-spring);
 }
-.cc:hover { box-shadow: var(--sh-2); }
+.cc:hover { box-shadow: var(--sh-3d-2); transform: translateY(-3px); }
 .ch { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; flex-wrap: wrap; gap: 8px; }
 .ct { font-family: var(--font-d); font-size: 15px; font-weight: 700; color: var(--txt); letter-spacing: -.01em; }
 .cst { font-size: 11.5px; color: var(--txt3); margin-top: 2px; }
@@ -205,23 +208,23 @@
 .gaul { font-size: 9.5px; color: var(--txt3); text-transform: uppercase; letter-spacing: .05em; text-align: center; font-weight: 600; }
 .gauv { font-family: var(--font-d); font-size: 13px; font-weight: 700; color: var(--txt); }
 
-/* ── Recommendation Card ── */
+/* ── Recommendation Card (Organic Gradient 3D) ── */
 .rc {
-  background: var(--bg-elev);
+  background: var(--grad-card);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   padding: 18px;
   display: flex; gap: 14px; align-items: flex-start;
-  transition: all var(--t-mid);
+  transition: all var(--t-mid) var(--ease-spring);
   cursor: pointer;
-  box-shadow: var(--sh-1);
+  box-shadow: var(--sh-3d-1);
 }
-.rc:hover { box-shadow: var(--sh-glow); transform: translateY(-2px); border-color: var(--g-200); }
+.rc:hover { box-shadow: var(--sh-3d-2), var(--sh-glow-strong); transform: translateY(-3px); border-color: var(--teal-200); }
 .rci { width: 42px; height: 42px; border-radius: var(--r-md); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.rci.g { background: var(--g-100); color: var(--g-700); }
-.rci.a { background: var(--gold-100); color: var(--gold-700); }
-.rci.s { background: var(--sky-100); color: var(--sky-800); }
-.rci.d { background: var(--red-100); color: var(--red-700); }
+.rci.g { background: var(--chip-g-bg); color: var(--chip-g-fg); }
+.rci.a { background: var(--chip-gold-bg); color: var(--chip-gold-fg); }
+.rci.s { background: var(--chip-sky-bg); color: var(--chip-sky-fg); }
+.rci.d { background: var(--chip-red-bg); color: var(--chip-red-fg); }
 .rct { font-size: 13.5px; font-weight: 700; color: var(--txt); margin-bottom: 3px; }
 .rcd { font-size: 12.5px; color: var(--txt2); line-height: 1.55; }
 .rcp { margin-left: auto; flex-shrink: 0; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 4px 9px; border-radius: 20px; align-self: flex-start; }
@@ -250,7 +253,7 @@
   display: inline-flex; align-items: center; gap: 5px;
   padding: 4px 10px; border-radius: 20px;
   font-size: 10.5px; font-weight: 700;
-  background: var(--g-100); color: var(--g-700);
+  background: var(--chip-g-bg); color: var(--chip-g-fg);
 }
 
 /* ── Forms ── */
@@ -285,6 +288,26 @@ select.fin {
   padding-right: 36px;
 }
 
+/* ── Date input ── */
+input[type="date"].fin {
+  color-scheme: light;
+  font-family: var(--font-b);
+}
+[data-theme="dark"] input[type="date"].fin { color-scheme: dark; }
+input[type="date"].fin::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  padding: 6px;
+  border-radius: var(--r-xs);
+  margin-right: -4px;
+  filter: var(--date-icon-filter, none);
+  transition: background var(--t-fast);
+}
+input[type="date"].fin::-webkit-calendar-picker-indicator:hover { background: var(--g-50); }
+[data-theme="dark"] input[type="date"].fin::-webkit-calendar-picker-indicator {
+  /* Chrome's default picker glyph is dark gray — invert it to read on a dark input. */
+  filter: invert(1) brightness(1.6);
+}
+
 .fg { margin-bottom: 18px; }
 .fg-sub { font-size: 11.5px; color: var(--txt3); margin-top: 6px; line-height: 1.45; }
 .fr  { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -296,13 +319,13 @@ select.fin {
 /* ── Tags in Forms ── */
 .autofill-tag {
   display: inline-flex; align-items: center; gap: 5px;
-  background: var(--sky-100); color: var(--sky-800);
+  background: var(--chip-sky-bg); color: var(--chip-sky-fg);
   font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
   padding: 3px 9px; border-radius: 20px; margin-left: 8px;
 }
 .manual-tag {
   display: inline-flex; align-items: center; gap: 5px;
-  background: var(--gold-100); color: var(--gold-700);
+  background: var(--chip-gold-bg); color: var(--chip-gold-fg);
   font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
   padding: 3px 9px; border-radius: 20px; margin-left: 8px;
 }
@@ -371,7 +394,7 @@ select.fin {
 .fmap {
   aspect-ratio: 16/9;
   border-radius: var(--r-lg);
-  background: linear-gradient(155deg, #dff0e1, #cce5ce);
+  background: linear-gradient(155deg, var(--green-soft), var(--bg-sunken));
   position: relative; overflow: hidden;
   margin-top: 8px;
   box-shadow: var(--sh-inset);
@@ -397,28 +420,28 @@ select.fin {
 .plbl {
   position: absolute; font-size: 10px; font-weight: 700; color: var(--txt2); z-index: 5;
   text-transform: uppercase; letter-spacing: .04em; line-height: 1.3;
-  background: rgba(255,255,255,.82); backdrop-filter: blur(4px);
+  background: var(--glass-bg); backdrop-filter: blur(4px);
   padding: 2px 7px; border-radius: 5px;
 }
 
 /* ── Plot Cards ── */
 .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; margin-top: 20px; }
 .pcard {
-  background: var(--bg-elev);
+  background: var(--grad-card);
   border: 1px solid var(--border);
   border-radius: var(--r-xl);
   overflow: hidden;
-  transition: all var(--t-mid);
+  transition: all var(--t-mid) var(--ease-spring);
   cursor: pointer;
-  box-shadow: var(--sh-1);
+  box-shadow: var(--sh-3d-1);
 }
-.pcard:hover { transform: translateY(-4px); box-shadow: var(--sh-glow); border-color: var(--g-200); }
+.pcard:hover { transform: translateY(-6px) scale(1.01); box-shadow: var(--sh-3d-3), var(--sh-glow-strong); border-color: var(--teal-200); }
 .pthumb {
   height: 140px;
-  background: linear-gradient(145deg, var(--g-100), var(--g-200));
+  background: var(--grad-brand);
   display: flex; align-items: center; justify-content: center;
   position: relative; overflow: hidden;
-  color: var(--g-700);
+  color: #fff;
 }
 .pthumb::after {
   content: '';
@@ -437,13 +460,7 @@ select.fin {
 
 .addp {
   min-height: 260px;
-  background: repeating-linear-gradient(
-    45deg,
-    var(--g-50),
-    var(--g-50) 10px,
-    var(--bg) 10px,
-    var(--bg) 20px
-  );
+  background: var(--bg-sunken);
   border: 2px dashed var(--border-strong);
   border-radius: var(--r-xl);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -451,7 +468,7 @@ select.fin {
   transition: all var(--t-mid);
   color: var(--txt3);
 }
-.addp:hover { border-color: var(--green); color: var(--g-700); background: var(--g-50); box-shadow: var(--sh-glow); }
+.addp:hover { border-color: var(--green); color: var(--chip-g-fg); background: var(--g-50); box-shadow: var(--sh-glow); }
 
 /* ── Modal ── */
 .mover {
@@ -500,7 +517,7 @@ select.fin {
   padding: 22px 28px 18px;
   border-bottom: 1px solid var(--border);
   display: flex; align-items: center; gap: 14px;
-  background: rgba(255,255,255,.85);
+  background: var(--glass-bg);
   backdrop-filter: blur(12px);
   flex-shrink: 0;
 }
@@ -561,7 +578,7 @@ select.fin {
 .cia {
   padding: 16px 28px 22px;
   border-top: 1px solid var(--border);
-  background: rgba(255,255,255,.85);
+  background: var(--glass-bg);
   backdrop-filter: blur(12px);
   flex-shrink: 0;
 }
@@ -619,7 +636,7 @@ select.fin {
 .rbar:nth-child(4) { animation-delay: .1s; }
 .rtxt { font-size: 12.5px; color: var(--red); font-weight: 600; }
 .rtime { margin-left: auto; font-size: 12px; color: var(--red); font-weight: 600; }
-.rstop { font-size: 11.5px; padding: 4px 10px; border-radius: 7px; border: 1px solid #e8bcb8; background: #fff; color: var(--red); cursor: pointer; font-weight: 600; }
+.rstop { font-size: 11.5px; padding: 4px 10px; border-radius: 7px; border: 1px solid var(--red-100); background: var(--bg-elev); color: var(--red); cursor: pointer; font-weight: 600; }
 
 /* ── Loading Screen ── */
 #sld {
@@ -634,7 +651,7 @@ select.fin {
   align-items: center; justify-content: center;
   gap: 28px; padding: 60px 40px;
   text-align: center;
-  background: rgba(255,255,255,.9);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px);
   border: 1px solid var(--border);
   border-radius: var(--r-xl);
@@ -698,3 +715,53 @@ select.fin {
   transition: width .6s cubic-bezier(.16,1,.3,1);
   animation: shimmer 2s linear infinite;
 }
+
+/* ── Greenness slider thumb (track gradient is set inline since it's data-driven) ── */
+.greenness-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: var(--bg-elev);
+  border: 3px solid var(--g-700);
+  box-shadow: var(--sh-2);
+  cursor: pointer;
+}
+.greenness-range::-moz-range-thumb {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: var(--bg-elev);
+  border: 3px solid var(--g-700);
+  box-shadow: var(--sh-2);
+  cursor: pointer;
+}
+
+/* ── Canopy density picker ── */
+.canopy-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.canopy-opt {
+  background: var(--bg-elev); border: 1.5px solid var(--border); border-radius: var(--r-lg);
+  padding: 16px 10px; cursor: pointer; transition: all var(--t-mid); text-align: center;
+  box-shadow: var(--sh-1); display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.canopy-opt:hover { border-color: var(--g-300); box-shadow: var(--sh-2); transform: translateY(-2px); background: var(--g-50); }
+.canopy-opt.on { border-color: var(--green); background: var(--g-50); box-shadow: var(--sh-glow); }
+.canopy-opt svg { width: 30px; height: 30px; color: var(--g-600); }
+
+/* ── Plots + Preview tab switcher (floats over both the plain Plots view and the dark Unity
+   preview, so one consistent style works on both) ── */
+.tab-switcher {
+  position: absolute; top: 14px; left: 14px; z-index: 50;
+  display: flex; gap: 6px;
+  background: rgba(20,24,20,.55);
+  backdrop-filter: blur(8px);
+  border-radius: var(--r-md);
+  padding: 4px;
+}
+.tab-pill {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: calc(var(--r-md) - 3px);
+  border: none; background: transparent; color: rgba(255,255,255,.75);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: all var(--t-fast);
+}
+.tab-pill:hover { background: rgba(255,255,255,.1); color: #fff; }
+.tab-pill.on { background: var(--grad-btn); color: #fff; box-shadow: var(--sh-2); }

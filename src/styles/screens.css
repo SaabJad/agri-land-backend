@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════
-   AGROMIND — Screen-specific Styles
+   AGRILAND — Screen-specific Styles
    ═══════════════════════════════════════════════ */
 
 /* ══════════════════════════════
@@ -16,8 +16,8 @@
   box-shadow: var(--sh-1);
 }
 .auth-err {
-  background: var(--red-100); color: var(--red-700);
-  border: 1px solid #f0b8b8; border-radius: var(--r-sm);
+  background: var(--chip-red-bg); color: var(--chip-red-fg);
+  border: 1px solid var(--red-100); border-radius: var(--r-sm);
   padding: 11px 14px; font-size: 13px; font-weight: 500;
   margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
 }
@@ -28,9 +28,9 @@
   font-size: 11px; font-weight: 600; padding: 3px 9px;
   border-radius: 20px; margin-left: 8px;
 }
-.api-status.ok  { background: var(--g-100);  color: var(--g-700); }
-.api-status.err { background: var(--red-100); color: var(--red-700); }
-.api-status.pending { background: var(--gold-100); color: var(--gold-700); }
+.api-status.ok  { background: var(--chip-g-bg);  color: var(--chip-g-fg); }
+.api-status.err { background: var(--chip-red-bg); color: var(--chip-red-fg); }
+.api-status.pending { background: var(--chip-gold-bg); color: var(--chip-gold-fg); }
 
 /* ══════════════════════════════
    ONBOARDING
@@ -40,8 +40,13 @@
   background:
     radial-gradient(ellipse at 15% 10%, rgba(45,140,62,.1) 0%, transparent 50%),
     radial-gradient(ellipse at 85% 85%, rgba(212,150,12,.08) 0%, transparent 50%),
-    linear-gradient(160deg, #eef8ee 0%, #f5faf5 100%);
-  display: flex; align-items: center; justify-content: center;
+    linear-gradient(160deg, var(--bg) 0%, var(--bg-tint) 100%);
+  /* Was `display:flex; align-items:center` — centering a flex child taller than the viewport is
+     a known trap: the overflow above the centered content becomes unreachable by scrolling up
+     (the browser only exposes the overflow below it). Plain block flow + margin:auto on the
+     child (.obc) centers horizontally without that trap, and overflow-y:auto then correctly
+     reveals the *entire* content, top and bottom, once it's taller than the screen. */
+  display: block;
   padding: 40px 20px; overflow-y: auto;
 }
 
@@ -65,7 +70,7 @@
   animation-delay: -3s;
 }
 
-.obc { max-width: 620px; width: 100%; position: relative; z-index: 1; }
+.obc { max-width: 620px; width: 100%; margin: 0 auto; position: relative; z-index: 1; }
 
 .sdots { display: flex; gap: 6px; justify-content: center; margin-bottom: 32px; }
 .sd { width: 7px; height: 7px; border-radius: 4px; background: var(--border-strong); transition: all .3s; }
@@ -102,6 +107,20 @@
 .scl { font-size: 13px; font-weight: 700; color: var(--txt); }
 .scs { font-size: 11px; color: var(--txt3); margin-top: 2px; font-style: italic; }
 
+.sc-disabled {
+  position: relative;
+  cursor: not-allowed;
+  opacity: .5;
+  filter: grayscale(.4);
+}
+.sc-disabled:hover { transform: none; border-color: var(--border); background: var(--bg-elev); box-shadow: var(--sh-1); }
+.badge-soon {
+  position: absolute; top: 8px; right: 8px;
+  background: var(--chip-gold-bg); color: var(--chip-gold-fg);
+  font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  padding: 2px 7px; border-radius: 20px;
+}
+
 /* AI Diagnostic Card */
 .diag-card {
   background: var(--bg-elev);
@@ -115,9 +134,9 @@
 .diag-ic-wrap {
   width: 44px; height: 44px;
   border-radius: var(--r-md);
-  background: var(--g-100);
+  background: var(--chip-g-bg);
   display: flex; align-items: center; justify-content: center;
-  color: var(--g-700); flex-shrink: 0;
+  color: var(--chip-g-fg); flex-shrink: 0;
 }
 .diag-head-tit { font-family: var(--font-d); font-size: 15px; font-weight: 700; color: var(--txt); }
 .diag-head-sub { font-size: 12px; color: var(--txt3); line-height: 1.4; }
@@ -165,8 +184,8 @@
 #setupBanner {
   display: none;
   margin: 20px 30px 0;
-  background: linear-gradient(135deg, var(--gold-100), #fef7de);
-  border: 1px solid #f0d87a;
+  background: var(--amber-soft);
+  border: 1px solid var(--gold-300);
   border-radius: var(--r-lg);
   padding: 14px 18px;
   align-items: center;

@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════
-   AGROMIND — Design Tokens (Agricultural System)
+   AGRILAND — Design Tokens (Organic Gradient 3D System)
    ═══════════════════════════════════════════════ */
 :root {
   /* ── Agriculture Green Scale ── */
@@ -13,6 +13,20 @@
   --g-700: #1b5426;
   --g-800: #133d1c;
   --g-900: #0c2812;
+
+  /* ── Teal Scale (bridges green → gold in the brand gradient) ──
+     Named --teal-* (not --t-*) since --t-fast/--t-mid/--t-slow already use that prefix for
+     transition timing below — keeping them visually distinct. */
+  --teal-50:  #e6fbf7;
+  --teal-100: #c0f5ec;
+  --teal-200: #8ce8dc;
+  --teal-300: #54d6c7;
+  --teal-400: #2bbeae;
+  --teal-500: #149384;
+  --teal-600: #0f7669;
+  --teal-700: #0c5d53;
+  --teal-800: #0a4742;
+  --teal-900: #073431;
 
   /* ── Forest Sidebar Gradient ── */
   --sidebar-top:    #0e2415;
@@ -56,6 +70,21 @@
   --txt2: #325837;
   --txt3: #6a8f6e;
 
+  /* Frosted glass surfaces (chat header/footer, loading card, notification panel) that float on
+     top of --bg rather than sitting flush with it — needs its own token so dark mode can swap it
+     to a dark-translucent fill instead of staying hardcoded white. */
+  --glass-bg: rgba(255,255,255,.88);
+  --glass-blur: 20px;
+
+  /* Badge/chip/tag tint pairs (background + matching foreground). Decoupled from the raw --g-700
+     etc tokens on purpose: those are reused as gradient end-stops elsewhere, so flipping them for
+     dark-mode contrast would also distort every gradient that uses them. These exist so a chip's
+     light pastel tint can become a dark translucent wash in dark mode without that side effect. */
+  --chip-g-bg:    var(--g-100);    --chip-g-fg:    var(--g-700);
+  --chip-gold-bg: var(--gold-100); --chip-gold-fg: var(--gold-700);
+  --chip-sky-bg:  var(--sky-100);  --chip-sky-fg:  var(--sky-800);
+  --chip-red-bg:  var(--red-100);  --chip-red-fg:  var(--red-700);
+
   --green:      var(--g-500);
   --green-deep: var(--g-800);
   --green-soft: var(--g-100);
@@ -90,6 +119,22 @@
   --sh-gold: 0 4px 20px rgba(212,150,12,.22), 0 2px 6px rgba(212,150,12,.12);
   --sh-inset:0 2px 5px rgba(11,34,16,.07) inset;
   --focus-ring: 0 0 0 3px rgba(45,140,62,.28);
+
+  /* ── Organic Gradient 3D — brand gradients ── */
+  --grad-brand:      linear-gradient(135deg, var(--g-400) 0%, var(--teal-500) 55%, var(--gold-400) 100%);
+  --grad-brand-soft: linear-gradient(135deg, var(--g-100) 0%, var(--teal-100) 55%, var(--gold-100) 100%);
+  --grad-btn:        linear-gradient(135deg, var(--g-400) 0%, var(--teal-600) 100%);
+  --grad-card:       linear-gradient(160deg, var(--bg-elev) 0%, var(--bg-sunken) 100%);
+  --grad-card-hover: linear-gradient(160deg, var(--bg-elev) 0%, var(--g-50) 100%);
+  --grad-gold:       linear-gradient(135deg, var(--gold-300), var(--gold-600));
+
+  /* ── Organic Gradient 3D — elevation & glow ── */
+  --sh-3d-1:      0 2px 8px rgba(11,34,16,.10), 0 1px 2px rgba(11,34,16,.06);
+  --sh-3d-2:      0 14px 32px -8px rgba(11,34,16,.22), 0 4px 10px -2px rgba(11,34,16,.10);
+  --sh-3d-3:      0 28px 64px -14px rgba(11,34,16,.30), 0 8px 22px -4px rgba(11,34,16,.14);
+  --sh-glow-strong: 0 0 0 1px rgba(20,147,132,.22), 0 14px 44px rgba(45,140,62,.32), 0 4px 16px rgba(20,147,132,.24);
+  --tilt-card:       perspective(1000px) rotateX(1.4deg) rotateY(-1.2deg);
+  --tilt-card-hover: perspective(1000px) rotateX(0deg) rotateY(0deg) translateY(-7px) scale(1.015);
 
   /* ── Transition Presets ── */
   --ease-spring: cubic-bezier(.16, 1, .3, 1);

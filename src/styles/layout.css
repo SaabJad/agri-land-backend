@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════
-   AGROMIND — Layout: Shell, Sidebar, Grid
+   AGRILAND — Layout: Shell, Sidebar, Grid
    ═══════════════════════════════════════════════ */
 
 /* ── Reset & Base ── */
@@ -109,20 +109,15 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   pointer-events: none;
 }
 
+/* The brand mark itself (background, gradient, icon) is now drawn by <Logo/> — this wrapper just
+   positions it within the sidebar. */
 .logo {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  background: linear-gradient(145deg, var(--g-400) 0%, var(--g-700) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
   margin-bottom: 22px;
-  box-shadow: 0 4px 16px rgba(45,140,62,.45), 0 1px 4px rgba(0,0,0,.3);
-  color: #fff;
   position: relative;
   z-index: 1;
-  animation: glow 3s ease-in-out infinite;
 }
 
 .nb {
@@ -236,6 +231,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 
 /* ── Dashboard Grid ── */
 .dgrid { display: grid; gap: 16px; padding: 20px 30px; }
+.dgrid.g4 { grid-template-columns: repeat(4, 1fr); }
 .dgrid.g3 { grid-template-columns: repeat(3, 1fr); }
 .dgrid.g2 { grid-template-columns: 1fr 1fr; }
 .dgrid.g1 { grid-template-columns: 1fr; padding-top: 0; }
@@ -282,7 +278,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   position: fixed;
   top: 0; right: 0;
   width: 370px; height: 100vh;
-  background: rgba(255,255,255,.92);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-left: 1px solid var(--border);
@@ -316,6 +312,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 
 /* ── Responsive ── */
 @media (max-width: 1024px) {
+  .dgrid.g4 { grid-template-columns: 1fr 1fr; }
   .dgrid.g3 { grid-template-columns: 1fr 1fr; }
   .s3 { grid-column: span 2; }
 }
@@ -325,6 +322,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 }
 @media (max-width: 600px) {
   #sidebar { width: 64px; min-width: 64px; }
+  .dgrid.g4 { grid-template-columns: 1fr; }
   .dgrid.g3 { grid-template-columns: 1fr; }
   .s3 { grid-column: span 1; }
   .dgrid { padding: 14px 16px; }
