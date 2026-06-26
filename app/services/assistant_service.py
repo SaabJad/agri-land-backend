@@ -382,12 +382,24 @@ async def handle_assistant_chat_request(
         )
         user_msg_for_llm = f"{request.message}{tool_info}"
 
-    llm_result = await generate_farm_response(
-        system_prompt=system_prompt,
-        conversation_history=history_msgs,
-        user_message=user_msg_for_llm,
-        context=context,
-    )
+    # Tool outcomes like "not_corn" / "need_closer_image" / "error" are simple, fixed bot
+    # replies (e.g. "please upload a clearer photo") — not real farming questions. Sending
+    # these to the LLM bought nothing but risk: the model would pad the short answer with
+    # unrelated farm context it was handed (reciting other plots, raw IDs, etc.) and add a
+    # slow round trip for a message that's identical every time anyway. Skip straight to the
+    # clean deterministic reply for these statuses; still let the LLM handle a *successful*
+    # diagnosis (real, varying content) and every non-image question.
+    tool_status_value = tool_result.output.get("status") if tool_result is not None else None
+    skip_llm_for_tool_status = tool_status_value in {"not_corn", "need_closer_image", "error"}
+
+    llm_result = None
+    if not skip_llm_for_tool_status:
+        llm_result = await generate_farm_response(
+            system_prompt=system_prompt,
+            conversation_history=history_msgs,
+            user_message=user_msg_for_llm,
+            context=context,
+        )
 
     if llm_result is not None:
         # LLM generated a grounded response successfully
@@ -550,20 +562,30 @@ def generate_diagnosis_tool_reply(
     confidence = output.get("confidence", 0.0)
     mocked = output.get("mocked", False)
 
-    # Resolve plot context for narrative
+    # Resolve plot context for narrative. Only reference a specific plot when the caller
+    # actually identified one (a real per-plot diagnosis session) — defaulting to "the first
+    # plot in the farm" when none was specified would falsely imply the photo was matched to
+    # a plot the farmer never picked. And when we do reference a plot, use its farm name / crop
+    # type, never the raw auto-generated plot_identifier/external_plot_id code — those are
+    # internal database codes, not something a farmer recognizes or wants read aloud.
     farms = context.get("farms", [])
     plots = [p for farm in farms for p in farm.get("plots", [])]
     plot_ctx: Optional[Dict[str, Any]] = None
     if plot_id is not None:
         plot_ctx = next((p for p in plots if p.get("id") == plot_id), None)
-    if plot_ctx is None and plots:
-        plot_ctx = plots[0]
 
-    plot_label = "your plot"
+    plot_label = "the photo you uploaded"
     if plot_ctx:
-        plot_label = (
-            f"plot {plot_ctx.get('external_plot_id') or plot_ctx.get('plot_identifier') or plot_id}"
+        crop_type = (plot_ctx.get("crop_details") or {}).get("type")
+        farm_name = next(
+            (f.get("name") for f in farms if plot_ctx in f.get("plots", [])), None
         )
+        if crop_type and farm_name:
+            plot_label = f"your {crop_type} plot on {farm_name}"
+        elif farm_name:
+            plot_label = f"your plot on {farm_name}"
+        else:
+            plot_label = "your plot"
 
     mock_note = _fb("mock_note", language) if mocked else ""
 
