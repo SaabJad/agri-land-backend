@@ -574,7 +574,7 @@ def generate_diagnosis_tool_reply(
     if plot_id is not None:
         plot_ctx = next((p for p in plots if p.get("id") == plot_id), None)
 
-    plot_label = "the photo you uploaded"
+    plot_label = "your plot"
     if plot_ctx:
         crop_type = (plot_ctx.get("crop_details") or {}).get("type")
         farm_name = next(
