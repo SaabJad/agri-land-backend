@@ -152,22 +152,24 @@ _MESSAGES: Dict[str, Dict[str, str]] = {
     },
     "farm_status": {
         "en": (
-            "I found {farms} farm(s) and {plots} plot(s) in the live database context. "
-            "Farm IDs: {farm_ids}. "
+            "You have {farms} farm(s) and {plots} plot(s) on record{farm_names_clause}. "
             "Ask about crops, plots, irrigation, fertilization, or a what-if scenario "
             "and I will stay grounded in these records."
         ),
         "ar": (
-            "وجدت {farms} مزرعة و{plots} قطعة أرض في سياق قاعدة البيانات الفعلية. "
-            "معرفات المزارع: {farm_ids}. "
+            "لديك {farms} مزرعة و{plots} قطعة أرض مسجّلة{farm_names_clause}. "
             "اسأل عن المحاصيل أو القطع أو الري أو التسميد أو سيناريو افتراضي "
             "وسأبقى ملتزماً بهذه السجلات."
         ),
         "leb": (
-            "لقيت {farms} مزرعة و{plots} قطعة أرض بقاعدة البيانات. "
-            "معرفات المزارع: {farm_ids}. "
+            "عندك {farms} مزرعة و{plots} قطعة أرض مسجّلة{farm_names_clause}. "
             "سأل عن المحاصيل أو القطع أو الري أو التسميد وبكون مبني على هالسجلات."
         ),
+    },
+    "farm_names_clause": {
+        "en": " ({farm_names})",
+        "ar": " ({farm_names})",
+        "leb": " ({farm_names})",
     },
     "mock_note": {
         "en": " (Note: ML model was unavailable; this is a simulated result.)",
@@ -798,13 +800,19 @@ def _describe_farm_status(
     plots: List[Dict[str, Any]],
     language: str = "en",
 ) -> str:
-    farm_ids = [farm.get("farm_identifier") or farm.get("id") for farm in farms]
+    # Named farms only, and only when there are few enough to be a quick mental list —
+    # not the internal farm_identifier codes, and not a wall of 19 names nobody asked for.
+    farm_names = [farm.get("name") for farm in farms if farm.get("name")]
+    farm_names_clause = ""
+    if farm_names and len(farm_names) <= 5:
+        farm_names_clause = _fb("farm_names_clause", language, farm_names=", ".join(farm_names))
+
     return _fb(
         "farm_status",
         language,
         farms=len(farms),
         plots=len(plots),
-        farm_ids=", ".join(str(fid) for fid in farm_ids),
+        farm_names_clause=farm_names_clause,
     )
 
 
