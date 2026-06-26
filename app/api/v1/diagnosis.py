@@ -370,6 +370,29 @@ async def send_diagnosis_message(
     )
     db.add(ai_db_message)
 
+    # A typed answer shouldn't permanently drop the farmer back to text-only replies if they
+    # asked for voice output - synthesize audio here too, same as the voice-input endpoint does,
+    # so the response mode follows the farmer's stated preference regardless of how they answered.
+    ai_audio = None
+    if message.include_ai_audio:
+        effective_language = message.language or chatbot_state.get("language") or "en"
+        try:
+            audio_base64, mime_type, filename = await _synthesize_voice_artifact_base64(
+                text=ai_text,
+                language_hint=effective_language,
+            )
+            ai_audio = VoiceArtifactResponse(
+                filename=filename,
+                mime_type=mime_type,
+                base64_audio=audio_base64,
+            )
+        except RuntimeError as exc:
+            if not isinstance(session.metadata_json, dict):
+                session.metadata_json = {}
+            session.metadata_json.setdefault("voice", {})
+            session.metadata_json["voice"]["last_synthesis_error"] = str(exc)
+            flag_modified(session, "metadata_json")
+
     await db.commit()
     await db.refresh(user_db_message)
     await db.refresh(ai_db_message)
@@ -388,6 +411,7 @@ async def send_diagnosis_message(
         pending_question=pending_question,
         diagnosis_summary=chatbot_state.get("summary"),
         plot_memory_updated=plot_memory_updated,
+        ai_audio=ai_audio,
     )
 
 

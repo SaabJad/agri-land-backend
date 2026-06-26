@@ -42,12 +42,58 @@ from core.differential_engine import (
 )
 from core.label_language import localize_label
 from core.question_engine import (
+    UNKNOWN_WORDS,
+    extract_number,
     get_next_askable_node,
     get_next_node_id,
     get_start_node,
     normalize_answer,
 )
 from core.treatment_engine import generate_treatment_plan
+
+
+def _looks_like_digression(user_message: str, answer_type: str, options: List[str]) -> bool:
+    """True when the farmer's message looks like a new question or aside rather than an attempt
+    to answer the pending diagnosis question. Without this check, free text that doesn't match
+    any known keyword silently falls through `normalize_answer` and gets stored as a junk answer
+    while the question flow advances anyway - the farmer's actual question never gets addressed
+    and the diagnosis state quietly degrades."""
+    text = user_message.strip()
+    if not text:
+        return False
+
+    lowered = text.lower()
+
+    if answer_type == "choice" and options:
+        valid = {str(opt).strip().lower() for opt in options}
+        if lowered in valid:
+            return False
+    elif answer_type == "number_or_unknown":
+        if extract_number(lowered) is not None or lowered in UNKNOWN_WORDS:
+            return False
+
+    if "?" in text or "؟" in text:
+        return True
+
+    digression_starters = (
+        "what", "why", "how", "when", "where", "who", "can you", "could you",
+        "do you know", "is it true", "what if", "should i", "tell me",
+        "ماذا", "لماذا", "كيف", "متى", "أين", "من", "هل", "ممكن", "بتعرف",
+    )
+    return any(lowered.startswith(w) for w in digression_starters)
+
+
+def _build_digression_reply(pending_question: Dict[str, Any], language: str) -> str:
+    question_text = pending_question.get("text", "")
+    if language == "arabic":
+        return (
+            "يبدو أن هذا سؤال جديد بدل إجابة على السؤال الحالي. "
+            "لنُكمل التشخيص أولًا، ثم أرحب بسؤالك بعد ذلك.\n\n" + question_text
+        )
+    return (
+        "That looks like a question rather than an answer to the one below — let's finish this "
+        "diagnosis step first, then I'm happy to help with that.\n\n" + question_text
+    )
 
 
 def build_plot_context(plot: Plot) -> Dict[str, Any]:
@@ -199,7 +245,13 @@ def advance_chat_session(
     if not pending_question:
         raise ValueError("No pending chatbot question is available for this session.")
 
-    normalized = normalize_answer(user_message, pending_question["answer_type"])
+    pending_options = pending_question.get("options") or []
+    if _looks_like_digression(user_message, pending_question["answer_type"], pending_options):
+        # Re-ask the same pending_question (state untouched) instead of recording the digression
+        # as a junk answer and silently advancing the flow.
+        return session, plot, _build_digression_reply(pending_question, language), pending_question, False
+
+    normalized = normalize_answer(user_message, pending_question["answer_type"], pending_options)
 
     if phase == "differential":
         differential_questions = stored.get("differential_questions") or []
@@ -536,12 +588,15 @@ def build_advisory_payload(state: ChatState) -> Dict[str, Any]:
 
 def build_intro_message(state: ChatState, language: str) -> str:
     label = localize_label(state.prediction, language)
+    detection_pct = f"{state.detection_confidence:.0%}"
     english = (
+        f"I detected a corn plant in the photo with {detection_pct} confidence. "
         f"The image suggests possible {state.prediction} "
         f"with initial confidence {state.initial_confidence:.4f}. "
         "I need a few follow-up details before suggesting the best action."
     )
     arabic = (
+        f"تم اكتشاف نبات ذرة في الصورة بثقة {detection_pct}. "
         f"تشير الصورة إلى احتمال أن تكون المشكلة هي {label} "
         f"بثقة أولية {state.initial_confidence:.4f}. "
         "أحتاج إلى بعض التفاصيل الإضافية قبل أن أقترح أفضل إجراء."

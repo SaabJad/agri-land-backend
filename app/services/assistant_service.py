@@ -152,7 +152,7 @@ _MESSAGES: Dict[str, Dict[str, str]] = {
     },
     "farm_status": {
         "en": (
-            "You have {farms} farm(s) and {plots} plot(s) on record{farm_names_clause}. "
+            "You have {farms} {farm_word} and {plots} {plot_word} on record{farm_names_clause}. "
             "Ask about crops, plots, irrigation, fertilization, or a what-if scenario "
             "and I will stay grounded in these records."
         ),
@@ -812,6 +812,8 @@ def _describe_farm_status(
         language,
         farms=len(farms),
         plots=len(plots),
+        farm_word="farm" if len(farms) == 1 else "farms",
+        plot_word="plot" if len(plots) == 1 else "plots",
         farm_names_clause=farm_names_clause,
     )
 

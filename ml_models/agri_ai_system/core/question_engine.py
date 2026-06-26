@@ -1,4 +1,4 @@
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 import re
 
 from core.question_graph import QUESTION_GRAPH, START_NODES
@@ -134,7 +134,7 @@ def normalize_severity(text: str) -> str:
     return t
 
 
-def normalize_answer(answer: str, answer_type: str) -> Any:
+def normalize_answer(answer: str, answer_type: str, options: Optional[List[str]] = None) -> Any:
     text = answer.strip()
     t = clean_text(text)
 
@@ -142,6 +142,16 @@ def normalize_answer(answer: str, answer_type: str) -> Any:
         return text
 
     if answer_type == "choice":
+        # An exact match against *this question's own* options always wins, before any of the
+        # generic keyword heuristics below run. Those heuristics were written against a fixed,
+        # global vocabulary (yes/no/severity words/etc.) and can misfire on newer, more specific
+        # option tokens — e.g. "older_or_lower_leaves" contains "low", which the severity-keyword
+        # check below would otherwise misread as the answer "low".
+        if options:
+            valid = {str(opt).strip().lower() for opt in options}
+            if t in valid:
+                return t
+
         normalized = normalize_yes_no_unknown(t)
 
         if normalized in {"yes", "no", "unknown"}:

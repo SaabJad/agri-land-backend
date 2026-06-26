@@ -131,10 +131,10 @@ QUESTION_GRAPH: Dict[str, Dict[str, Any]] = {
     },
     "Common_Rust_2": {
         "id": "Common_Rust_2",
-        "question": "Did the issue start mostly on older or lower leaves first? (yes/no/unknown)",
-        "question_ar": "هل بدأت المشكلة غالبًا على الأوراق القديمة أو السفلية أولًا؟ (نعم/لا/غير معروف)",
+        "question": "Did the issue start mostly on older/lower leaves, or on younger/upper leaves first?",
+        "question_ar": "هل بدأت المشكلة غالبًا على الأوراق القديمة/السفلية، أم على الأوراق الأصغر/العلوية أولًا؟",
         "answer_type": "choice",
-        "options": ["yes", "no", "unknown"],
+        "options": ["older_or_lower_leaves", "younger_or_upper_leaves", "both", "unknown"],
         "store_as": "lower_leaves_first",
         "next": "symptom_start"
     },

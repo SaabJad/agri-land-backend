@@ -13,7 +13,7 @@ def refine_confidence(
         if prediction == "Common_Rust":
             if answers.get("rust_pustules") == "yes":
                 score += 0.10
-            if answers.get("lower_leaves_first") == "yes":
+            if answers.get("lower_leaves_first") == "older_or_lower_leaves":
                 score += 0.05
             if answers.get("rust_pustules") == "no":
                 score -= 0.10

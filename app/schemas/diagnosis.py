@@ -10,7 +10,7 @@ class DiagnosisMessageBase(BaseModel):
     language: Optional[str] = None
 
 class DiagnosisMessageCreate(DiagnosisMessageBase):
-    pass
+    include_ai_audio: bool = False
 
 class DiagnosisMessageResponse(DiagnosisMessageBase):
     id: int
@@ -51,6 +51,12 @@ class DiagnosisSessionResponse(DiagnosisSessionBase):
         from_attributes = True
 
 
+class VoiceArtifactResponse(BaseModel):
+    filename: str
+    mime_type: str
+    base64_audio: str
+
+
 class DiagnosisChatTurnResponse(BaseModel):
     session_id: int
     status: SessionStatus
@@ -60,14 +66,8 @@ class DiagnosisChatTurnResponse(BaseModel):
     pending_question: Optional[Dict[str, Any]] = None
     diagnosis_summary: Optional[Dict[str, Any]] = None
     plot_memory_updated: bool = False
-
-
-class VoiceArtifactResponse(BaseModel):
-    filename: str
-    mime_type: str
-    base64_audio: str
+    ai_audio: Optional[VoiceArtifactResponse] = None
 
 
 class DiagnosisVoiceTurnResponse(DiagnosisChatTurnResponse):
     transcript: str
-    ai_audio: Optional[VoiceArtifactResponse] = None

@@ -42,11 +42,15 @@ LABEL_TRANSLATIONS = {
     "spray": {"arabic": "رش"},
     "soil": {"arabic": "تربة"},
     "seed": {"arabic": "بذور"},
+
+    "older_or_lower_leaves": {"arabic": "الأوراق القديمة/السفلية"},
+    "younger_or_upper_leaves": {"arabic": "الأوراق الأصغر/العلوية"},
+    "both": {"arabic": "كلاهما"},
 }
 
 ANSWER_KEY_TRANSLATIONS = {
     "rust_pustules": "وجود بثرات بلون الصدأ",
-    "lower_leaves_first": "بدأت المشكلة على الأوراق السفلية",
+    "lower_leaves_first": "الأوراق التي بدأت عليها المشكلة أولًا",
     "affected_area": "مساحة الإصابة",
     "days_observed": "عدد الأيام منذ ملاحظة المشكلة",
     "spread_rate": "سرعة الانتشار",
