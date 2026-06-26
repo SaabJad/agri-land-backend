@@ -186,6 +186,14 @@ export const Unity = {
       body: JSON.stringify({ farm: farmObj, plots: plotsArr }),
     });
   },
+
+  /** POST /unity/farms/{farmId}/plots — add a single plot to an existing farm */
+  async addPlot(farmId, plot) {
+    return apiJSON(`/unity/farms/${farmId}/plots`, {
+      method: 'POST',
+      body: JSON.stringify(plot),
+    });
+  },
 };
 
 /* ══════════════════════════════
