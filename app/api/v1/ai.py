@@ -316,6 +316,36 @@ async def assistant_chat_voice_audio_speak(
 
 
 # ---------------------------------------------------------------------------
+# POST /ai/text-to-speech — synthesize already-known text directly, no audio
+# input/transcription involved. Needed for farmers who type their question but
+# still prefer the AI's reply read aloud (a response-mode preference, not tied
+# to how the question itself was asked).
+# ---------------------------------------------------------------------------
+
+@router.post("/text-to-speech")
+async def text_to_speech(
+    text: str = Form(...),
+    language: VoiceLanguage = Form(default=VoiceLanguage.EN),
+):
+    try:
+        from gtts import gTTS
+    except ImportError:
+        raise HTTPException(
+            status_code=503,
+            detail="Text-to-speech is unavailable: gTTS is not installed.",
+        )
+
+    clean_text = strip_markdown(text)
+    gtts_lang = _GTTS_LANG_MAP.get(language, "en")
+    audio_buffer = io.BytesIO()
+    tts = gTTS(text=clean_text, lang=gtts_lang)
+    tts.write_to_fp(audio_buffer)
+    audio_buffer.seek(0)
+
+    return StreamingResponse(audio_buffer, media_type="audio/mpeg")
+
+
+# ---------------------------------------------------------------------------
 # POST /ai/chat/image — multipart (image + form fields)
 # ---------------------------------------------------------------------------
 
