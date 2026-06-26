@@ -39,6 +39,29 @@ def _plot_id(plot: Plot) -> str | None:
     return plot.external_plot_id or plot.plot_identifier
 
 
+# Unity's MaizePlotCropSpawner only renders a plot if crop.type == "maize" (case-sensitive
+# after .ToLower()) AND crop.spacing is non-null. Farms created before the frontend started
+# sending these two fields have crop_details stored without them, so they silently render
+# nothing in Unity even though they're otherwise valid, real farms. Heal that here at the
+# payload boundary rather than via a one-off DB backfill, so every existing + future corn/maize
+# plot renders regardless of when it was created.
+_DEFAULT_MAIZE_SPACING = {"rowSpacingCm": 75, "plantSpacingCm": 20}
+
+
+def _plot_crop_payload(plot: Plot) -> Dict[str, Any]:
+    crop = dict(_as_dict(plot.crop_details))
+    if not crop:
+        return crop
+
+    crop_type = str(crop.get("type") or "").strip().lower()
+    if crop_type in {"corn", "maize"}:
+        crop["type"] = "maize"
+        if not crop.get("spacing"):
+            crop["spacing"] = dict(_DEFAULT_MAIZE_SPACING)
+
+    return crop
+
+
 def build_unity_farm_payload(farm: Farm) -> Dict[str, Any]:
     farm_unit = _unity_unit(farm.dimension_unit)
 
@@ -79,7 +102,7 @@ def build_unity_plot_payload(plot: Plot, farm_unit: str = "meters") -> Dict[str,
         },
         "soil": _plot_soil_payload(plot),
         "status": plot.status or "active",
-        "crop": _as_dict(plot.crop_details),
+        "crop": _plot_crop_payload(plot),
     }
 
 
