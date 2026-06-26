@@ -16,6 +16,7 @@ INVARIANT: This module never raises an exception to the caller.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
@@ -111,27 +112,49 @@ async def _call_gemini(
             # No user message yet — create one carrying the system prompt
             contents = [{"role": "user", "parts": [{"text": "\n\n".join(system_parts)}]}]
 
-        response = await client.aio.models.generate_content(
-            model=model_name,
-            contents=contents,
-            config=gentypes.GenerateContentConfig(
-                temperature=0.2,
-                max_output_tokens=1200,
-            ),
-        )
+        # Gemini's free/shared-capacity models occasionally return a transient 503
+        # ("currently experiencing high demand... try again later") — retry a couple of times
+        # with a short backoff before giving up, since the error itself says it's temporary.
+        # Non-transient failures (bad key, bad request, etc.) won't match this and fail fast.
+        max_attempts = 3
+        last_exc: Optional[Exception] = None
+        for attempt in range(1, max_attempts + 1):
+            try:
+                response = await client.aio.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=gentypes.GenerateContentConfig(
+                        temperature=0.2,
+                        max_output_tokens=1200,
+                    ),
+                )
 
-        answer = response.text.strip() if response.text else ""
-        if not answer:
-            log.warning("[llm_provider] Gemini returned empty response — falling back to deterministic")
-            return None
+                answer = response.text.strip() if response.text else ""
+                if not answer:
+                    log.warning("[llm_provider] Gemini returned empty response — falling back to deterministic")
+                    return None
 
-        log.info("[llm_provider] Gemini provider returned a response")
-        return LLMProviderResult(
-            answer=answer,
-            provider="gemini",
-            model=model_name,
-            mocked=False,
-        )
+                log.info("[llm_provider] Gemini provider returned a response (attempt %d)", attempt)
+                return LLMProviderResult(
+                    answer=answer,
+                    provider="gemini",
+                    model=model_name,
+                    mocked=False,
+                )
+            except Exception as exc:
+                last_exc = exc
+                is_transient = "503" in str(exc) or "UNAVAILABLE" in str(exc) or "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc)
+                if is_transient and attempt < max_attempts:
+                    log.warning(
+                        "[llm_provider] Gemini call failed (attempt %d/%d, transient): %s — retrying",
+                        attempt, max_attempts, exc,
+                    )
+                    await asyncio.sleep(1.5 * attempt)
+                    continue
+                break
+
+        log.warning("[llm_provider] Gemini call failed: %s — falling back to deterministic", last_exc)
+        return None
 
     except Exception as exc:
         log.warning("[llm_provider] Gemini call failed: %s — falling back to deterministic", exc)
