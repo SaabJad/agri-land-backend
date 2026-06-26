@@ -15,6 +15,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from app.core.ml_lock import ml_inference_lock
+
 _AI_SYSTEM_DIR = Path(__file__).resolve().parents[2] / "ml_models" / "agri_ai_system"
 
 if str(_AI_SYSTEM_DIR) not in sys.path:
@@ -70,7 +72,15 @@ def run_diagnosis(
             temp_file.write(image_bytes)
             temp_path = temp_file.name
 
-        detection_result = detect_corn_only(temp_path, plot_id)
+        # Serialize with any concurrent transcription/classification call — running two heavy
+        # ML operations in memory at the same instant is what's been crashing the container
+        # (see app/core/ml_lock.py), not the cost of either one alone.
+        with ml_inference_lock:
+            detection_result = detect_corn_only(temp_path, plot_id)
+
+            if detection_result["status"] not in ("error", "not_corn"):
+                crop = detection_result["detection"]["crop"]
+                classification_result = classify_selected_model(crop, diagnosis_type)
 
         if detection_result["status"] == "error":
             return {
@@ -93,9 +103,6 @@ def run_diagnosis(
                 "detection": detection_result.get("detection", {}),
                 "message": "No corn detected in the uploaded image.",
             }
-
-        crop = detection_result["detection"]["crop"]
-        classification_result = classify_selected_model(crop, diagnosis_type)
 
         output = classification_result.get("result", {})
         status = classification_result.get("status", "error")

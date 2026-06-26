@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 from typing import Optional, Tuple
 
+from app.core.ml_lock import ml_inference_lock
 from app.schemas.ai import VoiceLanguage
 
 _AI_SYSTEM_DIR = Path(__file__).resolve().parents[2] / "ml_models" / "agri_ai_system"
@@ -67,11 +68,15 @@ def transcribe_audio_bytes(
         raise RuntimeError(setup_error)
 
     assistant = VoiceAssistant()
-    transcript = assistant.transcribe_audio_bytes(
-        audio_bytes=audio_bytes,
-        filename=filename,
-        language_hint=language_hint,
-    )
+    # Serialize with any concurrent image-detection/classification call — see app/core/ml_lock.py
+    # for why: it's the *overlap* of two heavy ML calls in memory, not either alone, that's been
+    # crashing the container.
+    with ml_inference_lock:
+        transcript = assistant.transcribe_audio_bytes(
+            audio_bytes=audio_bytes,
+            filename=filename,
+            language_hint=language_hint,
+        )
     if not transcript.strip():
         raise RuntimeError(
             "Audio transcription returned empty text. Check microphone clarity, spoken language hint, "
