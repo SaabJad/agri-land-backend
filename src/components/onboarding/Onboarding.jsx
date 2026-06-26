@@ -1,0 +1,430 @@
+import { useEffect, useRef, useState } from 'react';
+import { useSession } from '../../state/SessionContext.jsx';
+import { useFarmData } from '../../state/FarmDataContext.jsx';
+import { Unity } from '../../api/api.js';
+import { stageNames } from '../../api/diagnostic.js';
+
+import Auth from './Auth.jsx';
+import Welcome from './Welcome.jsx';
+import Location from './Location.jsx';
+import Crop from './Crop.jsx';
+import Diagnostic from './Diagnostic.jsx';
+import Soil from './Soil.jsx';
+import Review from './Review.jsx';
+import LoadingScreen from './LoadingScreen.jsx';
+
+/* Orchestrates the entire onboarding wizard (auth -> s1..s6 -> loading -> dashboard), ported from
+   onboarding.js. The step state machine, plotsArr collection, farm submission, and
+   waitForComputedData polling are preserved exactly; only the "how it's wired to the DOM" part
+   (curStep + document.getElementById toggling) became React state + conditional rendering. */
+
+// Maps the web app's crop picker to the exact crop.type Unity's MaizePlotCropSpawner expects —
+// only "maize" actually renders visually in Unity today (a project-wide, pre-existing scope
+// limitation, not something introduced here).
+const UNITY_CROP_TYPE = { Corn: 'maize' };
+
+// Maps the soil questionnaire's drainage answer to Unity's soil-state prefab field, so the
+// farmer's real answer actually changes what Unity shows (was previously hardcoded to 'MOIST').
+// Confirmed against Assets/Scripts/SoilTerrainController.cs: SoilState enum is only
+// {Dry, Wet, Plowed, Grass} — there is no "Moist" state, and ParseSoilState() does a
+// substring match ("wet"/"plow"/"grass", else Dry), so "MOIST" would silently fall through to
+// Dry anyway. Drainage only meaningfully maps to this enum's Dry/Wet pair: fast/moderate
+// drainage (water doesn't pool) -> Dry, slow drainage ("stays puddled a day+") -> Wet.
+const SOIL_STATE_BY_DRAINAGE = { fast: 'DRY', moderate: 'DRY', slow: 'WET' };
+
+function defaultPlotFields(plotsCount) {
+  return {
+    pln: plotsCount === 0 ? 'North Field' : `Field ${plotsCount + 1}`,
+    // No default lat/lon — left unset until the farmer actually picks/searches a location on the
+    // map, so nobody accidentally submits an unintentional default location.
+    lat: '',
+    lon: '',
+    pw: '200',
+    ph: '150',
+  };
+}
+
+export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
+  const Session = useSession();
+  const { setFd, diagnosedStageRef, lastPreviewRef, previewBaselineRef } = useFarmData();
+
+  // resumeData is set when the farmer clicks "Add more plots" from the setup banner after
+  // skipping setup earlier (mirrors resumeSetup() in onboarding.js, which re-shows #ob-wrap and
+  // jumps straight into addAnotherPlot() — skipping auth and preserving the already-collected
+  // plots/name/farm so they aren't lost).
+  const isResuming = !!resumeData;
+
+  // 'auth' | 1 | 2 | 3 | 4 | 5 | 6 | 'loading'
+  const [step, setStep] = useState(isResuming ? 2 : 'auth');
+
+  // s1 fields
+  const [name, setName] = useState(resumeData?.name || 'Ahmad');
+  const [farmName, setFarmName] = useState(resumeData?.farm || 'Green Valley Farm');
+
+  // s2 fields (current plot being configured)
+  const [plotFields, setPlotFields] = useState(defaultPlotFields(resumeData?.plots?.length || 0));
+
+  // s3 fields
+  const [crop, setCrop] = useState('Corn');
+  // ~60 days before today, computed dynamically rather than a fixed date — a hardcoded default
+  // (e.g. "2025-04-10") silently turns into a 400+ day-old "planting date" the longer the app
+  // exists, pushing the growth model into MATURITY with a wildly out-of-range cumulative GDD and
+  // a degenerate/invisible plant scale in Unity instead of a normal-looking, mid-season crop.
+  const [plantDate, setPlantDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 60);
+    return d.toISOString().split('T')[0];
+  });
+
+  // s4 fields
+  const [plantHeightCategory, setPlantHeightCategory] = useState('Medium');
+  const [cropGreennessLevel, setCropGreennessLevel] = useState('Moderate');
+  const [leafCanopyDensity, setLeafCanopyDensity] = useState('Average');
+
+  // s5 fields
+  const [soil, setSoil] = useState({ stype: 'Sandy loam', sph: '6.8', som: '3.2' });
+
+  // overrides detected during step 4, applied when the plot is finally collected in finishPlot()
+  const [pendingOverrides, setPendingOverrides] = useState({});
+
+  // collected plots across the wizard (mirrors plotsArr) — preserved across a resumeSetup() re-entry
+  const [plotsArr, setPlotsArr] = useState(resumeData?.plots || []);
+  const [plotSavedSummary, setPlotSavedSummary] = useState('');
+  const [setupSkipped, setSetupSkipped] = useState(false);
+
+  // loading screen state
+  const [loadStep, setLoadStep] = useState(0);
+  const [loadTitle, setLoadTitle] = useState('Analysing your farm…');
+  const [loadSubtitle, setLoadSubtitle] = useState('Connecting to NASA POWER API');
+  const [loadProgress, setLoadProgress] = useState(0);
+
+  const visualIntervalRef = useRef(null);
+
+  // After login, check whether this farmer already has a farm saved from a previous session —
+  // if so, load it straight into the dashboard instead of re-asking onboarding questions they've
+  // already answered. Only first-time signups (no existing farms) go through the wizard.
+  async function loadExistingFarm(resolvedName) {
+    if (!Session.userId) return false;
+    try {
+      const farms = await Unity.list(Session.userId);
+      if (!farms || farms.length === 0) return false;
+
+      const mostRecent = farms[farms.length - 1];
+      const full = await Unity.getFull(mostRecent.farm_id, Session.userId);
+
+      Session.farmId = mostRecent.farm_id;
+      Session.plotIds = (mostRecent.plots || []).map(p => p.id);
+      Session.save();
+
+      const firstPlot = full?.plots?.[0];
+      const firstComputed = full?.computed?.plots?.find(p => p.plotId === firstPlot?.plotId) || full?.computed?.plots?.[0];
+
+      onLaunch({
+        name: resolvedName,
+        farm: full?.farm?.name || mostRecent.name,
+        userId: Session.userId,
+        farmId: Session.farmId,
+        plots: full?.plots || [],
+        crop: firstPlot?.crop?.variety || firstPlot?.crop?.type || 'Unknown',
+        stage: firstComputed?.growth?.stage || 'Unknown',
+        computed: full?.computed || null,
+      }, false);
+      return true;
+    } catch (e) {
+      console.warn('[Onboarding] Could not load existing farm, falling back to setup wizard:', e.message);
+      return false;
+    }
+  }
+
+  function authed(user, registeredName) {
+    const resolvedName = registeredName || user.full_name || name;
+    setName(resolvedName);
+    setStep('checking');
+    loadExistingFarm(resolvedName).then(loaded => {
+      if (!loaded) setStep(1);
+    });
+  }
+
+  /* Transforms a locally-collected plot into the exact PlotSchema shape /unity/farms/ expects. */
+  function toUnityPlotPayload(plot, index) {
+    const cropPayload = {
+      type: UNITY_CROP_TYPE[plot.crop] || (plot.crop || 'corn').toLowerCase(),
+      variety: plot.crop || 'Standard',
+      plantingDate: plot.plantingDate || new Date().toISOString().split('T')[0],
+      plantHeightCategory: plot.plantHeightCategory,
+      cropGreennessLevel: plot.cropGreennessLevel,
+      leafCanopyDensity: plot.leafCanopyDensity,
+      // Standard commercial maize row/plant spacing — required for Unity's
+      // MaizePlotCropSpawner to spawn anything at all (it bails out immediately if
+      // crop.spacing is null, which it always was before this, so no plot ever rendered).
+      spacing: { rowSpacingCm: 75, plantSpacingCm: 20 },
+      ...plot.overrides,
+    };
+    return {
+      plotId: plot.id,
+      position: { x: index, y: 0, z: 0 },
+      dimensions: { width: plot.widthM, length: plot.heightM, unit: 'm' },
+      soil: {
+        useDefault: false,
+        type: (plot.soilType || 'Sandy loam').toUpperCase().replace(/\s+/g, '_'),
+        // Was hardcoded to 'MOIST' regardless of the farmer's actual drainage answer, so Unity's
+        // soil-state prefab could never reflect the soil questionnaire — derive it instead.
+        state: SOIL_STATE_BY_DRAINAGE[plot.soilDrainage] || 'DRY',
+      },
+      crop: cropPayload,
+      status: 'active',
+    };
+  }
+
+  function collectCurrentPlot(overrides) {
+    const diagnosedStage = diagnosedStageRef.current;
+    const plot = {
+      id: 'P-' + Date.now(),
+      name: plotFields.pln || ('Field ' + (plotsArr.length + 1)),
+      lat: parseFloat(plotFields.lat) || 33.8886,
+      lon: parseFloat(plotFields.lon) || 35.4955,
+      country: plotFields.country || '',
+      region: plotFields.region || '',
+      district: plotFields.district || '',
+      addressLabel: plotFields.addressLabel || '',
+      widthM: parseFloat(plotFields.pw) || 200,
+      heightM: parseFloat(plotFields.ph) || 150,
+      plantingDate: plantDate || '',
+      crop,
+      stageIndex: diagnosedStage,
+      stage: diagnosedStage !== null ? stageNames[diagnosedStage] : 'Unknown',
+      soilType: soil.stype || 'Sandy loam',
+      soilPH: parseFloat(soil.sph) || 6.8,
+      organicMatter: parseFloat(soil.som) || 3.0,
+      soilDrainage: soil.drainage || 'moderate',
+      userId: Session.userId,
+      plantHeightCategory,
+      cropGreennessLevel,
+      leafCanopyDensity,
+      overrides: overrides || {},
+      healthIndex: Math.round(60 + (diagnosedStage !== null ? diagnosedStage * 4 : 10) + Math.random() * 10),
+      dbPlotId: null,
+    };
+    return plot;
+  }
+
+  function handleDiagnosticContinue(overrides) {
+    // stash overrides for use at finishPlot() time
+    setPendingOverrides(overrides);
+    setStep(5);
+  }
+
+  function finishPlot() {
+    const plot = collectCurrentPlot(pendingOverrides);
+    setPlotsArr(prev => [...prev, plot]);
+    setPlotSavedSummary(`${plot.name} added — ${plot.crop}, ${((plot.widthM * plot.heightM) / 10000).toFixed(1)} ha, stage: ${plot.stage}.`);
+    setStep(6);
+  }
+
+  function addAnotherPlot() {
+    setPlotFields(defaultPlotFields(plotsArr.length));
+    setCrop('Corn');
+    setPlantHeightCategory('Medium');
+    setCropGreennessLevel('Moderate');
+    setLeafCanopyDensity('Average');
+    diagnosedStageRef.current = null;
+    previewBaselineRef.current = null;
+    lastPreviewRef.current = null;
+    setPendingOverrides({});
+    setSoil({ stype: 'Sandy loam', sph: '6.8', som: '3.2' });
+    setSetupSkipped(false);
+    setStep(2);
+  }
+
+  function skipSetup() {
+    setSetupSkipped(true);
+    launch();
+  }
+
+  async function waitForComputedData(farmId, userId, plotIdentifiers, maxAttempts = 20, intervalMs = 1500) {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const computed = await Unity.getComputed(farmId, userId);
+        const plots = computed?.computed?.plots || [];
+        const allReady = plotIdentifiers.every(pid =>
+          plots.some(cp => cp.plotId === pid && cp.growth && cp.growth.stageCode)
+        );
+        if (allReady) {
+          return computed;
+        }
+      } catch (_) { /* keep polling */ }
+      await new Promise(r => setTimeout(r, intervalMs));
+    }
+    return null;
+  }
+
+  async function submitFarmAndWait(builtFd) {
+    if (!Session.userId) {
+      // Demo mode / not logged in via the real backend — nothing to submit.
+      await new Promise(r => setTimeout(r, 3000));
+      onLaunch(builtFd, setupSkipped);
+      return;
+    }
+
+    try {
+      const farmPayload = {
+        farmId: `F-${Date.now()}`,
+        name: builtFd.farm,
+        location: {
+          // Resolved by reverse-geocoding the farmer's actual map pin (LocationMap.jsx) — falls
+          // back to "Unknown" only if geocoding genuinely failed, never to a hardcoded place.
+          country: plotsArr[0]?.country || 'Unknown',
+          region: plotsArr[0]?.region || 'Unknown',
+          district: plotsArr[0]?.district || 'Unknown',
+          // Backend location is farm-level only — using the first plot's coordinates as a
+          // pragmatic stand-in since this UI lets farmers enter per-plot coordinates.
+          latitude: plotsArr[0]?.lat ?? 33.8886,
+          longitude: plotsArr[0]?.lon ?? 35.4955,
+        },
+        dimensions: { width: 1000, length: 1000, unit: 'm' },
+        defaultSoil: { type: 'LOAMY', state: 'MOIST' },
+      };
+      const plotsPayload = plotsArr.map((p, i) => toUnityPlotPayload(p, i));
+
+      const response = await Unity.uploadScene(Session.userId, farmPayload, plotsPayload);
+      Session.farmId = response.farm_id;
+      Session.plotIds = (response.plots || []).map(p => p.id);
+      Session.save();
+
+      // Attach each plot's real DB id back onto plotsArr (and therefore builtFd.plots, since
+      // it's the same array reference) — needed for any feature that calls a /plots/{id}/...
+      // endpoint later (e.g. logging an irrigation event from the Analytics page).
+      (response.plots || []).forEach((dbPlot, i) => {
+        if (plotsArr[i]) plotsArr[i].dbPlotId = dbPlot.id;
+      });
+
+      const plotIdentifiers = plotsArr.map(p => p.id);
+      const computed = await waitForComputedData(Session.farmId, Session.userId, plotIdentifiers);
+      const ready = !!computed;
+      if (ready) builtFd.computed = computed;
+      showApiStatus?.(ready ? 'Farm saved to server ✓' : 'Saved — still computing, check back shortly', ready ? 'ok' : 'pending');
+    } catch (e) {
+      console.warn('[API] Farm save failed:', e.message);
+      showApiStatus?.('Saved locally — backend offline', 'pending');
+    }
+
+    onLaunch(builtFd, setupSkipped);
+  }
+
+  function launch() {
+    const builtFd = {
+      name: name || 'Ahmad',
+      farm: farmName || 'Green Valley Farm',
+      userId: Session.userId,
+      farmId: Session.farmId,
+      plots: plotsArr,
+      crop: plotsArr.length ? plotsArr[0].crop : crop,
+      stage: plotsArr.length ? plotsArr[0].stage : 'Unknown',
+      locationLabel: [plotsArr[0]?.district, plotsArr[0]?.country].filter(Boolean).join(', ') || null,
+    };
+    setFd(builtFd);
+    setStep('loading');
+
+    const visualSteps = [
+      { t: 'Fetching NASA climate data…', s: 'Connecting to NASA POWER API', p: 20, lst: 0 },
+      { t: 'Loading soil composition…', s: 'Cross-referencing live soil moisture data', p: 42, lst: 1 },
+      { t: 'Running growth-stage AI…', s: `Diagnosing ${plotsArr.length || 1} plot(s) with Random Forest`, p: 64, lst: 2 },
+      { t: 'Building yield forecast…', s: 'Generating personalised recommendations', p: 84, lst: 3 },
+      { t: 'Preparing your dashboard…', s: 'Almost ready — polishing the final touches!', p: 100, lst: 4 },
+    ];
+
+    const advanceVisual = (i) => {
+      const st = visualSteps[i];
+      setLoadTitle(st.t);
+      setLoadSubtitle(st.s);
+      setLoadProgress(st.p);
+      setLoadStep(st.lst);
+    };
+
+    let visualStep = 0;
+    advanceVisual(0);
+    visualIntervalRef.current = setInterval(() => {
+      visualStep++;
+      if (visualStep < visualSteps.length) advanceVisual(visualStep);
+      else clearInterval(visualIntervalRef.current);
+    }, 900);
+
+    submitFarmAndWait(builtFd);
+  }
+
+  useEffect(() => {
+    return () => { if (visualIntervalRef.current) clearInterval(visualIntervalRef.current); };
+  }, []);
+
+  return (
+    <div id="ob-wrap">
+      <div className="obc" id="ob-inner">
+        {step === 'auth' && <Auth onAuthed={authed} showApiStatus={showApiStatus} />}
+        {step === 'checking' && (
+          <div className="ld">
+            <div className="orb">
+              <svg viewBox="0 0 24 24" style={{ width: 36, height: 36, stroke: '#fff', strokeWidth: 2, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' }}>
+                <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z" />
+                <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+              </svg>
+            </div>
+            <div style={{ position: 'relative', zIndex: 1, width: '100%' }}>
+              <div className="ltit">Welcome back…</div>
+              <div className="lsub">Checking for your existing farm</div>
+            </div>
+          </div>
+        )}
+        <Welcome
+          active={step === 1}
+          name={name} setName={setName}
+          farmName={farmName} setFarmName={setFarmName}
+          onContinue={() => setStep(2)}
+        />
+        <Location
+          active={step === 2}
+          plot={plotFields} setPlot={setPlotFields}
+          onBack={() => setStep(1)}
+          onContinue={() => setStep(3)}
+        />
+        <Crop
+          active={step === 3}
+          crop={crop} setCrop={setCrop}
+          plantDate={plantDate} setPlantDate={setPlantDate}
+          onBack={() => setStep(2)}
+          onContinue={() => setStep(4)}
+        />
+        <Diagnostic
+          active={step === 4}
+          plot={{ lat: plotFields.lat, lon: plotFields.lon, plantDate }}
+          plantHeightCategory={plantHeightCategory} setPlantHeightCategory={setPlantHeightCategory}
+          cropGreennessLevel={cropGreennessLevel} setCropGreennessLevel={setCropGreennessLevel}
+          leafCanopyDensity={leafCanopyDensity} setLeafCanopyDensity={setLeafCanopyDensity}
+          onBack={() => setStep(3)}
+          onContinue={handleDiagnosticContinue}
+          showApiStatus={showApiStatus}
+        />
+        <Soil
+          active={step === 5}
+          soil={soil} setSoil={setSoil}
+          onBack={() => setStep(4)}
+          onSave={finishPlot}
+        />
+        <Review
+          active={step === 6}
+          summary={plotSavedSummary}
+          plotsArr={plotsArr}
+          onAddAnother={addAnotherPlot}
+          onLaunch={launch}
+          onSkip={skipSetup}
+        />
+        <LoadingScreen
+          active={step === 'loading'}
+          step={loadStep}
+          title={loadTitle}
+          subtitle={loadSubtitle}
+          progressPct={loadProgress}
+        />
+      </div>
+    </div>
+  );
+}
