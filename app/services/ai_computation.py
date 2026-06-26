@@ -14,6 +14,8 @@ from app.services.agronomy_features import (
     parse_planting_date,
     soil_moisture_pct,
 )
+from app.services.harvest_estimation import estimate_harvest
+from app.services.irrigation_rules import compute_irrigation_schedule
 from ml_models.serving.growth_stage_predictor import get_growth_stage_predictor, to_stage_code
 
 # Day-since-planting thresholds for the fallback path (no farm location, no planting date, or
@@ -37,6 +39,16 @@ def _fallback_stage_from_days(days_since_planting: int) -> str:
     return "Maturity"
 
 
+def _days_since_last_irrigation(plot_metadata: dict) -> int | None:
+    last_at = (plot_metadata or {}).get("irrigationLog", {}).get("lastIrrigatedAt")
+    if not last_at:
+        return None
+    parsed = parse_planting_date(last_at)
+    if parsed is None:
+        return None
+    return max(0, (datetime.now(timezone.utc) - parsed).days)
+
+
 async def compute_plot_ai_data(plot_id: int):
     """
     Computes growth/weather/agronomy data for a plot: fetches real weather+soil data for the
@@ -53,6 +65,10 @@ async def compute_plot_ai_data(plot_id: int):
             return
 
         print(f"[AI Computation] Computing data for plot {plot_id}...")
+
+        # Snapshot the stage code from before this run overwrites it, so a growth-stage
+        # transition (e.g. Late Vegetative -> Tasseling) can be detected for notifications.
+        previous_stage_code = ((plot.plot_metadata or {}).get("ai", {}).get("growth") or {}).get("stageCode")
 
         farm = None
         if plot.farm_id:
@@ -130,7 +146,7 @@ async def compute_plot_ai_data(plot_id: int):
 
             prediction = get_growth_stage_predictor().predict(features)
 
-            growth = {**prediction, "daysSincePlanting": days_since_planting}
+            growth = {**prediction, "daysSincePlanting": days_since_planting, "previousStageCode": previous_stage_code}
             weather = {
                 "tmax": round(tmax, 1),
                 "tmin": round(tmin, 1),
@@ -149,6 +165,10 @@ async def compute_plot_ai_data(plot_id: int):
                 # "0.00 mm/d" rather than failing, but it isn't a real reading.
                 "evapotranspiration": 0.0,
             }
+            harvest = estimate_harvest(cumulative_gdd, days_since_planting, planting_date)
+            irrigation_schedule = compute_irrigation_schedule(
+                soil_moisture, rainfall, growth["stageCode"], _days_since_last_irrigation(plot.plot_metadata)
+            )
         else:
             # Fallback path: no location, no planting date, or the weather API call failed.
             # estimate_canopy_features() only needs days-since-planting + the qualitative crop
@@ -169,6 +189,7 @@ async def compute_plot_ai_data(plot_id: int):
                 "confidence": round(random.uniform(0.5, 0.7), 2),
                 "daysSincePlanting": days_since_planting,
                 "model_used": "fallback_heuristic",
+                "previousStageCode": previous_stage_code,
             }
             weather = {
                 "tmax": tmax,
@@ -185,11 +206,35 @@ async def compute_plot_ai_data(plot_id: int):
                 "lai": canopy["lai"],
                 "evapotranspiration": 0.0,
             }
-
-        ai_data = {"ai": {"growth": growth, "weather": weather, "agronomy": agronomy}}
+            harvest = estimate_harvest(agronomy["cumulativeGdd"], days_since_planting, planting_date)
+            irrigation_schedule = compute_irrigation_schedule(
+                agronomy["soilMoisture"] * 100, weather["rainfall"], growth["stageCode"],
+                _days_since_last_irrigation(plot.plot_metadata),
+            )
 
         if not isinstance(plot.plot_metadata, dict):
             plot.plot_metadata = {}
+
+        # Append a capped trend snapshot for the Analytics page's real history chart - each
+        # compute run is one data point, same spirit as the irrigation log's capped history.
+        existing_history = ((plot.plot_metadata.get("ai") or {}).get("history")) or []
+        health_index = None
+        if agronomy.get("ndvi") is not None and agronomy.get("lai") is not None:
+            health_index = round(((agronomy["ndvi"] / 0.85) * 0.5 + (agronomy["lai"] / 4.5) * 0.5) * 100)
+        new_history = existing_history + [{
+            "date": datetime.now(timezone.utc).date().isoformat(),
+            "healthIndex": health_index,
+            "soilMoisture": agronomy.get("soilMoisture"),
+            "stageCode": growth.get("stageCode"),
+        }]
+
+        ai_data = {
+            "ai": {
+                "growth": growth, "weather": weather, "agronomy": agronomy,
+                "harvest": harvest, "irrigationSchedule": irrigation_schedule,
+                "history": new_history[-30:],
+            }
+        }
 
         plot.plot_metadata.update(ai_data)
         flag_modified(plot, "plot_metadata")
