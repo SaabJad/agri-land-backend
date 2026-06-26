@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { Unity } from '../../api/api.js';
+import { useFarmData } from '../../state/FarmDataContext.jsx';
 
 /* Real dashboard data, applied once after farm creation's background computation completes.
    Health Index and Yield Forecast have no real model behind them in the backend — they're
@@ -28,10 +30,13 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
   const [bannerVisible, setBannerVisible] = useState(!!setupSkipped);
   const [dateStr, setDateStr] = useState('');
   const [greeting, setGreeting] = useState('Good morning');
+  // null counts mean "no real computed data yet" — previously defaulted to fake-looking but
+  // entirely made-up numbers (87 / 41 / 8.4) that displayed as if they were real whenever
+  // fd.computed hadn't loaded, which was misleading rather than an honest empty state.
   const [metrics, setMetrics] = useState({
-    healthCount: 87, healthBar: 87,
-    soilCount: 41, soilBar: 41,
-    yieldCount: 8.4, yieldBar: 72,
+    healthCount: null, healthBar: 0,
+    soilCount: null, soilBar: 0,
+    yieldCount: null, yieldBar: 0,
   });
   const [weather, setWeather] = useState({ temp: null, humidity: null, rainfall: null });
   const [harvest, setHarvest] = useState(null); // { estimatedHarvestDate, maturityProgressPct, daysRemaining, method } or null
@@ -102,6 +107,44 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
     setHarvest(plot.harvest && plot.harvest.estimatedHarvestDate ? plot.harvest : null);
   }, [fd]);
 
+  // The signup flow only waits up to 30s for the backend's background AI computation
+  // (NASA POWER fetch + ML inference) before giving up and launching the dashboard anyway —
+  // real-world runs routinely take longer than that under load. Without this, fd.computed stays
+  // permanently unset and the dashboard never gets another chance to pick up the real data once
+  // it finishes seconds/minutes later. Poll here until every plot has real computed data, then
+  // merge it into the shared fd so every screen (not just this one) sees it.
+  const { setFd } = useFarmData();
+  const pollRef = useRef(null);
+  useEffect(() => {
+    const plotIds = (fd?.plots || []).map(p => p.id).filter(Boolean);
+    const computedPlots = fd?.computed?.computed?.plots || [];
+    const allReady = plotIds.length > 0 && plotIds.every(pid =>
+      computedPlots.some(cp => cp.plotId === pid && cp.growth && cp.growth.stageCode)
+    );
+    if (allReady || !fd?.farmId || !fd?.userId || pollRef.current) return;
+
+    let attempts = 0;
+    pollRef.current = setInterval(async () => {
+      attempts += 1;
+      try {
+        const computed = await Unity.getComputed(fd.farmId, fd.userId);
+        const cps = computed?.computed?.plots || [];
+        const ready = plotIds.every(pid => cps.some(cp => cp.plotId === pid && cp.growth && cp.growth.stageCode));
+        if (ready) {
+          clearInterval(pollRef.current);
+          pollRef.current = null;
+          setFd(prev => prev ? { ...prev, computed } : prev);
+        }
+      } catch (_) { /* keep polling */ }
+      if (attempts >= 40) { // ~10 minutes at 15s — stop retrying forever on a genuinely dead backend
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    }, 15000);
+
+    return () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
+  }, [fd?.farmId, fd?.userId, fd?.plots, fd?.computed]);
+
   // animateBars() — width transition from --w custom property, runs once when dashboard becomes active
   useEffect(() => {
     if (active !== 'dash' || barsAnimatedRef.current) return;
@@ -121,6 +164,7 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
       const el = ref.current;
       if (!el) return;
       const target = parseFloat(el.dataset.count);
+      if (Number.isNaN(target)) return; // no real data yet — leave the static "—" text alone
       const dec = el.dataset.dec ? parseInt(el.dataset.dec, 10) : 0;
       const suffix = el.dataset.suffix || '';
       animateCounter(el, target, dec, suffix);
@@ -207,22 +251,34 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
       <div className="dgrid g4">
         <div className="mc au delay-1">
           <div className="ml">Crop Health Index <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--txt3)' }}>(estimated from NDVI/LAI)</span></div>
-          <div className="mv"><span ref={healthCountRef} id="mHealthCount" data-count={metrics.healthCount} data-suffix="">{Math.round(metrics.healthCount)}</span><span className="mu">/100</span></div>
-          <div className="mbadge bg"><svg className="ic ic-sm"><use href="#i-trending" /></svg> +3 this week</div>
+          <div className="mv"><span ref={healthCountRef} id="mHealthCount" data-count={metrics.healthCount ?? ''} data-suffix="">{metrics.healthCount != null ? Math.round(metrics.healthCount) : '—'}</span><span className="mu">/100</span></div>
+          {metrics.healthCount != null ? (
+            <div className="mbadge bg"><svg className="ic ic-sm"><use href="#i-trending" /></svg> +3 this week</div>
+          ) : (
+            <div className="fg-sub">Still computing…</div>
+          )}
           <div className="mbar"><div ref={healthBarRef} className="mbarf cg" id="mHealthBar" style={{ '--w': `${metrics.healthBar}%` }}></div></div>
           <div className="mico ig"><svg className="ic"><use href="#i-leaf" /></svg></div>
         </div>
         <div className="mc au delay-2">
           <div className="ml">Soil Moisture</div>
-          <div className="mv"><span ref={soilCountRef} id="mSoilCount" data-count={metrics.soilCount} data-suffix="">{Math.round(metrics.soilCount)}</span><span className="mu">%</span></div>
-          <div className="mbadge bw"><svg className="ic ic-sm"><use href="#i-droplet" /></svg> Water soon</div>
+          <div className="mv"><span ref={soilCountRef} id="mSoilCount" data-count={metrics.soilCount ?? ''} data-suffix="">{metrics.soilCount != null ? Math.round(metrics.soilCount) : '—'}</span><span className="mu">%</span></div>
+          {metrics.soilCount != null ? (
+            <div className="mbadge bw"><svg className="ic ic-sm"><use href="#i-droplet" /></svg> Water soon</div>
+          ) : (
+            <div className="fg-sub">Still computing…</div>
+          )}
           <div className="mbar"><div ref={soilBarRef} className="mbarf ca" id="mSoilBar" style={{ '--w': `${metrics.soilBar}%` }}></div></div>
           <div className="mico ia"><svg className="ic"><use href="#i-droplet" /></svg></div>
         </div>
         <div className="mc au delay-3">
           <div className="ml">Est. Yield Forecast <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--txt3)' }}>(approximate)</span></div>
-          <div className="mv"><span ref={yieldCountRef} id="mYieldCount" data-count={metrics.yieldCount} data-dec="1" data-suffix="">{metrics.yieldCount.toFixed(1)}</span><span className="mu"> t/ha</span></div>
-          <div className="mbadge bg"><svg className="ic ic-sm"><use href="#i-trending" /></svg> Above avg</div>
+          <div className="mv"><span ref={yieldCountRef} id="mYieldCount" data-count={metrics.yieldCount ?? ''} data-dec="1" data-suffix="">{metrics.yieldCount != null ? metrics.yieldCount.toFixed(1) : '—'}</span><span className="mu"> t/ha</span></div>
+          {metrics.yieldCount != null ? (
+            <div className="mbadge bg"><svg className="ic ic-sm"><use href="#i-trending" /></svg> Above avg</div>
+          ) : (
+            <div className="fg-sub">Still computing…</div>
+          )}
           <div className="mbar"><div ref={yieldBarRef} className="mbarf cg" id="mYieldBar" style={{ '--w': `${metrics.yieldBar}%` }}></div></div>
           <div className="mico ig"><svg className="ic"><use href="#i-corn" /></svg></div>
         </div>
