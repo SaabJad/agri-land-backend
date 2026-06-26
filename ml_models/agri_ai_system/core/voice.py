@@ -7,6 +7,22 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 
+_whisper_model = None  # process-wide cache: loaded once, reused by every request
+
+
+def _get_whisper_model():
+    global _whisper_model
+    if _whisper_model is None:
+        from faster_whisper import WhisperModel
+
+        # "tiny" instead of "base": ~5x smaller/faster to load and run on CPU. Re-creating a
+        # WhisperModel from scratch on every single voice message (the previous behavior) meant
+        # every voice turn paid the full model-load cost again, which is what was actually behind
+        # multi-minute replies and the browser giving up with "Failed to fetch".
+        _whisper_model = WhisperModel("tiny", device="cpu", compute_type="int8")
+    return _whisper_model
+
+
 class VoiceAssistant:
     def __init__(self):
         self.tts_engine = None
@@ -106,12 +122,10 @@ class VoiceAssistant:
             google_language = "en-US"
 
         try:
-            from faster_whisper import WhisperModel
-
-            model = WhisperModel("base", device="cpu", compute_type="int8")
+            model = _get_whisper_model()
             segments, _ = model.transcribe(
                 audio_path,
-                beam_size=5,
+                beam_size=1,
                 language=whisper_language,
             )
 
