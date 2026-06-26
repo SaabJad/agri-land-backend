@@ -11,18 +11,25 @@ import { useEffect, useRef, useState } from 'react';
    overlay only ever change CSS around this same iframe node — never remount it. */
 export default function LiveFarmView({ active, userId, farmId, onNav }) {
   const iframeRef = useRef(null);
-  const loadedRef = useRef(false);
+  // Tracks which farm is currently loaded into the iframe (not just whether *a* farm has ever
+  // loaded) — re-signing up or switching accounts in the same tab gives a new userId/farmId, and
+  // the iframe must reload to pick it up. Re-rendering this component on every tab switch must
+  // NOT reload it though, so we only set src when the key actually changes.
+  const loadedKeyRef = useRef(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [unityReady, setUnityReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
 
   useEffect(() => {
-    if (loadedRef.current) return;
     if (active !== 'live') return;
     const frame = iframeRef.current;
     if (!frame || !userId || !farmId) return;
+    const key = `${userId}:${farmId}`;
+    if (loadedKeyRef.current === key) return;
+    setUnityReady(false);
+    setLoadProgress(0);
     frame.src = `unity-build/index.html?userId=${userId}&farmId=${farmId}`;
-    loadedRef.current = true;
+    loadedKeyRef.current = key;
   }, [active, userId, farmId]);
 
   // The Unity WebGL template (Assets/WebGLTemplates/Responsive/index.html, same-origin since it's
