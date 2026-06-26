@@ -7,7 +7,7 @@ import json
 
 from app.core.database import get_db
 from app.models import Farm, Plot, User
-from app.schemas.unity import FarmCreateRequest
+from app.schemas.unity import FarmCreateRequest, PlotSchema
 from app.services.ai_computation import compute_plot_ai_data
 from app.services.cache_service import invalidate_farm_context_cache
 from app.services.farm_identifier_service import ensure_farm_identifier
@@ -160,6 +160,58 @@ async def _get_farm_with_plots(farm_id: int, db: AsyncSession) -> Farm:
         )
 
     return farm
+
+
+@router.post("/{farm_id}/plots", status_code=status.HTTP_201_CREATED)
+async def add_unity_plot(
+    farm_id: int,
+    plot_data: PlotSchema,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Add a single plot to an existing farm. The "Add Plot" UI previously had no backend
+    counterpart at all (its form fields were never wired to a submit handler), so plots added
+    after initial farm creation never persisted — this closes that gap using the same
+    plot-creation logic create_unity_farm() uses, scoped to one already-existing farm.
+    """
+    farm = await _get_farm_with_plots(farm_id, db)
+
+    new_plot = Plot(
+        farm_id=farm.id,
+        external_plot_id=plot_data.plot_id,
+        plot_identifier=plot_data.plot_id,
+        position_x=plot_data.position.x,
+        position_y=plot_data.position.y,
+        position_z=plot_data.position.z,
+        width=plot_data.dimensions.width,
+        length=plot_data.dimensions.length,
+        dimension_unit=plot_data.dimensions.unit,
+        status=plot_data.status or "active",
+        crop_details=plot_data.crop.model_dump(by_alias=True, mode="json"),
+    )
+
+    if plot_data.soil:
+        new_plot.soil_details = plot_data.soil.model_dump(mode="json")
+
+    db.add(new_plot)
+    await db.flush()
+
+    plot_id = new_plot.id
+    plot_identifier = new_plot.plot_identifier
+    user_id = farm.user_id
+
+    await db.commit()
+    await invalidate_farm_context_cache(user_id=user_id, farm_id=farm.id)
+
+    background_tasks.add_task(compute_plot_ai_data, plot_id)
+
+    return {
+        "success": True,
+        "message": "Plot added successfully",
+        "farm_id": farm.id,
+        "plot": {"id": plot_id, "plot_identifier": plot_identifier},
+    }
 
 
 @router.get("/{farm_id}")
