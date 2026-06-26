@@ -15,11 +15,12 @@ def _get_whisper_model():
     if _whisper_model is None:
         from faster_whisper import WhisperModel
 
-        # "tiny" instead of "base": ~5x smaller/faster to load and run on CPU. Re-creating a
-        # WhisperModel from scratch on every single voice message (the previous behavior) meant
-        # every voice turn paid the full model-load cost again, which is what was actually behind
-        # multi-minute replies and the browser giving up with "Failed to fetch".
-        _whisper_model = WhisperModel("tiny", device="cpu", compute_type="int8")
+        # The actual fix for the multi-minute replies/"Failed to fetch" was the caching itself
+        # (re-creating a WhisperModel from scratch on every single voice message was the real
+        # cost, not the model size) — "base" gives meaningfully better multilingual/Arabic
+        # accuracy than "tiny" and is only loaded once now, so there's no longer a reason to
+        # trade accuracy for size here.
+        _whisper_model = WhisperModel("base", device="cpu", compute_type="int8")
     return _whisper_model
 
 
@@ -125,7 +126,7 @@ class VoiceAssistant:
             model = _get_whisper_model()
             segments, _ = model.transcribe(
                 audio_path,
-                beam_size=1,
+                beam_size=5,
                 language=whisper_language,
             )
 
