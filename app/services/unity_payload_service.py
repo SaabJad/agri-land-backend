@@ -65,7 +65,7 @@ def _plot_crop_payload(plot: Plot) -> Dict[str, Any]:
 # Real-meter gap Unity's FieldGenerator/MaizePlotCropSpawner leave between adjacent plots laid
 # out side-by-side along X (position.x and dimensions.width are both scaled by the same
 # farmWorldScale factor, so this is in the same unit space as plot.width).
-_PLOT_GAP_M = 8.0
+_PLOT_GAP_M = 3.0
 
 
 def build_unity_farm_payload(farm: Farm) -> Dict[str, Any]:
