@@ -150,3 +150,19 @@ class PlotSchema(BaseModel):
 class FarmCreateRequest(BaseModel):
     farm: FarmSchema
     plots: List[PlotSchema]
+
+
+class WeatherSimulationRequest(BaseModel):
+    """
+    Sets (or clears) the same manual weather override CropSchema already supports, across every
+    plot on the farm at once - weather isn't a per-plot thing, so a farmer simulating "today is
+    rainy" should affect the whole farm in one call rather than one plot at a time.
+    """
+    temp_override_c: Optional[float] = Field(None, alias="tempOverrideC")
+    humidity_override_pct: Optional[float] = Field(None, alias="humidityOverridePct")
+    rainfall_override_mm: Optional[float] = Field(None, alias="rainfallOverrideMm")
+    solar_override_mj_m2: Optional[float] = Field(None, alias="solarOverrideMjM2")
+    clear: bool = False  # true = remove the override fields, revert to live NASA data
+
+    class Config:
+        populate_by_name = True

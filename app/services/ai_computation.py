@@ -114,6 +114,16 @@ async def compute_plot_ai_data(plot_id: int):
             # A temperature override is a single reading, not a max/min pair, so it sets both.
             if crop_json.get("tempOverrideC") is not None:
                 tmax = tmin = crop_json["tempOverrideC"]
+                # Keep cumulative GDD consistent with the overridden reading by swapping out
+                # just today's contribution (the last entry) rather than leaving the running
+                # total frozen at whatever the real temperature would have contributed -
+                # otherwise overriding "today is much hotter/colder" would change the displayed
+                # weather/agronomy numbers but never move the harvest estimate, since
+                # estimate_harvest() is driven entirely by cumulative_gdd. 10.0 matches
+                # compute_gdd_series()'s base_temp default.
+                if gdd_daily:
+                    gdd_daily[-1] = max(0.0, tmax - 10.0)
+                    cumulative_gdd = round(sum(gdd_daily), 1)
             if crop_json.get("humidityOverridePct") is not None:
                 humidity = crop_json["humidityOverridePct"]
             if crop_json.get("rainfallOverrideMm") is not None:

@@ -9,6 +9,7 @@ from app.models import Farm, Plot, User
 from app.services.cache_service import invalidate_farm_context_cache
 from app.services.farm_identifier_service import ensure_farm_identifier
 from app.services.farm_mutation_service import apply_farm_update, apply_plot_update
+from app.services.plot_layout_service import compute_next_plot_position
 from app.schemas import (
     FarmCreate,
     FarmUpdate,
@@ -199,12 +200,21 @@ async def create_plot(
             detail=f"Farm {farm_id} does not belong to user {plot_data.user_id}"
         )
     
-    # Exclude user_id since it's not a Plot column
-    plot_dict = plot_data.model_dump(exclude={'user_id'})
-    
+    # Exclude user_id since it's not a Plot column. position_x/y/z are excluded too: farmers are
+    # never asked for a plot's position, so whatever (if anything) a client sent there is
+    # ignored in favor of the auto-packed position computed below.
+    plot_dict = plot_data.model_dump(exclude={'user_id', 'position_x', 'position_y', 'position_z'})
+
+    position_x, position_y, position_z = await compute_next_plot_position(
+        db, farm, plot_data.width or 0.0, plot_data.length or 0.0
+    )
+
     new_plot = Plot(
         farm_id=farm_id,
         external_plot_id=plot_data.plot_identifier,
+        position_x=position_x,
+        position_y=position_y,
+        position_z=position_z,
         **plot_dict
     )
     

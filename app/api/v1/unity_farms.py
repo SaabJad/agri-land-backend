@@ -7,7 +7,7 @@ import json
 
 from app.core.database import get_db
 from app.models import Farm, Plot, User
-from app.schemas.unity import FarmCreateRequest, PlotSchema
+from app.schemas.unity import FarmCreateRequest, PlotSchema, WeatherSimulationRequest
 from app.services.ai_computation import compute_plot_ai_data
 from app.services.cache_service import invalidate_farm_context_cache
 from app.services.farm_identifier_service import ensure_farm_identifier
@@ -236,6 +236,60 @@ async def get_unity_farm_computed(
     Return computed plot data, separate from the Unity structural layout.
     """
     farm = await _get_farm_with_plots(farm_id, db)
+    return build_unity_computed_payload(farm)
+
+
+@router.post("/{farm_id}/weather-simulation")
+async def simulate_farm_weather(
+    farm_id: int,
+    request_data: WeatherSimulationRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Sets (or clears, via clear=true) a manual weather override on every plot in the farm, then
+    recomputes irrigation/harvest immediately so the response reflects the change. Real weather
+    rarely varies day to day, so this is what lets a farmer simulate "today is rainy/sunny/
+    snowing" and see the actual computed numbers - not just a visual effect - change to match.
+    """
+    farm = await _get_farm_with_plots(farm_id, db)
+
+    overrides = {
+        "tempOverrideC": request_data.temp_override_c,
+        "humidityOverridePct": request_data.humidity_override_pct,
+        "rainfallOverrideMm": request_data.rainfall_override_mm,
+        "solarOverrideMjM2": request_data.solar_override_mj_m2,
+    }
+
+    for plot in farm.plots:
+        crop_details = dict(plot.crop_details or {})
+        if request_data.clear:
+            for key in overrides:
+                crop_details.pop(key, None)
+        else:
+            for key, value in overrides.items():
+                if value is not None:
+                    crop_details[key] = value
+        plot.crop_details = crop_details
+
+    plot_ids = [plot.id for plot in farm.plots]
+    await db.commit()
+
+    # compute_plot_ai_data manages its own DB session and persists directly, so each call here
+    # must be awaited (not a BackgroundTasks fire-and-forget like plot creation uses) - the
+    # response needs the freshly recomputed numbers, not a fire-and-forget commitment to update
+    # them eventually.
+    for plot_id in plot_ids:
+        await compute_plot_ai_data(plot_id)
+
+    # compute_plot_ai_data wrote plot_metadata through a SEPARATE session per plot. This
+    # request's own `db` session still has the original `farm.plots` objects in its identity
+    # map from the _get_farm_with_plots() call above, and a plain re-SELECT does not overwrite
+    # already-loaded attributes on identity-mapped objects (and expire_on_commit=False means our
+    # own earlier commit didn't invalidate them either) - without an explicit refresh here, the
+    # response would silently serialize the pre-recompute plot_metadata.
+    for plot in farm.plots:
+        await db.refresh(plot)
+
     return build_unity_computed_payload(farm)
 
 
