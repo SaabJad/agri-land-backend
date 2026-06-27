@@ -182,8 +182,18 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
     });
   }
 
-  /* Transforms a locally-collected plot into the exact PlotSchema shape /unity/farms/ expects. */
-  function toUnityPlotPayload(plot, index) {
+  /* Transforms a locally-collected plot into the exact PlotSchema shape /unity/farms/ expects.
+     allPlots is needed (not just this plot + its index) to lay plots out side-by-side: Unity
+     treats position.x/dimensions.width as the same real-meter units (both get multiplied by the
+     same farmWorldScale), so offsetting by just `index` (0, 1, 2...) put 200m-wide plots only
+     1 meter apart — they ended up almost completely overlapping into what looked like one merged
+     field, with overlapping click colliders selecting both at once. Offsetting by the summed
+     width of every earlier plot (plus a gap) actually separates them. */
+  function toUnityPlotPayload(plot, index, allPlots) {
+    const PLOT_GAP_M = 20;
+    const offsetX = allPlots
+      .slice(0, index)
+      .reduce((sum, p) => sum + (p.widthM || 200) + PLOT_GAP_M, 0);
     const cropPayload = {
       type: UNITY_CROP_TYPE[plot.crop] || (plot.crop || 'corn').toLowerCase(),
       variety: plot.crop || 'Standard',
@@ -199,7 +209,7 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
     };
     return {
       plotId: plot.id,
-      position: { x: index, y: 0, z: 0 },
+      position: { x: offsetX, y: 0, z: 0 },
       dimensions: { width: plot.widthM, length: plot.heightM, unit: 'm' },
       soil: {
         useDefault: false,
@@ -321,7 +331,7 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
         dimensions: { width: 1000, length: 1000, unit: 'm' },
         defaultSoil: { type: 'LOAMY', state: 'MOIST' },
       };
-      const plotsPayload = plotsArr.map((p, i) => toUnityPlotPayload(p, i));
+      const plotsPayload = plotsArr.map((p, i) => toUnityPlotPayload(p, i, plotsArr));
 
       const response = await Unity.uploadScene(Session.userId, farmPayload, plotsPayload);
       Session.farmId = response.farm_id;
