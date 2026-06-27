@@ -32,6 +32,13 @@ const UNITY_CROP_TYPE = { Corn: 'maize' };
 // drainage (water doesn't pool) -> Dry, slow drainage ("stays puddled a day+") -> Wet.
 const SOIL_STATE_BY_DRAINAGE = { fast: 'DRY', moderate: 'DRY', slow: 'WET' };
 
+// Real-meter gap Unity leaves between adjacent plots when laying them out side-by-side along X
+// (see toUnityPlotPayload below). Shared at module scope so the farm-level dimensions sent
+// alongside the plots (further down) can size the terrain to actually fit every plot — sending a
+// fixed 1000x1000 farm size regardless of how many/how wide the plots are let plots spill past
+// the generated terrain's edge once their combined width exceeded it.
+const PLOT_GAP_M = 20;
+
 function defaultPlotFields(plotsCount) {
   return {
     pln: plotsCount === 0 ? 'North Field' : `Field ${plotsCount + 1}`,
@@ -190,7 +197,6 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
      field, with overlapping click colliders selecting both at once. Offsetting by the summed
      width of every earlier plot (plus a gap) actually separates them. */
   function toUnityPlotPayload(plot, index, allPlots) {
-    const PLOT_GAP_M = 20;
     const offsetX = allPlots
       .slice(0, index)
       .reduce((sum, p) => sum + (p.widthM || 200) + PLOT_GAP_M, 0);
@@ -328,7 +334,17 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
           latitude: plotsArr[0]?.lat ?? 33.8886,
           longitude: plotsArr[0]?.lon ?? 35.4955,
         },
-        dimensions: { width: 1000, length: 1000, unit: 'm' },
+        // Must fit every plot laid out side-by-side (see toUnityPlotPayload's offsetX) plus
+        // FieldGenerator's own terrainExtraPercent margin — a fixed 1000x1000 regardless of plot
+        // count/size let extra plots' positions fall outside the generated terrain entirely.
+        dimensions: {
+          width: Math.max(
+            1000,
+            plotsArr.reduce((sum, p) => sum + (p.widthM || 200), 0) + PLOT_GAP_M * Math.max(0, plotsArr.length - 1)
+          ),
+          length: Math.max(1000, ...plotsArr.map(p => p.heightM || 150)),
+          unit: 'm',
+        },
         defaultSoil: { type: 'LOAMY', state: 'MOIST' },
       };
       const plotsPayload = plotsArr.map((p, i) => toUnityPlotPayload(p, i, plotsArr));
