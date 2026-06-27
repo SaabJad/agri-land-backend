@@ -62,8 +62,30 @@ def _plot_crop_payload(plot: Plot) -> Dict[str, Any]:
     return crop
 
 
+# Real-meter gap Unity's FieldGenerator/MaizePlotCropSpawner leave between adjacent plots laid
+# out side-by-side along X (position.x and dimensions.width are both scaled by the same
+# farmWorldScale factor, so this is in the same unit space as plot.width).
+_PLOT_GAP_M = 8.0
+
+
 def build_unity_farm_payload(farm: Farm) -> Dict[str, Any]:
     farm_unit = _unity_unit(farm.dimension_unit)
+    plots = _sorted_plots(farm.plots)
+
+    # Position.x and the farm's overall dimensions are recomputed here rather than trusted from
+    # storage, so every plot always lays out side-by-side without overlapping and the terrain
+    # Unity generates always fits all of them — farms whose plots were created before this offset
+    # logic existed have stale position_x (just an array index, not a real offset) and a stale
+    # farm width/length (a fixed 1000x1000 regardless of plot count), which is exactly what caused
+    # plots to render merged into one field, and other plots' crops to render past the edge of the
+    # generated terrain.
+    offsets_x: list[float] = []
+    running_x = 0.0
+    for p in plots:
+        offsets_x.append(running_x)
+        running_x += (p.width or 200.0) + _PLOT_GAP_M
+    total_plots_width = max(0.0, running_x - _PLOT_GAP_M) if plots else 0.0
+    max_plot_length = max((p.length or 150.0) for p in plots) if plots else 0.0
 
     return {
         "farm": {
@@ -77,21 +99,24 @@ def build_unity_farm_payload(farm: Farm) -> Dict[str, Any]:
                 "longitude": farm.location_lng,
             },
             "dimensions": {
-                "width": farm.width,
-                "length": farm.length,
+                "width": max(farm.width or 0.0, total_plots_width, 200.0),
+                "length": max(farm.length or 0.0, max_plot_length, 150.0),
                 "unit": farm_unit,
             },
             "defaultSoil": _as_dict(farm.default_soil),
         },
-        "plots": [build_unity_plot_payload(plot, farm_unit) for plot in _sorted_plots(farm.plots)],
+        "plots": [
+            build_unity_plot_payload(plot, farm_unit, offset_x)
+            for plot, offset_x in zip(plots, offsets_x)
+        ],
     }
 
 
-def build_unity_plot_payload(plot: Plot, farm_unit: str = "meters") -> Dict[str, Any]:
+def build_unity_plot_payload(plot: Plot, farm_unit: str = "meters", offset_x: float | None = None) -> Dict[str, Any]:
     return {
         "plotId": _plot_id(plot),
         "position": {
-            "x": plot.position_x or 0,
+            "x": offset_x if offset_x is not None else (plot.position_x or 0),
             "y": plot.position_y or 0,
             "z": plot.position_z or 0,
         },
