@@ -23,6 +23,69 @@ HEIGHT_MULTIPLIERS = {"short": 0.6, "medium": 1.0, "tall": 1.3}
 GREENNESS_MULTIPLIERS = {"pale": 0.6, "moderate": 1.0, "vibrant": 1.3}
 DENSITY_MULTIPLIERS = {"sparse": 0.6, "average": 1.0, "dense": 1.3}
 
+# Approximate plant-available water capacity of the effective maize root zone (field capacity
+# minus wilting point, over ~0.6-1m depth of a medium loam) — not measured per-farm, just a
+# defensible order-of-magnitude constant used to convert a water flux in mm into a soil-moisture
+# percentage-point change. Tunable.
+AVAILABLE_WATER_CAPACITY_MM = 120.0
+
+LATENT_HEAT_OF_VAPORIZATION_MJ_PER_KG = 2.45
+
+
+def estimate_evapotranspiration(temp_c: float, solar_mj_m2: float, humidity_pct: float) -> float:
+    """
+    Simplified reference evapotranspiration (ET0, mm/day) — loosely adapted from the radiation
+    term of the Hargreaves/FAO-56 Penman-Monteith family, substituting *measured* incoming solar
+    radiation for the usual latitude-derived extraterrestrial radiation (Ra), since we have a real
+    or override Rs reading but not day-of-year/latitude solar geometry. A relative-humidity term is
+    layered on top (FAO-56's full equation accounts for vapor pressure deficit; this is a coarse
+    stand-in) so dry air raises evaporative demand and saturated air suppresses it.
+
+    Not validated against measured ET — this is what actually connects "hot and sunny" to faster
+    soil drying (and therefore real irrigation/harvest movement) instead of only rainfall doing
+    anything, which is the gap that made Sunny/Cloudy/Foggy behave identically before this.
+    """
+    solar_mj_m2 = max(0.0, solar_mj_m2)
+    humidity_factor = max(0.5, 1.0 - 0.5 * (max(0.0, min(100.0, humidity_pct)) / 100.0))
+    et0 = 0.0135 * solar_mj_m2 * (temp_c + 17.8) * humidity_factor / LATENT_HEAT_OF_VAPORIZATION_MJ_PER_KG
+    return round(max(0.0, et0), 2)
+
+
+def project_multi_day_weather(
+    starting_soil_moisture_pct: float,
+    starting_cumulative_gdd: float,
+    days: int,
+    temp_c: float,
+    humidity_pct: float,
+    rainfall_mm_per_day: float,
+    solar_mj_m2: float,
+    base_temp: float = 10.0,
+) -> Dict[str, float]:
+    """
+    Projects soil moisture and cumulative GDD forward `days` days under a held-constant daily
+    condition — what lets "3 sunny days in a row" actually dry the soil more than one, instead of
+    a single-day override standing in for an arbitrary stretch of time. Each simulated day adds
+    that day's rainfall and subtracts that day's evapotranspiration (converted through
+    AVAILABLE_WATER_CAPACITY_MM into a soil-moisture percentage-point delta), and accumulates that
+    day's GDD contribution, exactly mirroring how the real NASA-series path sums daily GDD.
+    """
+    days = max(1, int(days))
+    et0_mm_per_day = estimate_evapotranspiration(temp_c, solar_mj_m2, humidity_pct)
+    daily_gdd = max(0.0, temp_c - base_temp)
+
+    soil_moisture_pct = starting_soil_moisture_pct
+    cumulative_gdd = starting_cumulative_gdd
+    for _ in range(days):
+        net_water_mm = rainfall_mm_per_day - et0_mm_per_day
+        soil_moisture_pct = max(0.0, min(100.0, soil_moisture_pct + (net_water_mm / AVAILABLE_WATER_CAPACITY_MM) * 100.0))
+        cumulative_gdd += daily_gdd
+
+    return {
+        "soilMoisturePct": round(soil_moisture_pct, 1),
+        "cumulativeGdd": round(cumulative_gdd, 1),
+        "evapotranspiration": et0_mm_per_day,
+    }
+
 
 def parse_planting_date(date_str: Optional[str]) -> Optional[datetime]:
     """
@@ -59,21 +122,56 @@ def _category_multiplier(category: Optional[str], table: Dict[str, float]) -> fl
     return table.get(category.strip().lower(), 1.0)
 
 
+def _stress_factor(soil_moisture_pct: Optional[float], temp_c: Optional[float]) -> float:
+    """
+    1.0 = no stress, lower dampens canopy vigor. The growth-stage model's real
+    feature_importances_ (checked directly against the trained rf_v4.pkl) put ~91% of its
+    decision weight on GDD + Plant_Height + NDVI + LAI combined, and the latter three were
+    previously pure functions of days-since-planting (times a fixed, time-invariant category
+    multiplier) — meaning real weather had almost no path to influence the model's dominant
+    inputs. Letting drought/heat/cold visibly bend NDVI/LAI (the actual stress-responsive
+    indicators in real maize) gives current conditions real leverage over those features, not
+    just the ~8.5% the raw weather features get on their own. Plant height is deliberately left
+    mostly age-driven below (real maize height is far less reversible day-to-day than canopy
+    greenness/density) and only gets a gentler version of the same dampening.
+    """
+    if soil_moisture_pct is None:
+        soil_moisture_pct = 50.0
+    if temp_c is None:
+        temp_c = 24.0
+
+    drought = 1.0 - max(0.0, (35.0 - soil_moisture_pct) / 35.0) * 0.4
+    drought = min(1.0, max(0.6, drought))
+
+    heat = 1.0 - max(0.0, (temp_c - 33.0) / 15.0) * 0.3
+    heat = min(1.0, max(0.7, heat))
+
+    cold = 1.0 - max(0.0, (10.0 - temp_c) / 15.0) * 0.3
+    cold = min(1.0, max(0.7, cold))
+
+    return drought * heat * cold
+
+
 def estimate_canopy_features(
     days_since_planting: int,
     plant_height_category: Optional[str],
     crop_greenness_level: Optional[str],
     leaf_canopy_density: Optional[str],
+    soil_moisture_pct: Optional[float] = None,
+    temp_c: Optional[float] = None,
 ) -> Dict[str, float]:
     maturity_fraction = min(1.0, max(0.0, days_since_planting / MATURITY_CYCLE_DAYS))
+    stress = _stress_factor(soil_moisture_pct, temp_c)
 
     height_mult = _category_multiplier(plant_height_category, HEIGHT_MULTIPLIERS)
     greenness_mult = _category_multiplier(crop_greenness_level, GREENNESS_MULTIPLIERS)
     density_mult = _category_multiplier(leaf_canopy_density, DENSITY_MULTIPLIERS)
 
-    plant_height = maturity_fraction * MAX_PLANT_HEIGHT_CM * height_mult
-    ndvi = NDVI_MIN + maturity_fraction * (NDVI_MAX - NDVI_MIN) * 0.7 * greenness_mult
-    lai = maturity_fraction * MAX_LAI * density_mult
+    # Height gets only half the dampening (sqrt pulls it toward 1.0) — still age-driven first,
+    # weather-nudged second. NDVI/LAI take the stress factor at full strength.
+    plant_height = maturity_fraction * MAX_PLANT_HEIGHT_CM * height_mult * (stress ** 0.5)
+    ndvi = NDVI_MIN + maturity_fraction * (NDVI_MAX - NDVI_MIN) * 0.7 * greenness_mult * stress
+    lai = maturity_fraction * MAX_LAI * density_mult * stress
 
     return {
         "plant_height": round(max(0.0, min(MAX_PLANT_HEIGHT_CM, plant_height)), 1),

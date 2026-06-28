@@ -167,6 +167,14 @@ class WeatherSimulationRequest(BaseModel):
     humidity_override_pct: Optional[float] = Field(None, alias="humidityOverridePct")
     rainfall_override_mm: Optional[float] = Field(None, alias="rainfallOverrideMm")
     solar_override_mj_m2: Optional[float] = Field(None, alias="solarOverrideMjM2")
+    # Number of consecutive days to hold this condition for — lets "3 sunny days in a row" dry
+    # the soil more than one, instead of every simulation being a single isolated day-snapshot.
+    # Capped well below anything agronomically meaningful to simulate in one call. ge=0 (not 1) -
+    # Unity's JsonUtility always serializes every field (C# value types can't be "unset"), so a
+    # clear=true reset request sends days=0 by virtue of never touching the field; the handler
+    # already treats <1 as 1 via max(1, days) in project_multi_day_weather, and clear=true never
+    # reaches that code path anyway, so 0 must stay valid input rather than a validation error.
+    days: int = Field(1, ge=0, le=14)
     clear: bool = False  # true = remove the override fields, revert to live NASA data
 
     class Config:

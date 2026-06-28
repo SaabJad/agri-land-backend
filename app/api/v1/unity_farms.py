@@ -8,6 +8,7 @@ import json
 from app.core.database import get_db
 from app.models import Farm, Plot, User
 from app.schemas.unity import FarmCreateRequest, PlotSchema, WeatherSimulationRequest
+from app.services.agronomy_features import project_multi_day_weather
 from app.services.ai_computation import compute_plot_ai_data
 from app.services.cache_service import invalidate_farm_context_cache
 from app.services.farm_identifier_service import ensure_farm_identifier
@@ -250,6 +251,12 @@ async def simulate_farm_weather(
     recomputes irrigation/harvest immediately so the response reflects the change. Real weather
     rarely varies day to day, so this is what lets a farmer simulate "today is rainy/sunny/
     snowing" and see the actual computed numbers - not just a visual effect - change to match.
+
+    `days` (default 1) projects soil moisture and cumulative GDD forward that many consecutive
+    days of the chosen condition (via project_multi_day_weather) before the real recompute runs -
+    "3 sunny days in a row" measurably dries the soil through evapotranspiration, where a single
+    day mostly wouldn't. Only applies when a full condition (temp+humidity+rainfall+solar) is
+    given; a partial override (e.g. rainfall only) is treated as a single-field tweak as before.
     """
     farm = await _get_farm_with_plots(farm_id, db)
 
@@ -259,16 +266,47 @@ async def simulate_farm_weather(
         "rainfallOverrideMm": request_data.rainfall_override_mm,
         "solarOverrideMjM2": request_data.solar_override_mj_m2,
     }
+    override_keys = (*overrides.keys(), "gddOverride", "soilMoistureOverridePct")
 
     for plot in farm.plots:
         crop_details = dict(plot.crop_details or {})
         if request_data.clear:
-            for key in overrides:
+            for key in override_keys:
                 crop_details.pop(key, None)
         else:
             for key, value in overrides.items():
                 if value is not None:
                     crop_details[key] = value
+
+            # Multi-day mode: project soil moisture and cumulative GDD forward `days` days of
+            # this held-constant condition, starting from the plot's last computed state (not
+            # from scratch) - so picking Sunny on an already-dry plot dries it further rather
+            # than resetting to some arbitrary baseline every time. Only meaningful when at least
+            # temp/humidity/rainfall/solar are all present (a partial override, e.g. only
+            # rainfall, skips the projection and lets ai_computation.py's per-field override
+            # logic handle it as before).
+            have_full_condition = all(
+                v is not None for v in (
+                    request_data.temp_override_c, request_data.humidity_override_pct,
+                    request_data.rainfall_override_mm, request_data.solar_override_mj_m2,
+                )
+            )
+            if have_full_condition:
+                existing_agronomy = ((plot.plot_metadata or {}).get("ai") or {}).get("agronomy") or {}
+                starting_soil_moisture_pct = (existing_agronomy.get("soilMoisture") or 0.4) * 100.0
+                starting_cumulative_gdd = existing_agronomy.get("cumulativeGdd") or 0.0
+
+                projected = project_multi_day_weather(
+                    starting_soil_moisture_pct=starting_soil_moisture_pct,
+                    starting_cumulative_gdd=starting_cumulative_gdd,
+                    days=request_data.days,
+                    temp_c=request_data.temp_override_c,
+                    humidity_pct=request_data.humidity_override_pct,
+                    rainfall_mm_per_day=request_data.rainfall_override_mm,
+                    solar_mj_m2=request_data.solar_override_mj_m2,
+                )
+                crop_details["soilMoistureOverridePct"] = projected["soilMoisturePct"]
+                crop_details["gddOverride"] = projected["cumulativeGdd"]
         plot.crop_details = crop_details
 
     plot_ids = [plot.id for plot in farm.plots]

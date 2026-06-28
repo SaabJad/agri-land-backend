@@ -11,6 +11,7 @@ from app.services.weather_service import fetch_weather_series
 from app.services.agronomy_features import (
     compute_gdd_series,
     estimate_canopy_features,
+    estimate_evapotranspiration,
     parse_planting_date,
     soil_moisture_pct,
 )
@@ -134,13 +135,23 @@ async def compute_plot_ai_data(plot_id: int):
                 # Overrides the running total fed to the model/UI, not the daily series — there's
                 # no sane way to retroactively edit history from one scalar override.
                 cumulative_gdd = crop_json["gddOverride"]
+            if crop_json.get("soilMoistureOverridePct") is not None:
+                # Set by the weather-simulation endpoint's multi-day projection (see
+                # project_multi_day_weather) — not something a client sets directly. Stored as a
+                # 0-100 percentage like the other *Pct override fields; soil_moisture_fraction
+                # (0-1) is kept in sync since agronomy.soilMoisture is reported as a fraction.
+                soil_moisture = crop_json["soilMoistureOverridePct"]
+                soil_moisture_fraction = soil_moisture / 100.0
 
             canopy = estimate_canopy_features(
                 days_since_planting,
                 crop_json.get("plantHeightCategory"),
                 crop_json.get("cropGreennessLevel"),
                 crop_json.get("leafCanopyDensity"),
+                soil_moisture_pct=soil_moisture,
+                temp_c=(tmax + tmin) / 2,
             )
+            evapotranspiration = estimate_evapotranspiration((tmax + tmin) / 2, solar_radiation, humidity)
 
             features = {
                 "Temperature": round((tmax + tmin) / 2, 1),
@@ -170,10 +181,7 @@ async def compute_plot_ai_data(plot_id: int):
                 "soilMoisture": round(soil_moisture_fraction, 2),
                 "ndvi": canopy["ndvi"],
                 "lai": canopy["lai"],
-                # Not computed yet - no ET source wired in (would need a Hargreaves-style
-                # estimate or a NASA POWER ET parameter). Unity's Agronomy tab renders this as
-                # "0.00 mm/d" rather than failing, but it isn't a real reading.
-                "evapotranspiration": 0.0,
+                "evapotranspiration": evapotranspiration,
             }
             harvest = estimate_harvest(cumulative_gdd, days_since_planting, planting_date)
             irrigation_schedule = compute_irrigation_schedule(
@@ -188,13 +196,9 @@ async def compute_plot_ai_data(plot_id: int):
             tmin = round(random.uniform(10.0, 20.0), 1)
             humidity = random.randint(40, 80)
             rainfall = round(random.uniform(0.0, 15.0), 1)
+            solar_radiation = round(random.uniform(8.0, 20.0), 1)
+            soil_moisture_pct_value = 40.0  # no real source without weather data — neutral default
             cumulative_gdd = round(days_since_planting * 12.5, 1)
-            canopy = estimate_canopy_features(
-                days_since_planting,
-                crop_json.get("plantHeightCategory"),
-                crop_json.get("cropGreennessLevel"),
-                crop_json.get("leafCanopyDensity"),
-            )
 
             # Same farmer-provided overrides the real (NASA-backed) branch above honors -
             # without this, simulating weather on a farm whose weather fetch happens to fail (or
@@ -207,8 +211,22 @@ async def compute_plot_ai_data(plot_id: int):
                 humidity = crop_json["humidityOverridePct"]
             if crop_json.get("rainfallOverrideMm") is not None:
                 rainfall = crop_json["rainfallOverrideMm"]
+            if crop_json.get("solarOverrideMjM2") is not None:
+                solar_radiation = crop_json["solarOverrideMjM2"]
             if crop_json.get("gddOverride") is not None:
                 cumulative_gdd = crop_json["gddOverride"]
+            if crop_json.get("soilMoistureOverridePct") is not None:
+                soil_moisture_pct_value = crop_json["soilMoistureOverridePct"]
+
+            canopy = estimate_canopy_features(
+                days_since_planting,
+                crop_json.get("plantHeightCategory"),
+                crop_json.get("cropGreennessLevel"),
+                crop_json.get("leafCanopyDensity"),
+                soil_moisture_pct=soil_moisture_pct_value,
+                temp_c=(tmax + tmin) / 2,
+            )
+            evapotranspiration = estimate_evapotranspiration((tmax + tmin) / 2, solar_radiation, humidity)
 
             growth = {
                 "stage": stage_name,
@@ -228,14 +246,14 @@ async def compute_plot_ai_data(plot_id: int):
             agronomy = {
                 "gdd": round((tmax + tmin) / 2 - 10, 1),
                 "cumulativeGdd": cumulative_gdd,
-                "soilMoisture": 0.4,  # no real source without weather data — neutral default
+                "soilMoisture": round(soil_moisture_pct_value / 100.0, 2),
                 "ndvi": canopy["ndvi"],
                 "lai": canopy["lai"],
-                "evapotranspiration": 0.0,
+                "evapotranspiration": evapotranspiration,
             }
             harvest = estimate_harvest(cumulative_gdd, days_since_planting, planting_date)
             irrigation_schedule = compute_irrigation_schedule(
-                agronomy["soilMoisture"] * 100, rainfall, growth["stageCode"],
+                soil_moisture_pct_value, rainfall, growth["stageCode"],
                 _days_since_last_irrigation(plot.plot_metadata),
             )
 
