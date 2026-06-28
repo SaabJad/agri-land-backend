@@ -10,8 +10,13 @@ class LocationSchema(BaseModel):
     country: Optional[str] = None
     region: Optional[str] = None
     district: Optional[str] = None
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
+    # Required - a farm's location is what lets compute_plot_ai_data() fetch real NASA POWER
+    # weather instead of falling back to random placeholder weather/growth-stage data for every
+    # plot on the farm. This is the same requirement as FarmCreate in app/schemas/farm.py - that
+    # schema backs POST /farms/ (legacy, unused by the frontend); this one backs POST
+    # /unity/farms/, which is what the frontend's Unity.uploadScene() actually calls.
+    latitude: float
+    longitude: float
 
     class Config:
         populate_by_name = True
@@ -127,7 +132,7 @@ class CropSchema(BaseModel):
 class FarmSchema(BaseModel):
     farm_id: str = Field(alias="farmId")
     name: str
-    location: Optional[LocationSchema] = None
+    location: LocationSchema
     dimensions: DimensionsSchema
     default_soil: DefaultSoilSchema = Field(alias="defaultSoil")
 
