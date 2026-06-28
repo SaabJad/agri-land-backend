@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Tuple
+from typing import List, Tuple
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,8 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Farm, Plot
 
 # Gap kept between adjacent plots, in the farm's own dimension_unit (meters for every farm
-# created so far). Small enough that Unity's farmWorldScale shrinks it to a sliver, but non-zero
-# so adjacent plots never touch/overlap due to float rounding.
+# created so far). Tuned down to 1.0 across several earlier rounds (8 -> 3 -> 1) and left there -
+# the "double fence" look this was once suspected to cause was actually a Unity-side rendering
+# bug (PlotFenceBorderRenderer drawing a full perimeter fence per plot instead of one fence per
+# shared boundary), fixed there directly. No reason to widen this back out.
 PLOT_MARGIN = 1.0
 
 
@@ -48,3 +50,40 @@ async def compute_next_plot_position(
         return (0.0, 0.0, new_row_z)
 
     return (candidate_x, 0.0, row_z)
+
+
+def repack_positions(plots: List[Plot], farm_width: float) -> List[Tuple[float, float, float]]:
+    """
+    Pure, in-memory re-derivation of every plot's position using the CURRENT PLOT_MARGIN, given
+    plots already ordered by creation (id). Exists for fixing up farms whose plots were created
+    before PLOT_MARGIN was last changed - their saved positions still reflect whatever margin was
+    in effect at the time, not the current one. Mirrors compute_next_plot_position's packing rule
+    exactly, just walked forward over an in-memory list instead of re-querying the DB per plot
+    (which would see plots not yet repacked in this same pass and compute the wrong row state).
+    """
+    positions: List[Tuple[float, float, float]] = []
+    row_z = 0.0
+    row_right_edge = 0.0
+    row_height = 0.0
+
+    for index, plot in enumerate(plots):
+        width = plot.width or 0.0
+        length = plot.length or 0.0
+
+        if index == 0:
+            x, z = 0.0, 0.0
+        else:
+            candidate_x = row_right_edge + PLOT_MARGIN
+            if farm_width > 0 and candidate_x + width > farm_width:
+                row_z = row_z + row_height + PLOT_MARGIN
+                x, z = 0.0, row_z
+                row_right_edge = 0.0
+                row_height = 0.0
+            else:
+                x, z = candidate_x, row_z
+
+        positions.append((x, 0.0, z))
+        row_right_edge = x + width
+        row_height = max(row_height, length)
+
+    return positions

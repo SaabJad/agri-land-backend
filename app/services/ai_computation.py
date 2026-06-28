@@ -186,12 +186,29 @@ async def compute_plot_ai_data(plot_id: int):
             stage_name = _fallback_stage_from_days(days_since_planting)
             tmax = round(random.uniform(22.0, 35.0), 1)
             tmin = round(random.uniform(10.0, 20.0), 1)
+            humidity = random.randint(40, 80)
+            rainfall = round(random.uniform(0.0, 15.0), 1)
+            cumulative_gdd = round(days_since_planting * 12.5, 1)
             canopy = estimate_canopy_features(
                 days_since_planting,
                 crop_json.get("plantHeightCategory"),
                 crop_json.get("cropGreennessLevel"),
                 crop_json.get("leafCanopyDensity"),
             )
+
+            # Same farmer-provided overrides the real (NASA-backed) branch above honors -
+            # without this, simulating weather on a farm whose weather fetch happens to fail (or
+            # that has no location yet) silently did nothing to irrigation/harvest, even though
+            # Unity's particle effects still changed - a real "looks different, nothing actually
+            # changed" gap the weather-simulation feature shouldn't have on any farm.
+            if crop_json.get("tempOverrideC") is not None:
+                tmax = tmin = crop_json["tempOverrideC"]
+            if crop_json.get("humidityOverridePct") is not None:
+                humidity = crop_json["humidityOverridePct"]
+            if crop_json.get("rainfallOverrideMm") is not None:
+                rainfall = crop_json["rainfallOverrideMm"]
+            if crop_json.get("gddOverride") is not None:
+                cumulative_gdd = crop_json["gddOverride"]
 
             growth = {
                 "stage": stage_name,
@@ -204,21 +221,21 @@ async def compute_plot_ai_data(plot_id: int):
             weather = {
                 "tmax": tmax,
                 "tmin": tmin,
-                "humidity": random.randint(40, 80),
-                "rainfall": round(random.uniform(0.0, 15.0), 1),
+                "humidity": humidity,
+                "rainfall": rainfall,
                 "source": "fallback",
             }
             agronomy = {
                 "gdd": round((tmax + tmin) / 2 - 10, 1),
-                "cumulativeGdd": round(days_since_planting * 12.5, 1),
+                "cumulativeGdd": cumulative_gdd,
                 "soilMoisture": 0.4,  # no real source without weather data — neutral default
                 "ndvi": canopy["ndvi"],
                 "lai": canopy["lai"],
                 "evapotranspiration": 0.0,
             }
-            harvest = estimate_harvest(agronomy["cumulativeGdd"], days_since_planting, planting_date)
+            harvest = estimate_harvest(cumulative_gdd, days_since_planting, planting_date)
             irrigation_schedule = compute_irrigation_schedule(
-                agronomy["soilMoisture"] * 100, weather["rainfall"], growth["stageCode"],
+                agronomy["soilMoisture"] * 100, rainfall, growth["stageCode"],
                 _days_since_last_irrigation(plot.plot_metadata),
             )
 

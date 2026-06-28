@@ -135,6 +135,13 @@ class FarmCreate(FarmBase):
     """Schema for creating a new farm"""
     user_id: int = Field(..., description="ID of the user who owns this farm")
 
+    # Required here (FarmBase/FarmUpdate leave it Optional) - location belongs to the farm, not
+    # any individual plot, so it must be captured exactly once, at farm creation. Without it,
+    # compute_plot_ai_data() can't fetch real NASA POWER weather for any plot in this farm and
+    # falls back to random placeholder weather/growth-stage data for every one of them.
+    location_lat: float = Field(..., ge=-90, le=90, description="Latitude (required)")
+    location_lng: float = Field(..., ge=-180, le=180, description="Longitude (required)")
+
 
 class FarmUpdate(BaseModel):
     """Schema for updating a farm"""

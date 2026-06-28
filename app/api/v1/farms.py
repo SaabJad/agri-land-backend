@@ -9,7 +9,7 @@ from app.models import Farm, Plot, User
 from app.services.cache_service import invalidate_farm_context_cache
 from app.services.farm_identifier_service import ensure_farm_identifier
 from app.services.farm_mutation_service import apply_farm_update, apply_plot_update
-from app.services.plot_layout_service import compute_next_plot_position
+from app.services.plot_layout_service import compute_next_plot_position, repack_positions
 from app.schemas import (
     FarmCreate,
     FarmUpdate,
@@ -238,6 +238,46 @@ async def get_plots(
         select(Plot).where(Plot.farm_id == farm_id)
     )
     plots = result.scalars().all()
+    return plots
+
+
+@router.post("/{farm_id}/plots/repack", response_model=List[PlotResponse])
+async def repack_plots(
+    farm_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    One-time fix-up for farms whose plots were created before PLOT_MARGIN was last changed -
+    their saved positions still reflect whatever margin was in effect at creation time, not the
+    current one. Re-derives every plot's position from scratch (in original creation order)
+    using compute_next_plot_position's same packing rule via repack_positions, then saves them.
+    Safe to re-run any time the margin changes again.
+    """
+    farm = await db.get(Farm, farm_id)
+    if not farm:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Farm with id {farm_id} not found"
+        )
+
+    result = await db.execute(
+        select(Plot).where(Plot.farm_id == farm_id).order_by(Plot.id)
+    )
+    plots = result.scalars().all()
+
+    new_positions = repack_positions(list(plots), farm.width or 0.0)
+
+    for plot, (x, y, z) in zip(plots, new_positions):
+        plot.position_x = x
+        plot.position_y = y
+        plot.position_z = z
+
+    await db.commit()
+    for plot in plots:
+        await db.refresh(plot)
+
+    await invalidate_farm_context_cache(user_id=farm.user_id, farm_id=farm.id, plot_id=None)
+
     return plots
 
 
