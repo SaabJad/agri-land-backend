@@ -141,6 +141,11 @@ def build_unity_computed_payload(farm: Farm) -> Dict[str, Any]:
 
 def build_unity_plot_computed_payload(plot: Plot) -> Dict[str, Any]:
     ai_data = _as_dict(_as_dict(plot.plot_metadata).get("ai"))
+    # The real chatbot-generated treatment plan (specific products/instructions/reasoning, from
+    # ml_models/agri_ai_system/core/treatment_engine.py) is persisted under chatbot_memory, a
+    # separate top-level key from "ai" - it was never surfaced here before, so Unity's What-If
+    # pest/disease tab had no way to use it and fell back to its own generic stress-only estimate.
+    chatbot_memory = _as_dict(_as_dict(plot.plot_metadata).get("chatbot_memory"))
     return {
         "plotId": _plot_id(plot),
         "growth": _as_dict(ai_data.get("growth")),
@@ -148,8 +153,10 @@ def build_unity_plot_computed_payload(plot: Plot) -> Dict[str, Any]:
         "agronomy": _as_dict(ai_data.get("agronomy")),
         "harvest": _as_dict(ai_data.get("harvest")),
         "irrigationSchedule": _as_dict(ai_data.get("irrigationSchedule")),
+        "fertilizationSchedule": _as_dict(ai_data.get("fertilizationSchedule")),
         "history": ai_data.get("history") or [],
         "latestDiagnosis": _as_dict(ai_data.get("latestDiagnosis")) or None,
+        "treatmentPlan": _as_dict(chatbot_memory.get("lastRecommendation")) or None,
     }
 
 

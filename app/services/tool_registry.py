@@ -41,49 +41,16 @@ _REGISTRY: List[Dict[str, Any]] = [
     },
 
     # -----------------------------------------------------------------------
-    # Phase 4 stubs — described to LLM, not yet executable
+    # weather_lookup, growth_stage_estimator, and agronomy_calculator used to be listed here as
+    # Phase 4 stubs ("coming soon"). They no longer need a registry entry: the real computed
+    # weather, growth stage, irrigation_schedule, and fertilization_schedule are now included
+    # directly in the FARM CONTEXT section of the system prompt (see farm_context_service.py /
+    # llm_prompt_builder.py) for every plot. There's nothing left to "dispatch" - the model just
+    # reads the answer out of context, the same way it already does for soil or crop type. Listing
+    # them as tools here was actively wrong: it told the LLM to say "not yet available" for
+    # questions ("should I irrigate now?", "what's my growth stage?") it could already answer
+    # correctly from context.
     # -----------------------------------------------------------------------
-    {
-        "name": "weather_lookup",
-        "description": (
-            "Retrieve current and forecast weather data for the farm location "
-            "using the NASA POWER API."
-        ),
-        "parameters": {
-            "farm_id": "Farm identifier.",
-            "days_ahead": "Number of forecast days (1–7).",
-        },
-        "trigger_intent": ["weather_advice"],
-        "available": False,
-        "phase": "4",
-    },
-    {
-        "name": "growth_stage_estimator",
-        "description": (
-            "Estimate the current crop growth stage (e.g. V6, R3) based on "
-            "planting date, GDD, and crop type stored in the plot records."
-        ),
-        "parameters": {
-            "plot_id": "Plot identifier.",
-        },
-        "trigger_intent": ["crop_planning", "farm_status"],
-        "available": False,
-        "phase": "4",
-    },
-    {
-        "name": "agronomy_calculator",
-        "description": (
-            "Calculate irrigation scheduling, nitrogen requirements, or ETc "
-            "based on soil, crop, and weather data in the plot records."
-        ),
-        "parameters": {
-            "plot_id": "Plot identifier.",
-            "calculation_type": "'irrigation' | 'nitrogen' | 'etc'.",
-        },
-        "trigger_intent": ["irrigation_advice", "fertilization_advice"],
-        "available": False,
-        "phase": "4",
-    },
     {
         "name": "unity_scenario_builder",
         "description": (

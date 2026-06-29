@@ -156,6 +156,14 @@ def _serialize_plot(plot: Plot, diagnosis_sessions: List[Dict[str, Any]]) -> Dic
             "growth": _as_dict(ai_data.get("growth")),
             "weather": _as_dict(ai_data.get("weather")),
             "agronomy": _as_dict(ai_data.get("agronomy")),
+            # These two were missing entirely - the LLM was never shown the real computed
+            # irrigation/fertilization recommendation or harvest estimate, so "should I irrigate
+            # now" / "what if I fertilize" had no real data to ground an answer in and could only
+            # recite the static input fields (irrigation method, last-irrigated date) instead of
+            # an actual recommendation.
+            "irrigation_schedule": _as_dict(ai_data.get("irrigationSchedule")),
+            "fertilization_schedule": _as_dict(ai_data.get("fertilizationSchedule")),
+            "harvest": _as_dict(ai_data.get("harvest")),
         },
         "diagnosis_history": diagnosis_sessions,
     }

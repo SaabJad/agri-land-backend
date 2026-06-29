@@ -150,6 +150,46 @@ _MESSAGES: Dict[str, Dict[str, str]] = {
         "ar": "القطعة {plot_id}: {data}",
         "leb": "القطعة {plot_id}: {data}",
     },
+    "irrigation_recommendation_prefix": {
+        "en": "Real irrigation recommendation, computed from current soil moisture and rainfall: ",
+        "ar": "توصية الري الفعلية، محسوبة من رطوبة التربة والأمطار الحالية: ",
+        "leb": "توصية الري الفعلية، محسوبة من رطوبة التربة والأمطار الحالية: ",
+    },
+    "irrigation_recommendation_line": {
+        "en": "plot {plot_id} {status} ({urgency} urgency) - {reason}.",
+        "ar": "القطعة {plot_id} {status} (أولوية {urgency}) - {reason}.",
+        "leb": "القطعة {plot_id} {status} (أولوية {urgency}) - {reason}.",
+    },
+    "needs_water": {
+        "en": "needs irrigation",
+        "ar": "تحتاج ري",
+        "leb": "بدها ري",
+    },
+    "adequate_water": {
+        "en": "does not need irrigation right now",
+        "ar": "لا تحتاج ري الآن",
+        "leb": "ما بدها ري هلق",
+    },
+    "fertilization_recommendation_prefix": {
+        "en": "Real fertilization recommendation, computed from nitrogen level and growth stage: ",
+        "ar": "توصية التسميد الفعلية، محسوبة من مستوى النيتروجين ومرحلة النمو: ",
+        "leb": "توصية التسميد الفعلية، محسوبة من مستوى النيتروجين ومرحلة النمو: ",
+    },
+    "fertilization_recommendation_line": {
+        "en": "plot {plot_id} {status} ({urgency} urgency) - {reason}.",
+        "ar": "القطعة {plot_id} {status} (أولوية {urgency}) - {reason}.",
+        "leb": "القطعة {plot_id} {status} (أولوية {urgency}) - {reason}.",
+    },
+    "needs_fertilization": {
+        "en": "needs fertilization",
+        "ar": "تحتاج تسميد",
+        "leb": "بدها تسميد",
+    },
+    "adequate_fertilization": {
+        "en": "does not need fertilization right now",
+        "ar": "لا تحتاج تسميد الآن",
+        "leb": "ما بدها تسميد هلق",
+    },
     "farm_status": {
         "en": (
             "You have {farms} {farm_word} and {plots} {plot_word} on record{farm_names_clause}. "
@@ -770,29 +810,46 @@ def _describe_plot(plot: Dict[str, Any], language: str = "en") -> str:
 
 
 def _describe_irrigation(plots: List[Dict[str, Any]], language: str = "en") -> str:
+    """
+    Answers from the real computed irrigation_schedule (soil moisture + rainfall + growth stage,
+    via irrigation_rules.py) rather than reciting the static irrigation-method input field - "what
+    if I irrigate now" deserves an actual recommendation, not a recital of which method is used.
+    """
     lines = []
     for plot in plots:
-        crop = plot.get("crop_details") or {}
-        irrigation = crop.get("irrigation") or {}
-        if irrigation:
-            plot_id = plot.get("external_plot_id") or plot.get("plot_identifier") or plot.get("id")
-            lines.append(_fb("plot_data_line", language, plot_id=plot_id, data=irrigation))
+        schedule = (plot.get("computed") or {}).get("irrigation_schedule") or {}
+        if not schedule:
+            continue
+        plot_id = plot.get("external_plot_id") or plot.get("plot_identifier") or plot.get("id")
+        status = _fb("needs_water" if schedule.get("needsIrrigation") else "adequate_water", language)
+        lines.append(_fb(
+            "irrigation_recommendation_line", language,
+            plot_id=plot_id, status=status,
+            urgency=schedule.get("urgency", "low"), reason=schedule.get("reason", ""),
+        ))
     if not lines:
         return _fb("no_irrigation_data", language)
-    return _fb("irrigation_data_prefix", language) + "; ".join(lines) + "."
+    return _fb("irrigation_recommendation_prefix", language) + " ".join(lines)
 
 
 def _describe_fertilization(plots: List[Dict[str, Any]], language: str = "en") -> str:
+    """Same shift as _describe_irrigation - real computed recommendation, not the static
+    nitrogen-level input field recited verbatim."""
     lines = []
     for plot in plots:
-        crop = plot.get("crop_details") or {}
-        fertilization = crop.get("fertilization") or {}
-        if fertilization:
-            plot_id = plot.get("external_plot_id") or plot.get("plot_identifier") or plot.get("id")
-            lines.append(_fb("plot_data_line", language, plot_id=plot_id, data=fertilization))
+        schedule = (plot.get("computed") or {}).get("fertilization_schedule") or {}
+        if not schedule:
+            continue
+        plot_id = plot.get("external_plot_id") or plot.get("plot_identifier") or plot.get("id")
+        status = _fb("needs_fertilization" if schedule.get("needsFertilization") else "adequate_fertilization", language)
+        lines.append(_fb(
+            "fertilization_recommendation_line", language,
+            plot_id=plot_id, status=status,
+            urgency=schedule.get("urgency", "low"), reason=schedule.get("reason", ""),
+        ))
     if not lines:
         return _fb("no_fertilization_data", language)
-    return _fb("fertilization_data_prefix", language) + "; ".join(lines) + "."
+    return _fb("fertilization_recommendation_prefix", language) + " ".join(lines)
 
 
 def _describe_farm_status(

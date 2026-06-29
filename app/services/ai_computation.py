@@ -15,6 +15,7 @@ from app.services.agronomy_features import (
     parse_planting_date,
     soil_moisture_pct,
 )
+from app.services.fertilization_rules import compute_fertilization_schedule
 from app.services.harvest_estimation import estimate_harvest
 from app.services.irrigation_rules import compute_irrigation_schedule
 from ml_models.serving.growth_stage_predictor import get_growth_stage_predictor, to_stage_code
@@ -187,6 +188,9 @@ async def compute_plot_ai_data(plot_id: int):
             irrigation_schedule = compute_irrigation_schedule(
                 soil_moisture, rainfall, growth["stageCode"], _days_since_last_irrigation(plot.plot_metadata)
             )
+            fertilization_schedule = compute_fertilization_schedule(
+                (crop_json.get("fertilization") or {}).get("nitrogenLevel"), growth["stageCode"]
+            )
         else:
             # Fallback path: no location, no planting date, or the weather API call failed.
             # estimate_canopy_features() only needs days-since-planting + the qualitative crop
@@ -256,6 +260,9 @@ async def compute_plot_ai_data(plot_id: int):
                 soil_moisture_pct_value, rainfall, growth["stageCode"],
                 _days_since_last_irrigation(plot.plot_metadata),
             )
+            fertilization_schedule = compute_fertilization_schedule(
+                (crop_json.get("fertilization") or {}).get("nitrogenLevel"), growth["stageCode"]
+            )
 
         if not isinstance(plot.plot_metadata, dict):
             plot.plot_metadata = {}
@@ -277,6 +284,7 @@ async def compute_plot_ai_data(plot_id: int):
             "ai": {
                 "growth": growth, "weather": weather, "agronomy": agronomy,
                 "harvest": harvest, "irrigationSchedule": irrigation_schedule,
+                "fertilizationSchedule": fertilization_schedule,
                 "history": new_history[-30:],
             }
         }
