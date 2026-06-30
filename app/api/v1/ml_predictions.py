@@ -71,12 +71,13 @@ async def preview_growth_stage(request: GrowthStagePreviewRequest):
         gdd_daily = compute_gdd_series(weather_series["t2m_max"], weather_series["t2m_min"])
         cumulative_gdd = round(sum(gdd_daily), 1)
 
-        tmax = weather_series["t2m_max"][-1]
-        tmin = weather_series["t2m_min"][-1]
-        humidity = weather_series["rh2m"][-1]
-        rainfall = weather_series["precipitation"][-1]
-        solar_radiation = weather_series["solar_radiation"][-1]
-        soil_moisture_fraction = weather_series["soil_moisture"][-1]
+        latest = weather_series["latest"]
+        tmax = latest["t2m_max"]
+        tmin = latest["t2m_min"]
+        humidity = latest["rh2m"]
+        rainfall = latest["precipitation"]
+        solar_radiation = latest["solar_radiation"]
+        soil_moisture_fraction = latest["soil_moisture"]
         soil_moisture = soil_moisture_pct(soil_moisture_fraction)
 
         features = {

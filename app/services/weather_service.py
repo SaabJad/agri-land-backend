@@ -47,9 +47,22 @@ async def fetch_weather_series(
 ) -> Optional[Dict[str, List[float]]]:
     """
     Fetches daily weather/soil-moisture data from NASA POWER for [start_date, end_date].
-    Returns a dict of aligned daily lists (one entry per available day, sorted ascending by
-    date), or None on any failure — network error, bad status, malformed JSON, or a date range
-    with no usable (non-missing) days. Never raises.
+
+    Returns a dict with:
+    - "t2m_max"/"t2m_min"/"dates": the full temperature history, one entry per day where
+      *temperature alone* is available - this is what cumulative GDD is summed from.
+    - "latest": a single dict of all 6 parameters from the most recent day where every one of
+      them is available, for "today's conditions" display/model-feature purposes.
+    Returns None on any failure — network error, bad status, malformed JSON, or a date range with
+    no temperature data at all. Never raises.
+
+    Deliberately does NOT require every parameter to be present on every day before counting that
+    day toward the temperature series. GWETROOT (soil moisture) in particular lags NASA POWER's
+    own processing by days to weeks; the previous version dropped a day entirely if any one of the
+    6 parameters was missing, which silently excluded however many of the most recent (and, in a
+    growing season, often warmest/highest-GDD) days from the cumulative GDD sum - confirmed live:
+    a plot 151 days past planting showed cumulativeGdd of only 717, which is only plausible if a
+    large chunk of recent days never made it into the sum at all.
     """
     cache_key = _cache_key(lat, lng, start_date, end_date)
     cached = _weather_cache.get(cache_key)
@@ -78,28 +91,54 @@ async def fetch_weather_series(
         if not dates:
             return None
 
-        series: Dict[str, List[float]] = {key: [] for key in PARAMETER_KEYS.values()}
-        usable_dates: List[str] = []
-
-        for day in dates:
-            row = {}
-            valid_day = True
+        def _valid_row(day: str) -> Optional[Dict[str, float]]:
+            row: Dict[str, float] = {}
             for nasa_param, key in PARAMETER_KEYS.items():
                 value = parameter_data.get(nasa_param, {}).get(day)
                 if value is None or value <= MISSING_VALUE:
-                    valid_day = False
-                    break
+                    return None
                 row[key] = float(value)
+            return row
 
-            if valid_day:
-                usable_dates.append(day)
-                for key, value in row.items():
-                    series[key].append(value)
+        # Temperature-only series: the basis for cumulative GDD, kept independent of whether the
+        # other 4 parameters happen to be available on the same day.
+        t2m_max: List[float] = []
+        t2m_min: List[float] = []
+        usable_dates: List[str] = []
+        for day in dates:
+            tmax = parameter_data.get("T2M_MAX", {}).get(day)
+            tmin = parameter_data.get("T2M_MIN", {}).get(day)
+            if tmax is None or tmax <= MISSING_VALUE or tmin is None or tmin <= MISSING_VALUE:
+                continue
+            usable_dates.append(day)
+            t2m_max.append(float(tmax))
+            t2m_min.append(float(tmin))
 
         if not usable_dates:
             return None
 
-        series["dates"] = usable_dates
+        # Latest fully-complete day (all 6 parameters present) for the "today's conditions"
+        # snapshot - walk backward from the most recent date rather than just taking the series'
+        # last entry, since the most recent date(s) are exactly where a partially-processed
+        # parameter is most likely to still be missing.
+        latest = None
+        for day in reversed(dates):
+            row = _valid_row(day)
+            if row is not None:
+                latest = row
+                break
+        if latest is None:
+            # No single day has every parameter - fall back to the latest known temperature plus
+            # reasonable neutral defaults for the rest, rather than failing the whole computation
+            # over a still-processing soil-moisture reading.
+            latest = {
+                "t2m_max": t2m_max[-1], "t2m_min": t2m_min[-1],
+                "rh2m": 60.0, "precipitation": 0.0, "solar_radiation": 15.0, "soil_moisture": 0.4,
+            }
+
+        series: Dict[str, object] = {
+            "t2m_max": t2m_max, "t2m_min": t2m_min, "dates": usable_dates, "latest": latest,
+        }
         _weather_cache[cache_key] = (time.monotonic() + _CACHE_TTL_SECONDS, series)
         return series
 

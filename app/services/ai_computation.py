@@ -100,15 +100,20 @@ async def compute_plot_ai_data(plot_id: int):
 
         if weather_series and weather_series.get("dates"):
             # Real path: real weather/soil data from NASA POWER + the real growth-stage model.
+            # gdd_daily sums over the FULL temperature history (t2m_max/t2m_min independent of
+            # whether the other 4 parameters were available that day - see fetch_weather_series);
+            # "latest" is the most recent day where every parameter actually had data, used for
+            # the current-conditions snapshot below.
             gdd_daily = compute_gdd_series(weather_series["t2m_max"], weather_series["t2m_min"])
             cumulative_gdd = round(sum(gdd_daily), 1)
 
-            tmax = weather_series["t2m_max"][-1]
-            tmin = weather_series["t2m_min"][-1]
-            humidity = weather_series["rh2m"][-1]
-            rainfall = weather_series["precipitation"][-1]
-            solar_radiation = weather_series["solar_radiation"][-1]
-            soil_moisture_fraction = weather_series["soil_moisture"][-1]  # NASA GWETROOT, 0-1
+            latest = weather_series["latest"]
+            tmax = latest["t2m_max"]
+            tmin = latest["t2m_min"]
+            humidity = latest["rh2m"]
+            rainfall = latest["precipitation"]
+            solar_radiation = latest["solar_radiation"]
+            soil_moisture_fraction = latest["soil_moisture"]  # NASA GWETROOT, 0-1
             soil_moisture = soil_moisture_pct(soil_moisture_fraction)  # 0-100, for the model feature
 
             # Farmer-provided overrides, applied independently per field — present only when the
