@@ -13,6 +13,12 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 MATURITY_CYCLE_DAYS = 100.0
+# GDD from planting to physiological maturity (base 10°C, typical for maize/corn globally).
+# Used to derive canopy features from cumulative GDD rather than days-since-planting when real
+# weather data is available — prevents contradictory signals where a cool-climate plot has
+# 150 days elapsed (maxing out the day-based fraction) but only 500 cumulative GDD (early
+# vegetative range), causing the model to see maxed NDVI/LAI alongside a low GDD feature.
+MATURITY_CYCLE_GDD = 1400.0
 
 MAX_PLANT_HEIGHT_CM = 300.0
 NDVI_MIN = 0.15
@@ -159,8 +165,16 @@ def estimate_canopy_features(
     leaf_canopy_density: Optional[str],
     soil_moisture_pct: Optional[float] = None,
     temp_c: Optional[float] = None,
+    cumulative_gdd: Optional[float] = None,
 ) -> Dict[str, float]:
-    maturity_fraction = min(1.0, max(0.0, days_since_planting / MATURITY_CYCLE_DAYS))
+    # When real cumulative GDD is available, use it as the primary progress driver.
+    # Days-since-planting caps at MATURITY_CYCLE_DAYS=100 regardless of climate, so a
+    # cool-location plot with 150 elapsed days but only 500 GDD (early-vegetative range)
+    # would incorrectly give maxed NDVI/LAI — contradicting the GDD feature the model also sees.
+    if cumulative_gdd is not None:
+        maturity_fraction = min(1.0, max(0.0, cumulative_gdd / MATURITY_CYCLE_GDD))
+    else:
+        maturity_fraction = min(1.0, max(0.0, days_since_planting / MATURITY_CYCLE_DAYS))
     stress = _stress_factor(soil_moisture_pct, temp_c)
 
     height_mult = _category_multiplier(plant_height_category, HEIGHT_MULTIPLIERS)

@@ -156,6 +156,7 @@ async def compute_plot_ai_data(plot_id: int):
                 crop_json.get("leafCanopyDensity"),
                 soil_moisture_pct=soil_moisture,
                 temp_c=(tmax + tmin) / 2,
+                cumulative_gdd=cumulative_gdd,
             )
             evapotranspiration = estimate_evapotranspiration((tmax + tmin) / 2, solar_radiation, humidity)
 

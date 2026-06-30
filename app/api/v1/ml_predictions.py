@@ -60,13 +60,6 @@ async def preview_growth_stage(request: GrowthStagePreviewRequest):
             request.latitude, request.longitude, planting_date.date(), today
         )
 
-    canopy = estimate_canopy_features(
-        days_since_planting,
-        request.plant_height_category,
-        request.crop_greenness_level,
-        request.leaf_canopy_density,
-    )
-
     if weather_series and weather_series.get("dates"):
         gdd_daily = compute_gdd_series(weather_series["t2m_max"], weather_series["t2m_min"])
         cumulative_gdd = round(sum(gdd_daily), 1)
@@ -79,6 +72,16 @@ async def preview_growth_stage(request: GrowthStagePreviewRequest):
         solar_radiation = latest["solar_radiation"]
         soil_moisture_fraction = latest["soil_moisture"]
         soil_moisture = soil_moisture_pct(soil_moisture_fraction)
+
+        canopy = estimate_canopy_features(
+            days_since_planting,
+            request.plant_height_category,
+            request.crop_greenness_level,
+            request.leaf_canopy_density,
+            soil_moisture_pct=soil_moisture,
+            temp_c=(tmax + tmin) / 2,
+            cumulative_gdd=cumulative_gdd,
+        )
 
         features = {
             "Temperature": round((tmax + tmin) / 2, 1),
@@ -130,6 +133,12 @@ async def preview_growth_stage(request: GrowthStagePreviewRequest):
             "solarRadiation": round(random.uniform(15.0, 25.0), 1),
             "source": "fallback",
         }
+        canopy = estimate_canopy_features(
+            days_since_planting,
+            request.plant_height_category,
+            request.crop_greenness_level,
+            request.leaf_canopy_density,
+        )
         agronomy = {
             "gdd": round((tmax + tmin) / 2 - 10, 1),
             "cumulativeGdd": round(days_since_planting * 12.5, 1),
