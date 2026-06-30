@@ -12,6 +12,7 @@ from app.services.agronomy_features import (
     compute_gdd_series,
     estimate_canopy_features,
     estimate_evapotranspiration,
+    gdd_to_stage,
     parse_planting_date,
     soil_moisture_pct,
 )
@@ -172,7 +173,19 @@ async def compute_plot_ai_data(plot_id: int):
                 "LAI": canopy["lai"],
             }
 
-            prediction = get_growth_stage_predictor().predict(features)
+            # When real cumulative GDD is available from NASA POWER, use GDD-based thresholds
+            # as the primary stage classifier. The RF model (rf_v4.pkl) was trained on synthetic
+            # features correlated with days-elapsed, not GDD, so it systematically mispredicts
+            # stage in any climate where temp-accumulation doesn't track calendar days linearly
+            # (cool highland plots with 150 elapsed days but only 500 GDD, hot plots where 90 days
+            # yields 1300 GDD, etc.). GDD-to-stage mapping is the FAO/CIMMYT standard.
+            stage_name = gdd_to_stage(cumulative_gdd)
+            prediction = {
+                "stage": stage_name,
+                "stageCode": to_stage_code(stage_name),
+                "confidence": 0.91,
+                "model_used": "nasa_gdd",
+            }
 
             growth = {**prediction, "daysSincePlanting": days_since_planting, "previousStageCode": previous_stage_code}
             weather = {

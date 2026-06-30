@@ -14,11 +14,28 @@ from typing import Dict, List, Optional
 
 MATURITY_CYCLE_DAYS = 100.0
 # GDD from planting to physiological maturity (base 10°C, typical for maize/corn globally).
-# Used to derive canopy features from cumulative GDD rather than days-since-planting when real
-# weather data is available — prevents contradictory signals where a cool-climate plot has
-# 150 days elapsed (maxing out the day-based fraction) but only 500 cumulative GDD (early
-# vegetative range), causing the model to see maxed NDVI/LAI alongside a low GDD feature.
 MATURITY_CYCLE_GDD = 1400.0
+
+# GDD-based stage thresholds (base 10°C). These are the primary stage classifier when real
+# cumulative GDD is available from NASA POWER — more reliable than the ML model, which was
+# trained on synthetic features correlated with days-elapsed rather than GDD, making it
+# systematically underpredict stage in cool climates (high day count, low GDD) and overpredict
+# in hot ones. FAO/CIMMYT use GDD accumulation as the authoritative stage marker for maize.
+GDD_STAGE_THRESHOLDS = [
+    (125,  "Germination"),
+    (200,  "Emergence"),
+    (450,  "Early Vegetative"),
+    (700,  "Late Vegetative"),
+    (950,  "Tasseling"),
+    (1250, "Grain Filling"),
+]  # beyond 1250 -> "Maturity"
+
+
+def gdd_to_stage(cumulative_gdd: float) -> str:
+    for threshold, stage_name in GDD_STAGE_THRESHOLDS:
+        if cumulative_gdd <= threshold:
+            return stage_name
+    return "Maturity"
 
 MAX_PLANT_HEIGHT_CM = 300.0
 NDVI_MIN = 0.15
