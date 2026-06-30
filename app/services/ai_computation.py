@@ -9,10 +9,10 @@ from app.models import Farm, Plot
 from app.services.cache_service import invalidate_farm_context_cache
 from app.services.weather_service import fetch_weather_series
 from app.services.agronomy_features import (
+    combined_stage,
     compute_gdd_series,
     estimate_canopy_features,
     estimate_evapotranspiration,
-    gdd_to_stage,
     parse_planting_date,
     soil_moisture_pct,
 )
@@ -179,7 +179,7 @@ async def compute_plot_ai_data(plot_id: int):
             # stage in any climate where temp-accumulation doesn't track calendar days linearly
             # (cool highland plots with 150 elapsed days but only 500 GDD, hot plots where 90 days
             # yields 1300 GDD, etc.). GDD-to-stage mapping is the FAO/CIMMYT standard.
-            stage_name = gdd_to_stage(cumulative_gdd)
+            stage_name = combined_stage(cumulative_gdd, days_since_planting)
             prediction = {
                 "stage": stage_name,
                 "stageCode": to_stage_code(stage_name),

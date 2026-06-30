@@ -30,12 +30,58 @@ GDD_STAGE_THRESHOLDS = [
     (1250, "Grain Filling"),
 ]  # beyond 1250 -> "Maturity"
 
+# Calendar-day thresholds (typical maize in warm climates, ~135 days total cycle).
+# Used as a secondary signal alongside GDD — neither alone is sufficient:
+# GDD alone underestimates stage in cool climates (high day count, slow heat accumulation);
+# days alone ignores temperature entirely.
+DAY_STAGE_THRESHOLDS = [
+    (7,   "Germination"),
+    (14,  "Emergence"),
+    (35,  "Early Vegetative"),
+    (60,  "Late Vegetative"),
+    (75,  "Tasseling"),
+    (110, "Grain Filling"),
+]  # beyond 110 -> "Maturity"
+
+STAGE_ORDER = [
+    "Germination", "Emergence", "Early Vegetative", "Late Vegetative",
+    "Tasseling", "Grain Filling", "Maturity",
+]
+_STAGE_INDEX = {name: i for i, name in enumerate(STAGE_ORDER)}
+
 
 def gdd_to_stage(cumulative_gdd: float) -> str:
     for threshold, stage_name in GDD_STAGE_THRESHOLDS:
         if cumulative_gdd <= threshold:
             return stage_name
     return "Maturity"
+
+
+def _days_to_stage(days_since_planting: int) -> str:
+    for threshold, stage_name in DAY_STAGE_THRESHOLDS:
+        if days_since_planting <= threshold:
+            return stage_name
+    return "Maturity"
+
+
+def combined_stage(cumulative_gdd: float, days_since_planting: int) -> str:
+    """
+    Combines GDD-based and days-based stage signals.
+
+    GDD is the primary driver (actual heat accumulation since planting date), but
+    elapsed calendar days act as a floor — a plant cannot be biologically younger
+    than its age implies. In cool climates GDD alone undershoots the real stage; in
+    hot climates days alone overshoots it. The rule:
+      - Take whichever signal gives the more advanced stage.
+      - Cap the days-based contribution to at most 1 stage beyond the GDD stage,
+        so a cool-climate plot with 150 days but low GDD doesn't jump straight to
+        Maturity when the heat accumulation clearly hasn't reached that point.
+    """
+    gdd_idx = _STAGE_INDEX[gdd_to_stage(cumulative_gdd)]
+    day_idx = _STAGE_INDEX[_days_to_stage(days_since_planting)]
+    # Days can push at most 1 stage ahead of GDD (prevents overclaiming in cool climates)
+    final_idx = max(gdd_idx, min(day_idx, gdd_idx + 1))
+    return STAGE_ORDER[final_idx]
 
 MAX_PLANT_HEIGHT_CM = 300.0
 NDVI_MIN = 0.15

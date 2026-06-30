@@ -13,9 +13,9 @@ from typing import Optional
 
 from app.services.weather_service import fetch_weather_series
 from app.services.agronomy_features import (
+    combined_stage,
     compute_gdd_series,
     estimate_canopy_features,
-    gdd_to_stage,
     parse_planting_date,
     soil_moisture_pct,
 )
@@ -95,7 +95,7 @@ async def preview_growth_stage(request: GrowthStagePreviewRequest):
             "NDVI": canopy["ndvi"],
             "LAI": canopy["lai"],
         }
-        stage_name = gdd_to_stage(cumulative_gdd)
+        stage_name = combined_stage(cumulative_gdd, days_since_planting)
         prediction = {
             "stage": stage_name,
             "stageCode": to_stage_code(stage_name),
