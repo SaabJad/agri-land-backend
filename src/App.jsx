@@ -3,9 +3,16 @@ import IconSprite from './components/IconSprite.jsx';
 import Onboarding from './components/onboarding/Onboarding.jsx';
 import Shell from './components/layout/Shell.jsx';
 import ApiStatusToast from './components/ApiStatusToast.jsx';
+import DesignSystemPreview from './components/screens/DesignSystemPreview.jsx';
+import Landing from './components/landing/Landing.jsx';
 import { SessionProvider } from './state/SessionContext.jsx';
 import { FarmDataProvider, useFarmData } from './state/FarmDataContext.jsx';
 import { ThemeProvider } from './state/ThemeContext.jsx';
+
+// Temporary, isolated entry point for reviewing the new design system before it touches any
+// real page — completely bypasses onboarding/session/farm state. Remove once the redesign is
+// approved and rollout begins (or leave it; it's inert otherwise).
+const isDesignSystemPreview = new URLSearchParams(window.location.search).get('preview') === 'design-system';
 
 /* Floating leaf particles (#leaves) — 9 decorative leaves, ported verbatim from index.html. */
 function Leaves() {
@@ -32,6 +39,9 @@ function AppInner() {
   const [resumeData, setResumeData] = useState(null);
   const [apiStatus, setApiStatus] = useState(null);
   const toastTimerRef = useRef(null);
+  // One-way flip — once a visitor clicks through the landing hero, it never reappears for the
+  // rest of this session (including if they later resume setup, which sets fd back to null).
+  const [showLanding, setShowLanding] = useState(true);
 
   function showApiStatus(msg, type) {
     setApiStatus({ msg, type });
@@ -60,6 +70,8 @@ function AppInner() {
       <IconSprite />
       {fd ? (
         <Shell fd={fd} setupSkipped={setupSkipped} onResumeSetup={handleResumeSetup} showApiStatus={showApiStatus} />
+      ) : showLanding ? (
+        <Landing onEnter={() => setShowLanding(false)} />
       ) : (
         <Onboarding
           onLaunch={handleLaunch}
@@ -73,6 +85,14 @@ function AppInner() {
 }
 
 export default function App() {
+  if (isDesignSystemPreview) {
+    return (
+      <ThemeProvider>
+        <DesignSystemPreview />
+      </ThemeProvider>
+    );
+  }
+
   return (
     <ThemeProvider>
       <SessionProvider>

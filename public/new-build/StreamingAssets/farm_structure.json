@@ -1,0 +1,150 @@
+{
+  "farm": {
+    "farmId": "F001",
+    "name": "Large Demo Farm - Seven Stage Test",
+    "location": {
+      "country": "Lebanon",
+      "region": "Bekaa",
+      "district": "Zahle",
+      "latitude": 33.85,
+      "longitude": 35.9
+    },
+    "dimensions": {
+      "width": 420,
+      "length": 320,
+      "unit": "meters"
+    },
+    "defaultSoil": {
+      "type": "LOAMY",
+      "state": "MOIST"
+    }
+  },
+  "plots": [
+    {
+      "plotId": "P01",
+      "position": { "x": 20, "y": 0, "z": 20 },
+      "dimensions": { "width": 90, "length": 70, "unit": "meters" },
+      "soil": { "useDefault": true },
+      "status": "active",
+      "crop": {
+        "type": "maize",
+        "variety": "Hybrid_A",
+        "plantingDate": "2026-03-01",
+        "plantHeightCategory": "ZERO",
+        "cropGreennessLevel": "NONE",
+        "leafCanopyDensity": "NONE",
+        "spacing": { "rowSpacingCm": 75, "plantSpacingCm": 20 },
+        "irrigation": { "method": "drip", "lastIrrigationDate": "2026-04-10" },
+        "fertilization": { "nitrogenLevel": "medium" }
+      }
+    },
+    {
+      "plotId": "P02",
+      "position": { "x": 130, "y": 0, "z": 20 },
+      "dimensions": { "width": 90, "length": 70, "unit": "meters" },
+      "soil": { "useDefault": false, "type": "CLAY", "state": "DRY" },
+      "status": "active",
+      "crop": {
+        "type": "maize",
+        "variety": "Hybrid_B",
+        "plantingDate": "2026-03-05",
+        "plantHeightCategory": "VERY_SHORT",
+        "cropGreennessLevel": "LOW",
+        "leafCanopyDensity": "SPARSE",
+        "spacing": { "rowSpacingCm": 75, "plantSpacingCm": 25 },
+        "irrigation": { "method": "sprinkler", "lastIrrigationDate": "2026-04-12" },
+        "fertilization": { "nitrogenLevel": "low" }
+      }
+    },
+    {
+      "plotId": "P03",
+      "position": { "x": 240, "y": 0, "z": 20 },
+      "dimensions": { "width": 90, "length": 70, "unit": "meters" },
+      "soil": { "useDefault": false, "type": "SAND", "state": "WET" },
+      "status": "active",
+      "crop": {
+        "type": "maize",
+        "variety": "Hybrid_C",
+        "plantingDate": "2026-03-10",
+        "plantHeightCategory": "SHORT",
+        "cropGreennessLevel": "HIGH",
+        "leafCanopyDensity": "SPARSE",
+        "spacing": { "rowSpacingCm": 75, "plantSpacingCm": 25 },
+        "irrigation": { "method": "furrow", "lastIrrigationDate": "2026-04-13" },
+        "fertilization": { "nitrogenLevel": "high" }
+      }
+    },
+    {
+      "plotId": "P04",
+      "position": { "x": 20, "y": 0, "z": 115 },
+      "dimensions": { "width": 90, "length": 80, "unit": "meters" },
+      "soil": { "useDefault": false, "type": "LOAMY", "state": "DRY" },
+      "status": "active",
+      "crop": {
+        "type": "maize",
+        "variety": "Hybrid_D",
+        "plantingDate": "2026-03-15",
+        "plantHeightCategory": "TALL",
+        "cropGreennessLevel": "HIGH",
+        "leafCanopyDensity": "DENSE",
+        "spacing": { "rowSpacingCm": 70, "plantSpacingCm": 20 },
+        "irrigation": { "method": "drip", "lastIrrigationDate": "2026-04-14" },
+        "fertilization": { "nitrogenLevel": "medium" }
+      }
+    },
+    {
+      "plotId": "P05",
+      "position": { "x": 130, "y": 0, "z": 115 },
+      "dimensions": { "width": 90, "length": 80, "unit": "meters" },
+      "soil": { "useDefault": false, "type": "LOAMY", "state": "MOIST" },
+      "status": "active",
+      "crop": {
+        "type": "maize",
+        "variety": "Hybrid_E",
+        "plantingDate": "2026-03-20",
+        "plantHeightCategory": "VERY_TALL",
+        "cropGreennessLevel": "VERY_HIGH",
+        "leafCanopyDensity": "VERY_DENSE",
+        "spacing": { "rowSpacingCm": 75, "plantSpacingCm": 20 },
+        "irrigation": { "method": "drip", "lastIrrigationDate": "2026-04-16" },
+        "fertilization": { "nitrogenLevel": "high" }
+      }
+    },
+    {
+      "plotId": "P06",
+      "position": { "x": 240, "y": 0, "z": 115 },
+      "dimensions": { "width": 90, "length": 80, "unit": "meters" },
+      "soil": { "useDefault": false, "type": "CLAY", "state": "MOIST" },
+      "status": "active",
+      "crop": {
+        "type": "maize",
+        "variety": "Hybrid_F",
+        "plantingDate": "2026-03-25",
+        "plantHeightCategory": "VERY_TALL",
+        "cropGreennessLevel": "HIGH",
+        "leafCanopyDensity": "DENSE",
+        "spacing": { "rowSpacingCm": 75, "plantSpacingCm": 25 },
+        "irrigation": { "method": "sprinkler", "lastIrrigationDate": "2026-04-18" },
+        "fertilization": { "nitrogenLevel": "high" }
+      }
+    },
+    {
+      "plotId": "P07",
+      "position": { "x": 20, "y": 0, "z": 215 },
+      "dimensions": { "width": 90, "length": 80, "unit": "meters" },
+      "soil": { "useDefault": false, "type": "LOAMY", "state": "DRY" },
+      "status": "active",
+      "crop": {
+        "type": "maize",
+        "variety": "Hybrid_G",
+        "plantingDate": "2026-03-30",
+        "plantHeightCategory": "TALL",
+        "cropGreennessLevel": "LOW",
+        "leafCanopyDensity": "SPARSE",
+        "spacing": { "rowSpacingCm": 75, "plantSpacingCm": 25 },
+        "irrigation": { "method": "drip", "lastIrrigationDate": "2026-04-20" },
+        "fertilization": { "nitrogenLevel": "medium" }
+      }
+    }
+  ]
+}

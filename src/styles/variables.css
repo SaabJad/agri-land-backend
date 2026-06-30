@@ -108,7 +108,10 @@
   --r-2xl: 42px;
 
   /* ── Typography ── */
-  --font-d: 'Plus Jakarta Sans', 'Outfit', sans-serif;
+  /* Space Grotesk first: bolder, more geometric/futuristic headline character for the new
+     "black & electric green" identity. Self-hosted via @fontsource (see main.jsx); the old
+     fallbacks stay listed in case it fails to load. */
+  --font-d: 'Space Grotesk', 'Plus Jakarta Sans', 'Outfit', sans-serif;
   --font-b: 'Inter', sans-serif;
 
   /* ── Shadows ── */

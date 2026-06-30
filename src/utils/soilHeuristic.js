@@ -34,10 +34,13 @@ export const SOIL_COLOR_OPTIONS = [
   { value: 'pale', label: 'Pale / grayish', swatch: '#c9c2b4' },
 ];
 
+// No icon field — the label + sub text already say everything needed (e.g. "Gritty / sandy" +
+// "Doesn't hold a shape when squeezed"); the previous custom texture/compost icon sets were
+// flagged as hard to read and not liked visually, same call already made for canopy density.
 export const SOIL_TEXTURE_OPTIONS = [
-  { value: 'gritty', label: 'Gritty / sandy', sub: "Doesn't hold a shape when squeezed", icon: 'i-texture-sandy' },
-  { value: 'smooth', label: 'Smooth & slightly sticky', sub: 'Loamy — holds a loose shape', icon: 'i-texture-loamy' },
-  { value: 'sticky', label: 'Sticky & dense when wet', sub: 'Clay-like — holds shape firmly', icon: 'i-texture-clay' },
+  { value: 'gritty', label: 'Gritty / sandy', sub: "Doesn't hold a shape when squeezed" },
+  { value: 'smooth', label: 'Smooth & slightly sticky', sub: 'Loamy — holds a loose shape' },
+  { value: 'sticky', label: 'Sticky & dense when wet', sub: 'Clay-like — holds shape firmly' },
 ];
 
 export const SOIL_DRAINAGE_OPTIONS = [
@@ -47,9 +50,9 @@ export const SOIL_DRAINAGE_OPTIONS = [
 ];
 
 export const COMPOST_OPTIONS = [
-  { value: 'regular', label: 'Regularly (every season)', icon: 'i-compost-full' },
-  { value: 'occasional', label: 'Occasionally', icon: 'i-compost-half' },
-  { value: 'rare', label: 'Rarely / never', icon: 'i-compost-empty' },
+  { value: 'regular', label: 'Regularly (every season)' },
+  { value: 'occasional', label: 'Occasionally' },
+  { value: 'rare', label: 'Rarely / never' },
 ];
 
 export function estimateSoilFromQuestionnaire({ color, texture, drainage, compostHistory }) {

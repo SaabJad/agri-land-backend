@@ -1,0 +1,188 @@
+{
+  "computed": {
+    "plots": [
+      {
+        "plotId": "P01",
+        "growth": {
+          "stage": "Germination",
+          "stageCode": "GERMINATION",
+          "confidence": 0.91,
+          "daysSincePlanting": 2,
+          "estimatedPlantHeightCm": 0
+        },
+        "weather": {
+          "tmax": 24.2,
+          "tmin": 13.8,
+          "humidity": 67,
+          "rainfall": 2.1,
+          "tempAvg7Days": 19.4,
+          "rainLast7Days": 6.2
+        },
+        "agronomy": {
+          "gdd": 6.1,
+          "cumulativeGdd": 20.4,
+          "evapotranspiration": 2.5,
+          "soilMoisture": 0.42,
+          "ndvi": 0.1,
+          "lai": 0.1
+        }
+      },
+      {
+        "plotId": "P02",
+        "growth": {
+          "stage": "Emergence",
+          "stageCode": "EMERGENCE",
+          "confidence": 0.88,
+          "daysSincePlanting": 7,
+          "estimatedPlantHeightCm": 5
+        },
+        "weather": {
+          "tmax": 25.1,
+          "tmin": 14.2,
+          "humidity": 64,
+          "rainfall": 1.8,
+          "tempAvg7Days": 20.1,
+          "rainLast7Days": 5.5
+        },
+        "agronomy": {
+          "gdd": 7.5,
+          "cumulativeGdd": 65.2,
+          "evapotranspiration": 2.9,
+          "soilMoisture": 0.39,
+          "ndvi": 0.22,
+          "lai": 0.3
+        }
+      },
+      {
+        "plotId": "P03",
+        "growth": {
+          "stage": "Early Vegetative",
+          "stageCode": "EARLY_VEGETATIVE",
+          "confidence": 0.86,
+          "daysSincePlanting": 18,
+          "estimatedPlantHeightCm": 35
+        },
+        "weather": {
+          "tmax": 26.4,
+          "tmin": 15.3,
+          "humidity": 61,
+          "rainfall": 1.2,
+          "tempAvg7Days": 21.2,
+          "rainLast7Days": 4.2
+        },
+        "agronomy": {
+          "gdd": 10.1,
+          "cumulativeGdd": 180.5,
+          "evapotranspiration": 3.4,
+          "soilMoisture": 0.34,
+          "ndvi": 0.48,
+          "lai": 1.1
+        }
+      },
+      {
+        "plotId": "P04",
+        "growth": {
+          "stage": "Late Vegetative",
+          "stageCode": "LATE_VEGETATIVE",
+          "confidence": 0.84,
+          "daysSincePlanting": 38,
+          "estimatedPlantHeightCm": 120
+        },
+        "weather": {
+          "tmax": 27.5,
+          "tmin": 16.1,
+          "humidity": 58,
+          "rainfall": 0.9,
+          "tempAvg7Days": 22.3,
+          "rainLast7Days": 3.1
+        },
+        "agronomy": {
+          "gdd": 12.5,
+          "cumulativeGdd": 410.7,
+          "evapotranspiration": 4.1,
+          "soilMoisture": 0.29,
+          "ndvi": 0.72,
+          "lai": 2.8
+        }
+      },
+      {
+        "plotId": "P05",
+        "growth": {
+          "stage": "Tasseling",
+          "stageCode": "TASSELING",
+          "confidence": 0.87,
+          "daysSincePlanting": 55,
+          "estimatedPlantHeightCm": 180
+        },
+        "weather": {
+          "tmax": 29.1,
+          "tmin": 17.4,
+          "humidity": 55,
+          "rainfall": 0.5,
+          "tempAvg7Days": 23.8,
+          "rainLast7Days": 2.0
+        },
+        "agronomy": {
+          "gdd": 14.3,
+          "cumulativeGdd": 650.3,
+          "evapotranspiration": 4.8,
+          "soilMoisture": 0.25,
+          "ndvi": 0.81,
+          "lai": 3.8
+        }
+      },
+      {
+        "plotId": "P06",
+        "growth": {
+          "stage": "Grain Filling",
+          "stageCode": "GRAIN_FILLING",
+          "confidence": 0.82,
+          "daysSincePlanting": 75,
+          "estimatedPlantHeightCm": 210
+        },
+        "weather": {
+          "tmax": 30.2,
+          "tmin": 18.6,
+          "humidity": 51,
+          "rainfall": 0.2,
+          "tempAvg7Days": 25.2,
+          "rainLast7Days": 1.1
+        },
+        "agronomy": {
+          "gdd": 16.3,
+          "cumulativeGdd": 850.5,
+          "evapotranspiration": 5.4,
+          "soilMoisture": 0.21,
+          "ndvi": 0.77,
+          "lai": 4.1
+        }
+      },
+      {
+        "plotId": "P07",
+        "growth": {
+          "stage": "Maturity",
+          "stageCode": "MATURITY",
+          "confidence": 0.89,
+          "daysSincePlanting": 105,
+          "estimatedPlantHeightCm": 220
+        },
+        "weather": {
+          "tmax": 31.0,
+          "tmin": 19.0,
+          "humidity": 47,
+          "rainfall": 0.0,
+          "tempAvg7Days": 26.0,
+          "rainLast7Days": 0.4
+        },
+        "agronomy": {
+          "gdd": 17.1,
+          "cumulativeGdd": 1120.8,
+          "evapotranspiration": 5.8,
+          "soilMoisture": 0.15,
+          "ndvi": 0.45,
+          "lai": 2.0
+        }
+      }
+    ]
+  }
+}

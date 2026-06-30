@@ -89,7 +89,7 @@ function makeInitialMessage(name, lang = 'en') {
   };
 }
 
-export default function Chat({ active, name, pendingImages, onConsumePendingImages }) {
+export default function Chat({ active, name, plots, pendingImages, onConsumePendingImages }) {
   const Session = useSession();
   const [messages, setMessages] = useState(() => [{
     id: 0, isUser: false, time: 'Just now',
@@ -105,6 +105,7 @@ export default function Chat({ active, name, pendingImages, onConsumePendingImag
   const [isRec, setIsRec] = useState(false);
   const [recSec, setRecSec] = useState(0);
   const [pendingDiagnosisImage, setPendingDiagnosisImage] = useState(null); // { file, txt } awaiting a disease/insect choice
+  const [pendingPlotChoice, setPendingPlotChoice] = useState(null); // { file, txt, diagnosisType } awaiting which-plot choice
   const [aiAudioUrl, setAiAudioUrl] = useState(null); // currently playable AI reply audio, or null
   const [isSpeaking, setIsSpeaking] = useState(false); // true while the <audio> element is actually playing
   const [chatLanguage, setChatLanguage] = useState(null); // 'en' | 'ar' — null until chosen
@@ -221,6 +222,19 @@ export default function Chat({ active, name, pendingImages, onConsumePendingImag
     }]);
   }
 
+  /* Asks which plot this photo is actually about, instead of silently filing every diagnosis
+     under whichever plot happens to be first - the diagnosis history (and the "Diagnosed" field
+     Unity's plot panel shows) is per-plot on the backend (DiagnosisSession.plot_id), so guessing
+     wrong here means the right plot never shows the problem and an unrelated plot does. */
+  function addPlotChoiceMsg() {
+    const isAr = chatLanguage === 'ar';
+    setMessages(prev => [...prev, {
+      id: nextId(), isUser: false, time: fmtTime(),
+      html: formatBotText(isAr ? 'أي قطعة أرض يتعلق بها هذا؟' : 'Which plot is this about?'),
+      plotChoice: (plots || []).map((p, i) => ({ label: p.name || `Plot ${i + 1}`, value: p.dbPlotId })),
+    }]);
+  }
+
   function ar() {
     const ta = textareaRef.current;
     if (!ta) return;
@@ -228,12 +242,13 @@ export default function Chat({ active, name, pendingImages, onConsumePendingImag
     ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
   }
 
-  /* Runs the actual image-diagnosis API call once a disease/insect choice has been made.
-     Extracted out of sendMsg so the choice prompt can intercept before any network call. */
-  async function runImageDiagnosis(imageFile, diagnosisType, txt) {
+  /* Runs the actual image-diagnosis API call once a disease/insect choice (and, when there's more
+     than one plot, a which-plot choice) has been made. Extracted out of sendMsg so the choice
+     prompts can intercept before any network call. plotId is the farmer's actual choice now, not
+     an assumed default - see addPlotChoiceMsg. */
+  async function runImageDiagnosis(imageFile, diagnosisType, txt, plotId) {
     const userId = Session.userId || 1;
     const farmId = Session.farmId || null;
-    const plotId = Session.plotIds[0] || null;
 
     let answer = '';
     let suggestedActions = [];
@@ -267,14 +282,36 @@ export default function Chat({ active, name, pendingImages, onConsumePendingImag
     return { answer, suggestedActions };
   }
 
-  /* Fires once the farmer picks "Disease / Symptom" or "Insect / Pest" for a pending photo. */
+  /* Fires once the farmer picks "Disease / Symptom" or "Insect / Pest" for a pending photo.
+     With 0-1 plots there's nothing to ask, so it goes straight to diagnosis (a solo plot is
+     unambiguous); with 2+, the which-plot prompt intercepts before any network call. */
   async function chooseDiagnosisType(type) {
     const pending = pendingDiagnosisImage;
     if (!pending) return;
     setPendingDiagnosisImage(null);
+
+    if ((plots || []).length > 1) {
+      setPendingPlotChoice({ file: pending.file, txt: pending.txt, diagnosisType: type });
+      addPlotChoiceMsg();
+      return;
+    }
+
+    const onlyPlotId = (plots || [])[0]?.dbPlotId ?? (Session.plotIds[0] || null);
+    await finishImageDiagnosis(pending.file, type, pending.txt, onlyPlotId);
+  }
+
+  /* Fires once the farmer picks which plot a photo's problem belongs to. */
+  async function choosePlotForDiagnosis(plotId) {
+    const pending = pendingPlotChoice;
+    if (!pending) return;
+    setPendingPlotChoice(null);
+    await finishImageDiagnosis(pending.file, pending.diagnosisType, pending.txt, plotId);
+  }
+
+  async function finishImageDiagnosis(file, diagnosisType, txt, plotId) {
     setTyping(true);
     try {
-      const { answer, suggestedActions } = await runImageDiagnosis(pending.file, type, pending.txt);
+      const { answer, suggestedActions } = await runImageDiagnosis(file, diagnosisType, txt, plotId);
       setTyping(false);
       addBotMsgWithVoice(answer, suggestedActions);
     } catch (e) {
@@ -647,6 +684,13 @@ export default function Chat({ active, name, pendingImages, onConsumePendingImag
                   <div className="qr">
                     {m.diagnosisChoice.map((choice, i) => (
                       <button key={i} className="qrb" onClick={() => chooseDiagnosisType(choice.value)}>{choice.label}</button>
+                    ))}
+                  </div>
+                )}
+                {m.plotChoice && (
+                  <div className="qr">
+                    {m.plotChoice.map((choice, i) => (
+                      <button key={i} className="qrb" onClick={() => choosePlotForDiagnosis(choice.value)}>{choice.label}</button>
                     ))}
                   </div>
                 )}

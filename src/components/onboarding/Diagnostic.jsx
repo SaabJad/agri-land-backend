@@ -4,11 +4,7 @@ import { explainStage, fertilizerRecommendation, irrigationAdvice, diseaseRisk }
 import { useFarmData } from '../../state/FarmDataContext.jsx';
 import GreennessSlider from './GreennessSlider.jsx';
 
-const CANOPY_OPTIONS = [
-  { value: 'Sparse', icon: 'i-canopy-sparse' },
-  { value: 'Average', icon: 'i-canopy-average' },
-  { value: 'Dense', icon: 'i-canopy-dense' },
-];
+const CANOPY_OPTIONS = ['Sparse', 'Average', 'Dense'];
 
 /* Step 4 (s4) — AI growth-stage diagnostic. Ports diagnostic.js's runDiagnostic() and
    onboarding.js's loadAutoFields()/detectOverrides() logic verbatim. Auto-filled weather fields
@@ -193,12 +189,9 @@ export default function Diagnostic({
         </div>
         <div className="fg">
           <label className="flbl"><svg className="ic ic-sm"><use href="#i-rows" /></svg>Leaf Canopy Density</label>
-          <div className="canopy-grid">
-            {CANOPY_OPTIONS.map(opt => (
-              <div key={opt.value} className={`canopy-opt${leafCanopyDensity === opt.value ? ' on' : ''}`} onClick={() => setLeafCanopyDensity(opt.value)} tabIndex={0} role="button">
-                <svg><use href={`#${opt.icon}`} /></svg>
-                <div className="scl">{opt.value}</div>
-              </div>
+          <div className="sgrid">
+            {CANOPY_OPTIONS.map(v => (
+              <div key={v} className={`sc${leafCanopyDensity === v ? ' on' : ''}`} onClick={() => setLeafCanopyDensity(v)} tabIndex={0} role="button"><div className="scl">{v}</div></div>
             ))}
           </div>
         </div>

@@ -1,3 +1,5 @@
+import Logo from '../Logo.jsx';
+
 /* Loading screen (sld) — 5 animated load-steps and a progress bar. The visual pacing ticks
    forward on its own schedule purely for UX (mirrors onboarding.js's `advanceVisual` /
    `visualInterval`); the actual transition to the dashboard happens once the real backend
@@ -16,11 +18,8 @@ export default function LoadingScreen({ active, step, title, subtitle, progressP
   return (
     <div id="sld">
       <div className="ld">
-        <div className="orb">
-          <svg viewBox="0 0 24 24" style={{ width: 36, height: 36, stroke: '#fff', strokeWidth: 2, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' }}>
-            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z" />
-            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
-          </svg>
+        <div className="orb orb-logo">
+          <Logo size="sm" />
         </div>
         <div style={{ position: 'relative', zIndex: 1, width: '100%' }}>
           <div className="ltit" id="lt">{title}</div>

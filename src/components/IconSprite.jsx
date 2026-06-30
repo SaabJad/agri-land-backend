@@ -51,48 +51,6 @@ export default function IconSprite() {
         <symbol id="i-volume" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
         <symbol id="i-volume-x" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></symbol>
         <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></symbol>
-        <symbol id="i-canopy-sparse" viewBox="0 0 24 24">
-          <path d="M19 21V9M19 9C19 9 15 9 15 13C15 16 19 16 19 16" />
-          <path d="M5 21V14M5 14C5 14 3 14 3 16.5C3 18 5 18 5 18" />
-        </symbol>
-        <symbol id="i-canopy-average" viewBox="0 0 24 24">
-          <path d="M19 21V9M19 9C19 9 15 9 15 13C15 16 19 16 19 16" />
-          <path d="M12 21V11M12 11C12 11 8.5 11 8.5 14.5C8.5 17 12 17 12 17" />
-          <path d="M5 21V14M5 14C5 14 3 14 3 16.5C3 18 5 18 5 18" />
-        </symbol>
-        <symbol id="i-canopy-dense" viewBox="0 0 24 24">
-          <path d="M20 21V8M20 8C20 8 16.5 8 16.5 11.5C16.5 14.5 20 14.5 20 14.5" />
-          <path d="M14.5 21V10M14.5 10C14.5 10 11 10 11 13.5C11 16.5 14.5 16.5 14.5 16.5" />
-          <path d="M9 21V11.5M9 11.5C9 11.5 5.8 11.5 5.8 14.5C5.8 17 9 17 9 17" />
-          <path d="M4 21V15M4 15C4 15 2.3 15 2.3 17C2.3 18.3 4 18.3 4 18.3" />
-        </symbol>
-        <symbol id="i-texture-sandy" viewBox="0 0 24 24">
-          <circle cx="6" cy="7" r="1" fill="currentColor" stroke="none" /><circle cx="12" cy="6" r="1" fill="currentColor" stroke="none" /><circle cx="18" cy="8" r="1" fill="currentColor" stroke="none" />
-          <circle cx="8" cy="12" r="1" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="1" fill="currentColor" stroke="none" /><circle cx="5" cy="17" r="1" fill="currentColor" stroke="none" />
-          <circle cx="11" cy="18" r="1" fill="currentColor" stroke="none" /><circle cx="17" cy="17" r="1" fill="currentColor" stroke="none" /><circle cx="20" cy="14" r="1" fill="currentColor" stroke="none" />
-        </symbol>
-        <symbol id="i-texture-loamy" viewBox="0 0 24 24">
-          <path d="M4 14c0-5 3.5-9 8-9s8 4 8 9-3.5 5-8 5-8 0-8-5Z" />
-          <circle cx="9" cy="13" r=".8" fill="currentColor" stroke="none" /><circle cx="14" cy="11" r=".8" fill="currentColor" stroke="none" /><circle cx="13" cy="16" r=".8" fill="currentColor" stroke="none" />
-        </symbol>
-        <symbol id="i-texture-clay" viewBox="0 0 24 24">
-          <rect x="4" y="6" width="16" height="13" rx="2" />
-          <path d="M4 12h16M9 6v13M15 6v13" />
-        </symbol>
-        <symbol id="i-compost-full" viewBox="0 0 24 24">
-          <path d="M5 9h14l-1.2 10.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 9Z" />
-          <path d="M3 9h18M9 9V6a3 3 0 0 1 6 0v3" />
-          <path d="M8.5 12.5h7M8.8 16h6.4" stroke="currentColor" opacity="0.9" />
-        </symbol>
-        <symbol id="i-compost-half" viewBox="0 0 24 24">
-          <path d="M5 9h14l-1.2 10.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 9Z" />
-          <path d="M3 9h18M9 9V6a3 3 0 0 1 6 0v3" />
-          <path d="M8.8 16h6.4" stroke="currentColor" opacity="0.9" />
-        </symbol>
-        <symbol id="i-compost-empty" viewBox="0 0 24 24">
-          <path d="M5 9h14l-1.2 10.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 9Z" />
-          <path d="M3 9h18M9 9V6a3 3 0 0 1 6 0v3" />
-        </symbol>
       </defs>
     </svg>
   );

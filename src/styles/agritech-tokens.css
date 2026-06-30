@@ -1,0 +1,153 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   AGRILAND — "Futuristic Agri-Tech" Design System (v2)
+   All new tokens are prefixed --at- (Agri-Tech) so they never collide with
+   the existing --g-*/--bg/--txt/etc tokens in variables.css, and so it's
+   trivial to grep for what's been migrated vs what still uses the old
+   system. Nothing in here touches the old files — this is purely additive
+   until pages are migrated one at a time.
+   ═══════════════════════════════════════════════════════════════════════ */
+:root {
+  /* ── Backgrounds (deep, slightly green-black — not neutral black, so it
+     reads as "agri" rather than generic dark-mode) ── */
+  --at-bg-void:      #050807;
+  --at-bg-base:      #0a0f0d;
+  --at-bg-surface:   #101613;
+  --at-bg-surface-2: #161d19;
+  --at-bg-surface-3: #1c241f;
+
+  /* ── Glass (translucent fills/borders layered on the dark base) ── */
+  --at-glass-fill:          rgba(255, 255, 255, 0.045);
+  --at-glass-fill-strong:   rgba(255, 255, 255, 0.075);
+  --at-glass-fill-pressed:  rgba(255, 255, 255, 0.03);
+  --at-glass-border:        rgba(255, 255, 255, 0.09);
+  --at-glass-border-strong: rgba(255, 255, 255, 0.16);
+  --at-glass-blur:          20px;
+  --at-glass-blur-strong:   32px;
+
+  /* ── Primary accent: vibrant emerald/spring green (growth) ── */
+  --at-green-50:  #e8fff3;
+  --at-green-100: #c3fbe0;
+  --at-green-200: #8ff3c4;
+  --at-green-300: #54e6a8;
+  --at-green-400: #2bd690;
+  --at-green-500: #18c97e; /* primary */
+  --at-green-600: #0fa868;
+  --at-green-700: #0c8154;
+  --at-green-800: #0a5e3f;
+  --at-green-900: #07412c;
+
+  /* ── Secondary accent: electric cyan (tech/data/contrast) ── */
+  --at-cyan-50:  #e3fbff;
+  --at-cyan-100: #b8f3fc;
+  --at-cyan-200: #84e7f7;
+  --at-cyan-300: #4fd7ef;
+  --at-cyan-400: #22c3e0;
+  --at-cyan-500: #14a8c7; /* secondary */
+  --at-cyan-600: #0e84a0;
+  --at-cyan-700: #0c6680;
+  --at-cyan-800: #0a4c61;
+  --at-cyan-900: #073545;
+
+  /* ── Semantic ── */
+  --at-success: var(--at-green-500);
+  --at-info:    var(--at-cyan-500);
+  --at-warning: #f5b83d;
+  --at-warning-soft: rgba(245, 184, 61, 0.14);
+  --at-danger:  #f2495c;
+  --at-danger-soft: rgba(242, 73, 92, 0.14);
+
+  /* ── Text ── */
+  --at-text-primary:   #f2f7f5;
+  --at-text-secondary: #a9bdb5;
+  --at-text-tertiary:  #6e827a;
+  --at-text-on-accent: #06120b;
+
+  /* ── Borders ── */
+  --at-border-subtle:  rgba(255, 255, 255, 0.06);
+  --at-border-default: rgba(255, 255, 255, 0.10);
+  --at-border-strong:  rgba(255, 255, 255, 0.18);
+  --at-border-accent:  rgba(24, 201, 126, 0.35);
+
+  /* ── Radius ── */
+  --at-radius-sm:   10px;
+  --at-radius-md:   14px;
+  --at-radius-lg:   20px;
+  --at-radius-xl:   28px;
+  --at-radius-full: 999px;
+
+  /* ── Spacing (4px base) ── */
+  --at-space-1: 4px;   --at-space-2: 8px;   --at-space-3: 12px;
+  --at-space-4: 16px;  --at-space-5: 20px;  --at-space-6: 24px;
+  --at-space-8: 32px;  --at-space-10: 40px; --at-space-12: 48px;
+  --at-space-16: 64px; --at-space-20: 80px;
+
+  /* ── Shadows & glows (tuned to read as depth on near-black, not as soft
+     light-mode tints — tight + dark ambient, saturated glow so it pops) ── */
+  --at-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --at-shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --at-shadow-lg: 0 24px 60px -12px rgba(0, 0, 0, 0.55), 0 8px 24px -4px rgba(0, 0, 0, 0.35);
+  --at-glow-green: 0 0 0 1px rgba(24, 201, 126, 0.25), 0 0 32px rgba(24, 201, 126, 0.25), 0 8px 24px rgba(24, 201, 126, 0.15);
+  --at-glow-cyan:  0 0 0 1px rgba(20, 168, 199, 0.25), 0 0 32px rgba(20, 168, 199, 0.22), 0 8px 24px rgba(20, 168, 199, 0.13);
+
+  /* ── Typography ── */
+  --at-font-display: 'Space Grotesk', 'Inter', sans-serif;
+  --at-font-body:     'Inter', sans-serif;
+
+  --at-text-xs:   12px;  --at-text-sm:   14px;  --at-text-base: 16px;
+  --at-text-lg:   18px;  --at-text-xl:   22px;  --at-text-2xl:  28px;
+  --at-text-3xl:  36px;  --at-text-4xl:  48px;
+
+  --at-weight-regular: 400; --at-weight-medium: 500;
+  --at-weight-semibold: 600; --at-weight-bold: 700;
+
+  --at-leading-tight: 1.15; --at-leading-normal: 1.5; --at-leading-relaxed: 1.7;
+
+  /* ── Motion ── */
+  --at-duration-instant: 100ms;
+  --at-duration-fast:    180ms;
+  --at-duration-base:    320ms;
+  --at-duration-slow:    520ms;
+  --at-ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --at-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Light variant of the new system — kept so the existing theme toggle
+   doesn't lose functionality once pages migrate onto --at- tokens. Dark is
+   the primary/default experience per the new brief; this exists as the
+   secondary mode, not the other way around (the old system defaulted to
+   light-first). Override scope mirrors the existing [data-theme] approach
+   already used by theme-dark.css. */
+[data-theme='light'] {
+  --at-bg-void:      #f4f8f6;
+  --at-bg-base:      #eef5f1;
+  --at-bg-surface:   #ffffff;
+  --at-bg-surface-2: #f6faf8;
+  --at-bg-surface-3: #eef5f1;
+
+  --at-glass-fill:          rgba(10, 30, 20, 0.035);
+  --at-glass-fill-strong:   rgba(10, 30, 20, 0.06);
+  --at-glass-fill-pressed:  rgba(10, 30, 20, 0.05);
+  --at-glass-border:        rgba(10, 40, 25, 0.08);
+  --at-glass-border-strong: rgba(10, 40, 25, 0.14);
+
+  --at-text-primary:   #0b1f14;
+  --at-text-secondary: #45594d;
+  --at-text-tertiary:  #7c9087;
+
+  --at-border-subtle:  rgba(10, 40, 25, 0.06);
+  --at-border-default: rgba(10, 40, 25, 0.1);
+  --at-border-strong:  rgba(10, 40, 25, 0.18);
+
+  --at-shadow-sm: 0 1px 2px rgba(15, 35, 25, 0.08);
+  --at-shadow-md: 0 8px 24px -4px rgba(15, 35, 25, 0.12), 0 2px 8px rgba(15, 35, 25, 0.06);
+  --at-shadow-lg: 0 24px 60px -12px rgba(15, 35, 25, 0.16), 0 8px 24px -4px rgba(15, 35, 25, 0.08);
+}
+
+/* Respect prefers-reduced-motion globally for anything driven by plain CSS
+   transitions/animations (Framer Motion components are handled separately
+   via MotionConfig reducedMotion="user" in main.jsx). */
+@media (prefers-reduced-motion: reduce) {
+  .at-ambient-bg * {
+    animation: none !important;
+  }
+}

@@ -1,13 +1,14 @@
+
 import { useState } from 'react';
 import {
   SOIL_COLOR_OPTIONS, SOIL_TEXTURE_OPTIONS, SOIL_DRAINAGE_OPTIONS, COMPOST_OPTIONS,
   estimateSoilFromQuestionnaire,
 } from '../../utils/soilHeuristic.js';
 
-/* Visual indicator for an option: a literal color swatch for the soil-color question, a stack of
-   filled/outline droplets for the drainage question (more droplets = slower drainage), or a
-   single icon for texture/compost — picked per-option so each question gets the indicator that
-   actually communicates it best, instead of one generic icon style for everything. */
+/* Visual indicator for an option: a literal color swatch for the soil-color question, or a stack
+   of filled/outline droplets for the drainage question (more droplets = slower drainage). Texture
+   and compost questions have no visual here at all — their label + sub text already communicate
+   the option fully, and a previous generic single-icon treatment for those two was disliked. */
 function OptionVisual({ opt }) {
   if (opt.swatch) {
     return <div style={{ width: 30, height: 30, borderRadius: '50%', background: opt.swatch, border: '2px solid var(--border-strong)', margin: '0 auto 10px' }} />;
@@ -23,15 +24,12 @@ function OptionVisual({ opt }) {
       </div>
     );
   }
-  if (opt.icon) {
-    return <svg className="ic-lg" style={{ display: 'block', margin: '0 auto 10px', color: 'var(--g-600)' }}><use href={`#${opt.icon}`} /></svg>;
-  }
   return null;
 }
 
-function OptionGrid({ options, value, onPick }) {
+function OptionGrid({ options, value, onPick, columns }) {
   return (
-    <div className="sgrid">
+    <div className="sgrid" style={columns ? { gridTemplateColumns: `repeat(${columns}, 1fr)` } : undefined}>
       {options.map(opt => (
         <div
           key={opt.value}
@@ -87,7 +85,7 @@ export default function SoilQuestionnaire({ soil, setSoil }) {
     <div>
       <div className="fg">
         <label className="flbl">What color is your soil?</label>
-        <OptionGrid options={SOIL_COLOR_OPTIONS} value={color} onPick={(v) => update('color', v)} />
+        <OptionGrid options={SOIL_COLOR_OPTIONS} value={color} onPick={(v) => update('color', v)} columns={SOIL_COLOR_OPTIONS.length} />
       </div>
       <div className="fg">
         <label className="flbl">How does it feel when you squeeze a handful?</label>

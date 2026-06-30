@@ -1,5 +1,4 @@
 import Logo from '../Logo.jsx';
-import { useTheme } from '../../state/ThemeContext.jsx';
 
 /* Sidebar nav — ported verbatim from index.html's #sidebar. `active` is the current screen id
    (e.g. 'dash'), `onNav` is called with the target id on click, mirroring nav(id). */
@@ -12,7 +11,6 @@ const NAV_ITEMS = [
 ];
 
 export default function Sidebar({ active, onNav, avatarInitials }) {
-  const { theme, toggleTheme } = useTheme();
   return (
     <nav id="sidebar" aria-label="Main navigation">
       <div className="logo"><Logo size="sm" /></div>
@@ -29,14 +27,6 @@ export default function Sidebar({ active, onNav, avatarInitials }) {
         </button>
       ))}
       <div className="sbot">
-        <button
-          className="nb"
-          onClick={toggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-        >
-          <svg className="ic"><use href={theme === 'dark' ? '#i-sun' : '#i-moon'} /></svg>
-          <span className="tip">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
-        </button>
         <button
           className={`nb${active === 'sett' ? ' on' : ''}`}
           id="nb-sett"

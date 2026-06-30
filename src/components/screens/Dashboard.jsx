@@ -310,8 +310,8 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
           <svg viewBox="0 0 400 145" style={{ width: '100%', height: 145 }}>
             <defs>
               <linearGradient id="ndvi-grad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#2d8c3e" stopOpacity=".28" />
-                <stop offset="100%" stopColor="#2d8c3e" stopOpacity="0" />
+                <stop offset="0%" stopColor="var(--g-500)" stopOpacity=".28" />
+                <stop offset="100%" stopColor="var(--g-500)" stopOpacity="0" />
               </linearGradient>
             </defs>
             <line x1="0" y1="120" x2="400" y2="120" stroke="var(--border)" strokeWidth=".75" />

@@ -110,11 +110,13 @@
   border-radius: var(--r-lg);
   padding: 22px;
   position: relative;
-  transition: transform var(--t-mid) var(--ease-spring), box-shadow var(--t-mid), background var(--t-mid);
+  transition: transform var(--t-mid) var(--ease-spring), box-shadow var(--t-mid), background var(--t-mid), border-color var(--t-mid);
   box-shadow: var(--sh-3d-1);
   overflow: hidden;
   transform: var(--tilt-card);
   transform-style: preserve-3d;
+  backdrop-filter: blur(var(--glass-blur, 20px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 20px));
 }
 .mc::before {
   content: '';
@@ -128,6 +130,7 @@
 }
 .mc:hover {
   background: var(--grad-card-hover);
+  border-color: var(--border-strong);
   transform: var(--tilt-card-hover);
   box-shadow: var(--sh-3d-3), var(--sh-glow-strong);
 }
@@ -181,9 +184,11 @@
   border-radius: var(--r-lg);
   padding: 22px;
   box-shadow: var(--sh-3d-1);
-  transition: box-shadow var(--t-mid), transform var(--t-mid) var(--ease-spring);
+  transition: box-shadow var(--t-mid), transform var(--t-mid) var(--ease-spring), border-color var(--t-mid);
+  backdrop-filter: blur(var(--glass-blur, 20px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 20px));
 }
-.cc:hover { box-shadow: var(--sh-3d-2); transform: translateY(-3px); }
+.cc:hover { box-shadow: var(--sh-3d-2), var(--sh-glow); border-color: var(--border-strong); transform: translateY(-3px); }
 .ch { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; flex-wrap: wrap; gap: 8px; }
 .ct { font-family: var(--font-d); font-size: 15px; font-weight: 700; color: var(--txt); letter-spacing: -.01em; }
 .cst { font-size: 11.5px; color: var(--txt3); margin-top: 2px; }
@@ -218,8 +223,10 @@
   transition: all var(--t-mid) var(--ease-spring);
   cursor: pointer;
   box-shadow: var(--sh-3d-1);
+  backdrop-filter: blur(var(--glass-blur, 20px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 20px));
 }
-.rc:hover { box-shadow: var(--sh-3d-2), var(--sh-glow-strong); transform: translateY(-3px); border-color: var(--teal-200); }
+.rc:hover { box-shadow: var(--sh-3d-2), var(--sh-glow-strong); transform: translateY(-3px) scale(1.01); border-color: var(--border-strong); }
 .rci { width: 42px; height: 42px; border-radius: var(--r-md); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .rci.g { background: var(--chip-g-bg); color: var(--chip-g-fg); }
 .rci.a { background: var(--chip-gold-bg); color: var(--chip-gold-fg); }
@@ -333,29 +340,32 @@ input[type="date"].fin::-webkit-calendar-picker-indicator:hover { background: va
 /* ── Weather Strip ── */
 .wx {
   margin: 20px 30px 0;
-  background: linear-gradient(135deg, rgba(30,60,40,.92) 0%, rgba(20,45,30,.96) 100%);
+  background: linear-gradient(135deg, rgba(10,16,12,.94) 0%, rgba(4,8,5,.97) 100%);
+  border: 1px solid var(--border-strong);
   border-radius: var(--r-xl);
   padding: 22px 26px;
   display: flex; align-items: center; gap: 24px;
   position: relative; flex-wrap: wrap;
   overflow: hidden;
-  box-shadow: 0 8px 32px rgba(11,34,16,.18), inset 0 1px 0 rgba(255,255,255,.06);
+  box-shadow: 0 8px 32px rgba(0,0,0,.4), 0 0 28px rgba(0,230,118,.16), inset 0 1px 0 rgba(255,255,255,.06);
   color: #fff;
+  backdrop-filter: blur(var(--glass-blur, 20px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 20px));
 }
 .wx::before {
   content: '';
   position: absolute;
   top: -40%; right: -5%;
-  width: 200px; height: 200px;
-  background: radial-gradient(circle, rgba(212,150,12,.15) 0%, transparent 70%);
+  width: 220px; height: 220px;
+  background: radial-gradient(circle, rgba(0,230,118,.22) 0%, transparent 70%);
   pointer-events: none;
 }
 .wx::after {
   content: '';
   position: absolute;
   bottom: -20%; left: 10%;
-  width: 150px; height: 150px;
-  background: radial-gradient(circle, rgba(45,140,62,.12) 0%, transparent 70%);
+  width: 170px; height: 170px;
+  background: radial-gradient(circle, rgba(43,255,160,.14) 0%, transparent 70%);
   pointer-events: none;
 }
 
@@ -686,6 +696,15 @@ input[type="date"].fin::-webkit-calendar-picker-indicator:hover { background: va
   animation: orbit 1.4s linear infinite;
   box-shadow: 0 2px 8px rgba(212,150,12,.5);
 }
+
+/* The brand sprout mark (Logo.jsx) draws in the same --g-500/--g-600 green family as .orb's own
+   gradient background, which would wash the icon out against the lighter end of that gradient -
+   give it a near-black backdrop instead, like everywhere else the mark appears (sidebar, landing),
+   so it glows rather than blends in. */
+.orb-logo {
+  background: radial-gradient(circle, var(--bg-elev) 0%, var(--bg-sunken) 100%);
+}
+.orb-logo::after { display: none; }
 .load-steps {
   display: flex; flex-direction: column; gap: 7px; width: 100%;
 }
@@ -700,7 +719,7 @@ input[type="date"].fin::-webkit-calendar-picker-indicator:hover { background: va
 .load-step.active { color: var(--txt); background: var(--bg-sunken); font-weight: 600; }
 .load-step-icon { width: 18px; height: 18px; flex-shrink: 0; }
 .ltit { font-family: var(--font-d); font-size: 20px; font-weight: 800; color: var(--txt); letter-spacing: -.02em; }
-.lsub { font-size: 13px; color: var(--txt3); margin-top: -12px; }
+.lsub { font-size: 13px; color: var(--txt3); margin-top: 8px; }
 .lprogw {
   width: 100%;
   background: var(--bg-sunken); border-radius: 8px;
@@ -734,17 +753,6 @@ input[type="date"].fin::-webkit-calendar-picker-indicator:hover { background: va
   box-shadow: var(--sh-2);
   cursor: pointer;
 }
-
-/* ── Canopy density picker ── */
-.canopy-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.canopy-opt {
-  background: var(--bg-elev); border: 1.5px solid var(--border); border-radius: var(--r-lg);
-  padding: 16px 10px; cursor: pointer; transition: all var(--t-mid); text-align: center;
-  box-shadow: var(--sh-1); display: flex; flex-direction: column; align-items: center; gap: 8px;
-}
-.canopy-opt:hover { border-color: var(--g-300); box-shadow: var(--sh-2); transform: translateY(-2px); background: var(--g-50); }
-.canopy-opt.on { border-color: var(--green); background: var(--g-50); box-shadow: var(--sh-glow); }
-.canopy-opt svg { width: 30px; height: 30px; color: var(--g-600); }
 
 /* ── Plots + Preview tab switcher (floats over both the plain Plots view and the dark Unity
    preview, so one consistent style works on both) ── */

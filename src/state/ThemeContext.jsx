@@ -1,38 +1,26 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect } from 'react';
 
-const STORAGE_KEY = 'agriland_theme';
-
-function getInitialTheme() {
-  // Always starts light unless the farmer has explicitly toggled dark mode before — auto-switching
-  // based on OS preference meant some users saw an unrequested, only-partially-styled dark mode
-  // on first load with no idea why.
-  const saved = localStorage.getItem(STORAGE_KEY);
-  return saved === 'dark' ? 'dark' : 'light';
-}
-
-const ThemeContext = createContext(null);
+/* Dark — the "black & electric green" agri-tech identity — is now the ONLY theme the app ships;
+   there is no light mode to fall back to or toggle into. (A previous revision defaulted to dark
+   but still allowed a saved 'light' preference from localStorage to override it, which is exactly
+   why a returning browser could keep showing the old light theme after the redesign shipped.)
+   useTheme() is kept as a context (rather than deleting it outright) only because it's still a
+   convenient single place components reach for theme-aware values; theme itself is now constant. */
+const ThemeContext = createContext({ theme: 'dark' });
 
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(getInitialTheme);
-
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem(STORAGE_KEY, theme);
-  }, [theme]);
-
-  function toggleTheme() {
-    setTheme(t => (t === 'dark' ? 'light' : 'dark'));
-  }
+    document.documentElement.setAttribute('data-theme', 'dark');
+    localStorage.removeItem('agriland_theme');
+  }, []);
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme: 'dark' }}>
       {children}
     </ThemeContext.Provider>
   );
 }
 
 export function useTheme() {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) throw new Error('useTheme must be used within a ThemeProvider');
-  return ctx;
+  return useContext(ThemeContext);
 }

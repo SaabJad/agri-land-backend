@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { Unity, Session } from '../../api/api.js';
-import { useTheme } from '../../state/ThemeContext.jsx';
 
 /* Settings screen — ported verbatim from index.html, including exportPlotsJSON() from js/app.js. */
 export default function Settings({ active, fd, showApiStatus }) {
   const [exporting, setExporting] = useState(false);
-  const { theme, toggleTheme } = useTheme();
 
   async function exportPlotsJSON() {
     setExporting(true);
@@ -61,13 +59,6 @@ export default function Settings({ active, fd, showApiStatus }) {
           <div className="fg"><label className="flbl">Farm Name</label><input className="fin" type="text" defaultValue="Green Valley Farm" /></div>
           <div className="fg"><label className="flbl">Location</label><input className="fin" type="text" defaultValue="Bekaa Valley, Lebanon" /></div>
           <button className="btnp">Save Changes</button>
-        </div>
-        <div className="cc" style={{ marginBottom: 16 }}>
-          <div className="ct" style={{ marginBottom: 14 }}>Appearance</div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--txt)' }}>Dark theme</div><div style={{ fontSize: 11.5, color: 'var(--txt3)' }}>Switch the whole app to a dark color scheme</div></div>
-            <label className="toggle"><input type="checkbox" checked={theme === 'dark'} onChange={toggleTheme} /><span className="toggle-slider"></span></label>
-          </div>
         </div>
         <div className="cc" style={{ marginBottom: 16 }}>
           <div className="ct" style={{ marginBottom: 14 }}>Notifications</div>

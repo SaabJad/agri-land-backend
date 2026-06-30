@@ -1,0 +1,71 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   AGRILAND — Logo grow-in animation
+   Plays once whenever a <Logo/> mounts (sidebar on app load, every loading
+   screen, onboarding's Welcome/Auth screens) — pure CSS keyframes scoped to
+   the SVG's own child classes, so no JS/observer is needed to trigger it.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+@keyframes lm-stem-draw {
+  from { stroke-dashoffset: 26; }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes lm-leaf-grow {
+  from { transform: scale(0.2); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+@keyframes lm-node-pop {
+  0%   { transform: scale(0); opacity: 0; }
+  70%  { transform: scale(1.35); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes lm-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.logo-mark .lm-rows { opacity: 0; animation: lm-fade-in 0.5s ease-out 0.05s forwards; }
+
+.logo-mark .lm-stem {
+  stroke-dasharray: 26;
+  stroke-dashoffset: 26;
+  animation: lm-stem-draw 0.6s cubic-bezier(.22, 1, .36, 1) 0.1s forwards;
+}
+
+.logo-mark .lm-leaf {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation: lm-leaf-grow 0.45s cubic-bezier(.22, 1, .36, 1) forwards;
+}
+.logo-mark .lm-leaf-l { animation-delay: 0.42s; }
+.logo-mark .lm-leaf-r { animation-delay: 0.56s; }
+
+.logo-mark .lm-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: lm-node-pop 0.4s cubic-bezier(.34, 1.56, .64, 1) forwards;
+}
+.logo-mark .lm-node-top { animation-delay: 0.62s; }
+.logo-mark .lm-node-l   { animation-delay: 0.8s; }
+.logo-mark .lm-node-r   { animation-delay: 0.92s; }
+
+.logo-mark .lm-synapse {
+  opacity: 0;
+  animation: lm-fade-in 0.5s ease-out 1.05s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-mark .lm-rows,
+  .logo-mark .lm-leaf,
+  .logo-mark .lm-node,
+  .logo-mark .lm-synapse {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .logo-mark .lm-stem {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

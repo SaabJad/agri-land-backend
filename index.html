@@ -4,8 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AgriLand — Smart Farming Intelligence</title>
+<!-- Plus Jakarta Sans stays loaded here for pages not yet migrated to the new design system
+     (--font-d in variables.css). Inter is no longer requested from here — main.jsx now
+     self-hosts it via @fontsource (same family name, so --font-b's existing 'Inter' references
+     resolve identically) alongside the new system's Space Grotesk, avoiding a redundant second
+     download of the same font from two different sources. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
 <div id="root"></div>

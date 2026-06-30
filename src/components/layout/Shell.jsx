@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import Sidebar from './Sidebar.jsx';
 import NotificationPanel from '../NotificationPanel.jsx';
-import AddPlotModal from '../modals/AddPlotModal.jsx';
 import Dashboard from '../screens/Dashboard.jsx';
 import PlotsAndPreview from '../screens/PlotsAndPreview.jsx';
 import Chat from '../screens/Chat.jsx';
@@ -18,7 +17,6 @@ export default function Shell({ fd, setupSkipped, onResumeSetup, showApiStatus }
   const Session = useSession();
   const [active, setActive] = useState('dash');
   const [notifOpen, setNotifOpen] = useState(false);
-  const [addPlotOpen, setAddPlotOpen] = useState(false);
   const [plotsLiveInnerTab, setPlotsLiveInnerTab] = useState('plots');
 
   function nav(id) {
@@ -40,7 +38,6 @@ export default function Shell({ fd, setupSkipped, onResumeSetup, showApiStatus }
     function onKeyDown(e) {
       if (e.key === 'Escape') {
         setNotifOpen(false);
-        setAddPlotOpen(false);
       }
     }
     document.addEventListener('click', onDocClick);
@@ -92,19 +89,18 @@ export default function Shell({ fd, setupSkipped, onResumeSetup, showApiStatus }
         <PlotsAndPreview
           active={active}
           fd={fd}
-          onOpenAddPlot={() => setAddPlotOpen(true)}
+          onOpenAddPlot={onResumeSetup}
           userId={Session.userId}
           farmId={Session.farmId}
           onNav={nav}
           onInnerTabChange={setPlotsLiveInnerTab}
         />
-        <Chat active={active} name={fd?.name} />
+        <Chat active={active} name={fd?.name} plots={fd?.plots} />
         <Analytics active={active} fd={fd} farmId={Session.farmId} />
         <Schedule active={active} />
         <Settings active={active} fd={fd} showApiStatus={showApiStatus} />
       </main>
       <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} farmId={Session.farmId} />
-      <AddPlotModal open={addPlotOpen} onClose={() => setAddPlotOpen(false)} />
     </div>
   );
 }

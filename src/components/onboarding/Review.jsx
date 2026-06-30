@@ -1,5 +1,5 @@
 /* Step 6 (s6) — plot saved, add-another/generate-dashboard/skip buttons. Ported verbatim. */
-export default function Review({ active, summary, plotsArr, onAddAnother, onLaunch, onSkip }) {
+export default function Review({ active, summary, plotsArr, onAddAnother, onLaunch, onSkip, isResuming }) {
   if (!active) return null;
   return (
     <div id="s6">
@@ -37,8 +37,14 @@ export default function Review({ active, summary, plotsArr, onAddAnother, onLaun
         <div className="diag-head-sub" style={{ marginBottom: 18 }}>You can set up every field now, or come back from "My Plots" later.</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <button className="btnp" onClick={onAddAnother}><svg className="ic ic-sm"><use href="#i-plus" /></svg> Yes, add another plot</button>
-          <button className="btns" style={{ justifyContent: 'center' }} onClick={onLaunch}><svg className="ic ic-sm"><use href="#i-check-circle" /></svg> No, generate my dashboard</button>
-          <button className="btns" style={{ justifyContent: 'center', borderStyle: 'dashed' }} onClick={onSkip}><svg className="ic ic-sm"><use href="#i-clock" /></svg> Skip — finish setup later</button>
+          {isResuming ? (
+            <button className="btns" style={{ justifyContent: 'center' }} onClick={onLaunch}><svg className="ic ic-sm"><use href="#i-check-circle" /></svg> Done — back to My Plots</button>
+          ) : (
+            <>
+              <button className="btns" style={{ justifyContent: 'center' }} onClick={onLaunch}><svg className="ic ic-sm"><use href="#i-check-circle" /></svg> No, generate my dashboard</button>
+              <button className="btns" style={{ justifyContent: 'center', borderStyle: 'dashed' }} onClick={onSkip}><svg className="ic ic-sm"><use href="#i-clock" /></svg> Skip — finish setup later</button>
+            </>
+          )}
         </div>
       </div>
     </div>

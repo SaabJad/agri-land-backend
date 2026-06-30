@@ -65,8 +65,10 @@ async function searchPlace(query) {
    resolved lat/lon is reported upward via onPick. Free OpenStreetMap tiles + Nominatim geocoding —
    no API key needed. Nominatim's usage policy caps free use to ~1 req/sec, so search is debounced
    and reverse geocoding only fires once a pin placement settles, not on every drag frame. */
-export default function LocationMap({ lat, lon, onPick, onAddressResolved }) {
-  const [query, setQuery] = useState('');
+export default function LocationMap({ lat, lon, onPick, onAddressResolved, initialQuery }) {
+  // Seed from the already-resolved address label (e.g. carried forward from the previous plot) so
+  // the box is filled immediately on render, not after a ~1-2s Nominatim round-trip.
+  const [query, setQuery] = useState(initialQuery || '');
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [address, setAddress] = useState('');
@@ -88,6 +90,10 @@ export default function LocationMap({ lat, lon, onPick, onAddressResolved }) {
       .then(result => {
         if (cancelled) return;
         setAddress(result.displayName);
+        // Show the resolved place directly in the search box (not just as a caption below the
+        // map) — this is what makes a carried-forward or just-picked location visibly "filled
+        // in" rather than looking like an empty, unanswered field.
+        setQuery(result.displayName);
         onAddressResolved?.(result);
       })
       .catch(() => { if (!cancelled) setAddress(''); });

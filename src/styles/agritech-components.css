@@ -1,0 +1,222 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   AGRILAND — "Futuristic Agri-Tech" Component Styles (v2)
+   Everything here is scoped to .at- prefixed classes, built only on top of
+   the --at- tokens in agritech-tokens.css. Purely additive — no existing
+   selector from components.css/screens.css/layout.css is touched or
+   overridden.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Root surface ── */
+.at-root {
+  background: var(--at-bg-base);
+  color: var(--at-text-primary);
+  font-family: var(--at-font-body);
+  min-height: 100vh;
+  position: relative;
+  isolation: isolate; /* keeps the ambient background's z-index local to this subtree */
+}
+
+/* ── Typography ── */
+.at-display {
+  font-family: var(--at-font-display);
+  font-weight: var(--at-weight-bold);
+  letter-spacing: -0.01em;
+  color: var(--at-text-primary);
+}
+.at-h1 { font-size: var(--at-text-4xl); line-height: var(--at-leading-tight); }
+.at-h2 { font-size: var(--at-text-3xl); line-height: var(--at-leading-tight); }
+.at-h3 { font-size: var(--at-text-2xl); line-height: var(--at-leading-tight); }
+.at-body {
+  font-size: var(--at-text-base);
+  color: var(--at-text-secondary);
+  line-height: var(--at-leading-normal);
+}
+.at-body--sm { font-size: var(--at-text-sm); }
+.at-eyebrow {
+  font-size: var(--at-text-xs);
+  font-weight: var(--at-weight-semibold);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--at-green-400);
+}
+
+/* ── Ambient background (pure CSS — no JS animation cost beyond GPU
+   compositing on transform/opacity, which is cheap even on low-end
+   hardware). Mounted once at the app root, sits behind all content. ── */
+.at-ambient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.at-ambient-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.32;
+  will-change: transform;
+}
+.at-ambient-blob--1 {
+  width: 560px; height: 560px;
+  background: radial-gradient(circle, var(--at-green-600), transparent 70%);
+  top: -12%; left: -6%;
+  animation: at-drift-1 26s ease-in-out infinite alternate;
+}
+.at-ambient-blob--2 {
+  width: 480px; height: 480px;
+  background: radial-gradient(circle, var(--at-cyan-600), transparent 70%);
+  bottom: -16%; right: -6%;
+  animation: at-drift-2 32s ease-in-out infinite alternate;
+}
+.at-ambient-blob--3 {
+  width: 380px; height: 380px;
+  background: radial-gradient(circle, var(--at-green-700), transparent 70%);
+  top: 38%; right: 18%;
+  animation: at-drift-3 22s ease-in-out infinite alternate;
+}
+@keyframes at-drift-1 { from { transform: translate(0, 0) scale(1); } to { transform: translate(60px, 40px) scale(1.12); } }
+@keyframes at-drift-2 { from { transform: translate(0, 0) scale(1); } to { transform: translate(-50px, -30px) scale(1.08); } }
+@keyframes at-drift-3 { from { transform: translate(0, 0) scale(1); } to { transform: translate(30px, -50px) scale(0.95); } }
+
+.at-ambient-grid {
+  position: absolute;
+  inset: -50%;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: at-grid-pan 60s linear infinite;
+  opacity: 0.5;
+}
+@keyframes at-grid-pan { from { transform: translate(0, 0); } to { transform: translate(48px, 48px); } }
+
+[data-theme='light'] .at-ambient-blob { opacity: 0.16; }
+[data-theme='light'] .at-ambient-grid { opacity: 0.3; }
+
+@media (prefers-reduced-motion: reduce) {
+  .at-ambient-blob, .at-ambient-grid { animation: none !important; }
+}
+
+/* ── Glass card ── */
+.at-card {
+  position: relative;
+  background: var(--at-glass-fill);
+  border: 1px solid var(--at-glass-border);
+  border-radius: var(--at-radius-lg);
+  backdrop-filter: blur(var(--at-glass-blur));
+  -webkit-backdrop-filter: blur(var(--at-glass-blur));
+  box-shadow: var(--at-shadow-md);
+  padding: var(--at-space-6);
+  overflow: hidden;
+  transition:
+    border-color var(--at-duration-fast) var(--at-ease-standard),
+    box-shadow var(--at-duration-fast) var(--at-ease-standard),
+    background var(--at-duration-fast) var(--at-ease-standard);
+}
+/* Top-edge highlight — a thin light catching the "glass" along the upper border only. */
+.at-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 45%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.at-card--interactive { cursor: pointer; }
+.at-card--interactive:hover {
+  background: var(--at-glass-fill-strong);
+  border-color: var(--at-glass-border-strong);
+  box-shadow: var(--at-shadow-lg);
+}
+.at-card--glow-green { border-color: var(--at-border-accent); box-shadow: var(--at-glow-green); }
+.at-card--glow-cyan  { box-shadow: var(--at-glow-cyan); }
+
+/* ── Buttons ── */
+.at-btn {
+  font-family: var(--at-font-body);
+  font-weight: var(--at-weight-semibold);
+  font-size: var(--at-text-sm);
+  border: none;
+  border-radius: var(--at-radius-md);
+  padding: 12px 22px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--at-space-2);
+  position: relative;
+}
+.at-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.at-btn--primary {
+  background: linear-gradient(135deg, var(--at-green-400), var(--at-green-600));
+  color: var(--at-text-on-accent);
+  box-shadow: var(--at-glow-green);
+}
+.at-btn--secondary {
+  background: var(--at-glass-fill-strong);
+  color: var(--at-text-primary);
+  border: 1px solid var(--at-border-default);
+}
+.at-btn--ghost {
+  background: transparent;
+  color: var(--at-text-secondary);
+  border: 1px solid transparent;
+}
+
+/* ── Inputs ── */
+.at-input {
+  width: 100%;
+  background: var(--at-glass-fill);
+  border: 1px solid var(--at-border-default);
+  border-radius: var(--at-radius-md);
+  padding: 12px 14px;
+  color: var(--at-text-primary);
+  font-family: var(--at-font-body);
+  font-size: var(--at-text-base);
+  transition:
+    border-color var(--at-duration-fast) var(--at-ease-standard),
+    box-shadow var(--at-duration-fast) var(--at-ease-standard);
+}
+.at-input::placeholder { color: var(--at-text-tertiary); }
+.at-input:focus {
+  outline: none;
+  border-color: var(--at-green-500);
+  box-shadow: 0 0 0 3px rgba(24, 201, 126, 0.18);
+}
+
+/* ── Badges ── */
+.at-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--at-text-xs);
+  font-weight: var(--at-weight-semibold);
+  padding: 4px 10px;
+  border-radius: var(--at-radius-full);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.at-badge--green  { background: rgba(24, 201, 126, 0.14); color: var(--at-green-300); }
+.at-badge--cyan   { background: rgba(20, 168, 199, 0.14); color: var(--at-cyan-300); }
+.at-badge--amber  { background: var(--at-warning-soft);   color: var(--at-warning); }
+.at-badge--danger { background: var(--at-danger-soft);    color: var(--at-danger); }
+
+/* ── Stat counter ── */
+.at-stat-value {
+  font-family: var(--at-font-display);
+  font-weight: var(--at-weight-bold);
+  font-size: var(--at-text-3xl);
+  color: var(--at-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.at-stat-label {
+  font-size: var(--at-text-sm);
+  color: var(--at-text-secondary);
+  margin-top: var(--at-space-1);
+}

@@ -1,0 +1,249 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   AGRILAND — Landing experience
+   Scoped entirely under .landing-root (forced data-theme="dark" in
+   Landing.jsx) so this fixed dark+green identity holds regardless of the
+   visitor's app-wide light/dark preference, and never leaks into the rest
+   of the app's stylesheet.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.landing-root {
+  position: relative;
+  background: var(--bg);
+  color: var(--txt);
+  font-family: var(--font-b);
+  overflow-x: hidden;
+}
+
+.landing-canvas-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+.landing-fallback-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 0%, rgba(0, 230, 118, 0.16), transparent 60%),
+    linear-gradient(180deg, #0a1410 0%, #0a0a0a 60%);
+}
+
+/* Sits between the 3D canvas and the text content. The crop field is a backdrop, not a subject —
+   this keeps headline/body copy readable against it no matter how bright the scroll-driven
+   "daylight" gets, without needing per-section background colors that would fight the glass
+   panels' translucency. */
+.landing-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(5, 5, 5, 0.78) 0%, rgba(5, 5, 5, 0.32) 22%, rgba(5, 5, 5, 0.32) 78%, rgba(5, 5, 5, 0.78) 100%),
+    radial-gradient(ellipse 70% 60% at 50% 35%, rgba(5, 5, 5, 0.15), rgba(5, 5, 5, 0.6) 75%);
+}
+
+.landing-content {
+  position: relative;
+  z-index: 1;
+}
+
+.landing-hero,
+.landing-feature,
+.landing-final-cta {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0 9vw;
+  position: relative;
+}
+
+.landing-final-cta {
+  align-items: center;
+  text-align: center;
+}
+
+.landing-eyebrow {
+  font-family: var(--font-d);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--g-600);
+  margin-bottom: 18px;
+}
+
+.landing-h1 {
+  font-family: var(--font-d);
+  font-size: clamp(44px, 8vw, 96px);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  max-width: 14ch;
+  margin: 0 0 24px;
+  color: var(--txt);
+}
+
+.landing-glow-text {
+  color: var(--g-500);
+  text-shadow: 0 0 28px rgba(0, 230, 118, 0.55), 0 0 64px rgba(0, 230, 118, 0.25);
+}
+
+.landing-lede {
+  font-size: clamp(16px, 1.6vw, 20px);
+  line-height: 1.55;
+  color: var(--txt2);
+  max-width: 46ch;
+  margin: 0 0 40px;
+}
+
+.landing-h2 {
+  font-family: var(--font-d);
+  font-size: clamp(26px, 3.4vw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 16px;
+  color: var(--txt);
+}
+
+.landing-body {
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--txt2);
+  max-width: 44ch;
+  margin: 0;
+}
+
+.landing-glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: clamp(28px, 4vw, 56px);
+  max-width: 640px;
+  box-shadow: var(--sh-3);
+  transition: border-color var(--t-mid) var(--ease-out), box-shadow var(--t-mid) var(--ease-out);
+}
+
+.landing-glass-panel:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--sh-glow);
+}
+
+.magnetic-btn {
+  font-family: var(--font-d);
+  font-size: 16px;
+  font-weight: 600;
+  color: #04140a;
+  background: var(--grad-btn);
+  border: none;
+  border-radius: var(--r-lg);
+  padding: 16px 34px;
+  cursor: pointer;
+  box-shadow: var(--sh-glow);
+  transition: box-shadow var(--t-mid) var(--ease-out), transform var(--t-fast) var(--ease-out);
+}
+
+.magnetic-btn:hover {
+  box-shadow: var(--sh-glow-strong);
+}
+
+.magnetic-btn:active {
+  transform: scale(0.97);
+}
+
+/* Custom cursor dot — desktop-only, see CustomCursor.jsx for the fine-pointer + reduced-motion
+   gate. Positioned via GSAP-driven transform (x/y set with quickTo), not top/left, so the browser
+   never has to repaint layout on every mouse move. */
+.landing-cursor {
+  position: fixed;
+  top: -7px;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--g-500);
+  box-shadow: 0 0 16px rgba(0, 230, 118, 0.7);
+  pointer-events: none;
+  z-index: 50;
+  mix-blend-mode: difference;
+}
+
+/* The "seed to harvest" growth illustration — sits where a plain decorative sphere used to float
+   in the 3D scene. Positioned as a normal screen-space DOM element (not a 3D mesh) specifically so
+   its stage label stays crisp and legible regardless of camera drift.
+
+   Fixed to the viewport (like .landing-canvas-layer) rather than absolutely positioned inside
+   .landing-hero — it used to live inside the hero section and scroll out of view within the first
+   ~15% of the page, long before scroll progress had grown the plant past "germination". Pinning it
+   to the viewport keeps it visible and growing for the entire scroll, finishing mature alongside
+   the final "Your field is waiting" section. */
+.growth-orb {
+  position: fixed;
+  right: 7vw;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 240px;
+  height: 290px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.growth-orb-glow {
+  position: absolute;
+  inset: 12% 8%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 230, 118, 0.22) 0%, rgba(0, 230, 118, 0.06) 55%, transparent 80%);
+  filter: blur(2px);
+  z-index: 0;
+}
+
+.growth-orb-svg {
+  width: 100%;
+  height: 240px;
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 0 18px rgba(0, 230, 118, 0.35));
+}
+
+.growth-orb-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: growth-orb-sway 5.5s ease-in-out infinite;
+}
+
+@keyframes growth-orb-sway {
+  0%, 100% { rotate: -1.4deg; }
+  50%      { rotate: 1.4deg; }
+}
+
+.growth-orb-label {
+  margin-top: 10px;
+  font-family: var(--font-d);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--g-600);
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .growth-orb-sway { animation: none; }
+}
+
+@media (max-width: 980px) {
+  .growth-orb { display: none; }
+}
+
+@media (max-width: 720px) {
+  .landing-hero,
+  .landing-feature,
+  .landing-final-cta {
+    padding: 0 6vw;
+  }
+}

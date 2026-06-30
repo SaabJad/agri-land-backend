@@ -4,6 +4,7 @@ import { useFarmData } from '../../state/FarmDataContext.jsx';
 import { Unity } from '../../api/api.js';
 import { stageNames } from '../../api/diagnostic.js';
 
+import Logo from '../Logo.jsx';
 import Auth from './Auth.jsx';
 import Welcome from './Welcome.jsx';
 import Location from './Location.jsx';
@@ -39,16 +40,28 @@ const SOIL_STATE_BY_DRAINAGE = { fast: 'DRY', moderate: 'DRY', slow: 'WET' };
 // the generated terrain's edge once their combined width exceeded it.
 const PLOT_GAP_M = 20;
 
-function defaultPlotFields(plotsCount) {
+// carryForwardLocation is the previous plot's resolved location (lat/lon/country/region/district/
+// addressLabel) — every plot added within the same onboarding session is on the same farm, so
+// re-asking for a location the farmer already gave (and that "Add another plot" never even
+// presented as already-known) was the actual bug being reported, not a missing feature. Still
+// fully editable on the Location step (a farmer with genuinely non-contiguous fields can move the
+// pin), just no longer forced to re-pick from scratch every time.
+function defaultPlotFields(plotsCount, carryForwardLocation) {
   return {
     pln: plotsCount === 0 ? 'North Field' : `Field ${plotsCount + 1}`,
-    // No default lat/lon — left unset until the farmer actually picks/searches a location on the
-    // map, so nobody accidentally submits an unintentional default location.
-    lat: '',
-    lon: '',
+    lat: carryForwardLocation?.lat ?? '',
+    lon: carryForwardLocation?.lon ?? '',
+    country: carryForwardLocation?.country ?? '',
+    region: carryForwardLocation?.region ?? '',
+    district: carryForwardLocation?.district ?? '',
+    addressLabel: carryForwardLocation?.addressLabel ?? '',
     pw: '200',
     ph: '150',
   };
+}
+
+function todayIso() {
+  return new Date().toISOString().split('T')[0];
 }
 
 export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
@@ -68,8 +81,16 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
   const [name, setName] = useState(resumeData?.name || 'Ahmad');
   const [farmName, setFarmName] = useState(resumeData?.farm || 'Green Valley Farm');
 
-  // s2 fields (current plot being configured)
-  const [plotFields, setPlotFields] = useState(defaultPlotFields(resumeData?.plots?.length || 0));
+  // s2 fields (current plot being configured) — resuming a session with already-collected plots
+  // carries the last one's location forward too, same as addAnotherPlot() does mid-session.
+  const [plotFields, setPlotFields] = useState(() => {
+    const lastPlot = resumeData?.plots?.[resumeData.plots.length - 1];
+    return defaultPlotFields(resumeData?.plots?.length || 0, lastPlot && {
+      lat: lastPlot.lat, lon: lastPlot.lon,
+      country: lastPlot.country, region: lastPlot.region,
+      district: lastPlot.district, addressLabel: lastPlot.addressLabel,
+    });
+  });
 
   // s3 fields
   const [crop, setCrop] = useState('Corn');
@@ -275,8 +296,14 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
   }
 
   function addAnotherPlot() {
-    setPlotFields(defaultPlotFields(plotsArr.length));
+    setPlotFields(defaultPlotFields(plotsArr.length, plotFields));
     setCrop('Corn');
+    // Deliberately NOT carried forward, unlike location — silently reusing the previous plot's
+    // planting date is exactly what made every plot in a session predict the same growth stage
+    // regardless of the farmer's height/greenness/density answers (days-since-planting dominates
+    // the model far more than those do). Resetting to today forces a conscious choice per plot
+    // instead of an invisible stale one.
+    setPlantDate(todayIso());
     setPlantHeightCategory('Medium');
     setCropGreennessLevel('Moderate');
     setLeafCanopyDensity('Average');
@@ -320,52 +347,81 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
     }
 
     try {
-      const farmPayload = {
-        farmId: `F-${Date.now()}`,
-        name: builtFd.farm,
-        location: {
-          // Resolved by reverse-geocoding the farmer's actual map pin (LocationMap.jsx) — falls
-          // back to "Unknown" only if geocoding genuinely failed, never to a hardcoded place.
-          country: plotsArr[0]?.country || 'Unknown',
-          region: plotsArr[0]?.region || 'Unknown',
-          district: plotsArr[0]?.district || 'Unknown',
-          // Backend location is farm-level only — using the first plot's coordinates as a
-          // pragmatic stand-in since this UI lets farmers enter per-plot coordinates.
-          latitude: plotsArr[0]?.lat ?? 33.8886,
-          longitude: plotsArr[0]?.lon ?? 35.4955,
-        },
-        // Must fit every plot laid out side-by-side (see toUnityPlotPayload's offsetX) plus
-        // FieldGenerator's own terrainExtraPercent margin — a fixed 1000x1000 regardless of plot
-        // count/size let extra plots' positions fall outside the generated terrain entirely.
-        dimensions: {
-          width: Math.max(
-            1000,
-            plotsArr.reduce((sum, p) => sum + (p.widthM || 200), 0) + PLOT_GAP_M * Math.max(0, plotsArr.length - 1)
-          ),
-          length: Math.max(1000, ...plotsArr.map(p => p.heightM || 150)),
-          unit: 'm',
-        },
-        defaultSoil: { type: 'LOAMY', state: 'MOIST' },
-      };
-      const plotsPayload = plotsArr.map((p, i) => toUnityPlotPayload(p, i, plotsArr));
+      const existingFarmId = Session.farmId;
 
-      const response = await Unity.uploadScene(Session.userId, farmPayload, plotsPayload);
-      Session.farmId = response.farm_id;
-      Session.plotIds = (response.plots || []).map(p => p.id);
-      Session.save();
+      if (existingFarmId) {
+        // Adding plot(s) to an existing farm — do NOT call uploadScene here. That would create a
+        // brand-new farm row every time, orphaning the original farm and all its computed data,
+        // and leaving the new plot disconnected from the farmer's real DB record.
+        // Instead: only submit the NEW plots (dbPlotId === null) via addPlot, which uses the
+        // correct /unity/farms/{id}/plots endpoint scoped to the already-existing farm.
+        const newPlots = plotsArr.filter(p => p.dbPlotId == null);
+        for (const plot of newPlots) {
+          const plotIndex = plotsArr.indexOf(plot);
+          const payload = toUnityPlotPayload(plot, plotIndex, plotsArr);
+          const res = await Unity.addPlot(existingFarmId, payload);
+          const dbId = res?.plot?.id ?? null;
+          // Attach DB id back onto the plot object (same reference that builtFd.plots points to).
+          plot.dbPlotId = dbId;
+          if (dbId != null) Session.plotIds = [...(Session.plotIds || []), dbId];
+        }
+        Session.save();
 
-      // Attach each plot's real DB id back onto plotsArr (and therefore builtFd.plots, since
-      // it's the same array reference) — needed for any feature that calls a /plots/{id}/...
-      // endpoint later (e.g. logging an irrigation event from the Analytics page).
-      (response.plots || []).forEach((dbPlot, i) => {
-        if (plotsArr[i]) plotsArr[i].dbPlotId = dbPlot.id;
-      });
+        // Poll until the backend's background AI task finishes for the new plot(s).
+        const newIdentifiers = newPlots.map(p => p.id);
+        const computed = await waitForComputedData(existingFarmId, Session.userId, newIdentifiers);
+        const ready = !!computed;
+        if (ready) builtFd.computed = computed;
+        showApiStatus?.(ready ? 'Plot saved ✓' : 'Plot saved — AI computing, refresh in a moment', ready ? 'ok' : 'pending');
+      } else {
+        // First-time signup: create the full farm + all plots in one call.
+        const farmPayload = {
+          farmId: `F-${Date.now()}`,
+          name: builtFd.farm,
+          location: {
+            // Resolved by reverse-geocoding the farmer's actual map pin (LocationMap.jsx) — falls
+            // back to "Unknown" only if geocoding genuinely failed, never to a hardcoded place.
+            country: plotsArr[0]?.country || 'Unknown',
+            region: plotsArr[0]?.region || 'Unknown',
+            district: plotsArr[0]?.district || 'Unknown',
+            // Backend location is farm-level only — using the first plot's coordinates as a
+            // pragmatic stand-in since this UI lets farmers enter per-plot coordinates.
+            latitude: plotsArr[0]?.lat ?? 33.8886,
+            longitude: plotsArr[0]?.lon ?? 35.4955,
+          },
+          // Must fit every plot laid out side-by-side (see toUnityPlotPayload's offsetX) plus
+          // FieldGenerator's own terrainExtraPercent margin — a fixed 1000x1000 regardless of plot
+          // count/size let extra plots' positions fall outside the generated terrain entirely.
+          dimensions: {
+            width: Math.max(
+              1000,
+              plotsArr.reduce((sum, p) => sum + (p.widthM || 200), 0) + PLOT_GAP_M * Math.max(0, plotsArr.length - 1)
+            ),
+            length: Math.max(1000, ...plotsArr.map(p => p.heightM || 150)),
+            unit: 'm',
+          },
+          defaultSoil: { type: 'LOAMY', state: 'MOIST' },
+        };
+        const plotsPayload = plotsArr.map((p, i) => toUnityPlotPayload(p, i, plotsArr));
 
-      const plotIdentifiers = plotsArr.map(p => p.id);
-      const computed = await waitForComputedData(Session.farmId, Session.userId, plotIdentifiers);
-      const ready = !!computed;
-      if (ready) builtFd.computed = computed;
-      showApiStatus?.(ready ? 'Farm saved to server ✓' : 'Saved — still computing, check back shortly', ready ? 'ok' : 'pending');
+        const response = await Unity.uploadScene(Session.userId, farmPayload, plotsPayload);
+        Session.farmId = response.farm_id;
+        Session.plotIds = (response.plots || []).map(p => p.id);
+        Session.save();
+
+        // Attach each plot's real DB id back onto plotsArr (and therefore builtFd.plots, since
+        // it's the same array reference) — needed for any feature that calls a /plots/{id}/...
+        // endpoint later (e.g. logging an irrigation event from the Analytics page).
+        (response.plots || []).forEach((dbPlot, i) => {
+          if (plotsArr[i]) plotsArr[i].dbPlotId = dbPlot.id;
+        });
+
+        const plotIdentifiers = plotsArr.map(p => p.id);
+        const computed = await waitForComputedData(Session.farmId, Session.userId, plotIdentifiers);
+        const ready = !!computed;
+        if (ready) builtFd.computed = computed;
+        showApiStatus?.(ready ? 'Farm saved to server ✓' : 'Saved — still computing, check back shortly', ready ? 'ok' : 'pending');
+      }
     } catch (e) {
       console.warn('[API] Farm save failed:', e.message);
       showApiStatus?.('Saved locally — backend offline', 'pending');
@@ -424,16 +480,15 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
       <div className="obc" id="ob-inner">
         {step === 'auth' && <Auth onAuthed={authed} showApiStatus={showApiStatus} />}
         {step === 'checking' && (
-          <div className="ld">
-            <div className="orb">
-              <svg viewBox="0 0 24 24" style={{ width: 36, height: 36, stroke: '#fff', strokeWidth: 2, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' }}>
-                <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z" />
-                <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
-              </svg>
-            </div>
-            <div style={{ position: 'relative', zIndex: 1, width: '100%' }}>
-              <div className="ltit">Welcome back…</div>
-              <div className="lsub">Checking for your existing farm</div>
+          <div id="sld">
+            <div className="ld">
+              <div className="orb orb-logo">
+                <Logo size="sm" />
+              </div>
+              <div style={{ position: 'relative', zIndex: 1, width: '100%' }}>
+                <div className="ltit">Welcome back…</div>
+                <div className="lsub">Checking for your existing farm</div>
+              </div>
             </div>
           </div>
         )}
@@ -479,6 +534,7 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
           onAddAnother={addAnotherPlot}
           onLaunch={launch}
           onSkip={skipSetup}
+          isResuming={isResuming}
         />
         <LoadingScreen
           active={step === 'loading'}

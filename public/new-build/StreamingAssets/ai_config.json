@@ -1,0 +1,7 @@
+{
+  "baseUrl": "https://agri-land-backend-production.up.railway.app/api/v1",
+  "userId": "29",
+  "farmId": "F001",
+  "language": "en",
+  "liveFarmId": "73"
+}

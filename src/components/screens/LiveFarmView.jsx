@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Logo from '../Logo.jsx';
 
 /* Embedded Unity WebGL build — sets the iframe src exactly once, carrying the logged-in farmer's
    userId/farmId so FarmAdvisorConfig.cs's WebGL branch loads the right farm.
@@ -100,11 +101,8 @@ export default function LiveFarmView({ active, userId, farmId, onNav }) {
           {!unityReady && (
             <div style={{ position: 'absolute', inset: 0, zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(8,12,9,.7)' }}>
               <div className="ld" style={{ maxWidth: 360 }}>
-                <div className="orb">
-                  <svg viewBox="0 0 24 24" style={{ width: 36, height: 36, stroke: '#fff', strokeWidth: 2, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' }}>
-                    <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z" />
-                    <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
-                  </svg>
+                <div className="orb orb-logo">
+                  <Logo size="sm" />
                 </div>
                 <div style={{ position: 'relative', zIndex: 1, width: '100%' }}>
                   <div className="ltit">Loading your live farm…</div>
