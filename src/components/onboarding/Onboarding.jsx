@@ -160,54 +160,59 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
   // already answered. Only first-time signups (no existing farms) go through the wizard.
   async function loadExistingFarm(resolvedName) {
     if (!Session.userId) return false;
+
+    // Step 1: find the user's farm list. Retry once on failure (Railway cold starts ~5-10s).
+    // This is the gate: if the user has no farms, they must go through setup. If they DO have
+    // a farm, we MUST send them to the dashboard regardless of what happens next — any error
+    // after this point (getFull timeout, partial data, etc.) must NOT send them back to the wizard.
+    let farms;
     try {
-      // Retry once on failure — Railway cold starts routinely take 5-10s; one failure shouldn't
-      // send the user through the full setup wizard again.
-      let farms;
+      farms = await Unity.list(Session.userId);
+    } catch (_) {
       try {
-        farms = await Unity.list(Session.userId);
-      } catch (_) {
         await new Promise(r => setTimeout(r, 3000));
         farms = await Unity.list(Session.userId);
+      } catch (e2) {
+        console.warn('[Onboarding] Unity.list failed after retry:', e2.message);
+        return false;
       }
-      if (!farms || farms.length === 0) return false;
-
-      const mostRecent = farms[farms.length - 1];
-      const full = await Unity.getFull(mostRecent.farm_id, Session.userId);
-
-      Session.farmId = mostRecent.farm_id;
-      Session.plotIds = (mostRecent.plots || []).map(p => p.id);
-      Session.save();
-
-      // mostRecent.plots gives {id (raw DB int), plot_identifier (string)} pairs — the only place
-      // the raw DB id is exposed — so irrigation logging (which needs that int) still works after
-      // a login, not just right after signup.
-      const dbPlotsByStringId = new Map(
-        (mostRecent.plots || []).map(p => [p.plot_identifier, p.id])
-      );
-
-      const rawPlots = full?.plots || [];
-      const normalizedPlots = rawPlots.map((p, i) => normalizeUnityPlot(p, i, full?.farm, dbPlotsByStringId));
-
-      const firstPlot = rawPlots[0];
-      const firstComputed = full?.computed?.plots?.find(p => p.plotId === firstPlot?.plotId) || full?.computed?.plots?.[0];
-
-      onLaunch({
-        name: resolvedName,
-        farm: full?.farm?.name || mostRecent.name,
-        userId: Session.userId,
-        farmId: Session.farmId,
-        plots: normalizedPlots,
-        crop: normalizedPlots[0]?.crop || 'Unknown',
-        stage: firstComputed?.growth?.stage || 'Unknown',
-        locationLabel: [full?.farm?.location?.district, full?.farm?.location?.country].filter(Boolean).join(', ') || null,
-        computed: full?.computed || null,
-      }, false);
-      return true;
-    } catch (e) {
-      console.warn('[Onboarding] Could not load existing farm, falling back to setup wizard:', e.message);
-      return false;
     }
+    if (!farms || farms.length === 0) return false;
+
+    // Step 2: load full farm data. This can fail (AI computation not ready, network hiccup)
+    // without sending the user back to setup — we fall back to a minimal fd so the dashboard
+    // still loads and the polling mechanism picks up the missing data later.
+    const mostRecent = farms[farms.length - 1];
+    Session.farmId = mostRecent.farm_id;
+    Session.plotIds = (mostRecent.plots || []).map(p => p.id);
+    Session.save();
+
+    let full = null;
+    try {
+      full = await Unity.getFull(mostRecent.farm_id, Session.userId);
+    } catch (e) {
+      console.warn('[Onboarding] Unity.getFull failed (launching with minimal data):', e.message);
+    }
+
+    const dbPlotsByStringId = new Map(
+      (mostRecent.plots || []).map(p => [p.plot_identifier, p.id])
+    );
+    const rawPlots = full?.plots || [];
+    const normalizedPlots = rawPlots.map((p, i) => normalizeUnityPlot(p, i, full?.farm, dbPlotsByStringId));
+    const firstComputed = full?.computed?.plots?.[0];
+
+    onLaunch({
+      name: resolvedName,
+      farm: full?.farm?.name || mostRecent.name || 'My Farm',
+      userId: Session.userId,
+      farmId: Session.farmId,
+      plots: normalizedPlots,
+      crop: normalizedPlots[0]?.crop || 'Corn',
+      stage: firstComputed?.growth?.stage || 'Unknown',
+      locationLabel: [full?.farm?.location?.district, full?.farm?.location?.country].filter(Boolean).join(', ') || null,
+      computed: full?.computed || null,
+    }, false);
+    return true;
   }
 
   function authed(user, registeredName) {
