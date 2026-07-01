@@ -239,24 +239,8 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
     });
   }, [active, metrics]);
 
-  // Chart line draw-on animation
-  useEffect(() => {
-    if (active !== 'dash' || chartsAnimatedRef.current || !chartData) return;
-    const path = ndviPathRef.current;
-    if (!path) return;
-    chartsAnimatedRef.current = true;
-    try {
-      const len = path.getTotalLength();
-      path.style.strokeDasharray = len;
-      path.style.strokeDashoffset = len;
-      requestAnimationFrame(() => {
-        path.style.transition = 'stroke-dashoffset 2s cubic-bezier(.22,1,.36,1) .3s';
-        path.style.strokeDashoffset = '0';
-      });
-    } catch (_) {}
-  }, [active, chartData]);
-
-  // Build chart data from real history — returns points + paths or null if no data yet.
+  // Build chart data from real history — must be declared BEFORE the animation effect
+  // that references chartData in its dependency array (TDZ error otherwise).
   // Chart area: x 42..384 (342px), y 12..132 (120px); score 0 → y=132, score 100 → y=12.
   const computeChartData = useCallback(() => {
     const plots = fd?.computed?.computed?.plots || [];
@@ -275,6 +259,23 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
   }, [fd]);
 
   const chartData = computeChartData();
+
+  // Chart line draw-on animation
+  useEffect(() => {
+    if (active !== 'dash' || chartsAnimatedRef.current || !chartData) return;
+    const path = ndviPathRef.current;
+    if (!path) return;
+    chartsAnimatedRef.current = true;
+    try {
+      const len = path.getTotalLength();
+      path.style.strokeDasharray = len;
+      path.style.strokeDashoffset = len;
+      requestAnimationFrame(() => {
+        path.style.transition = 'stroke-dashoffset 2s cubic-bezier(.22,1,.36,1) .3s';
+        path.style.strokeDashoffset = '0';
+      });
+    } catch (_) {}
+  }, [active, chartData]);
 
   /* soil nutrients — derive from fertilization schedule */
   const fertSchedule = (fd?.computed?.computed?.plots || [])
