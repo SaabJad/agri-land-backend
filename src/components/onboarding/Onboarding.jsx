@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSession } from '../../state/SessionContext.jsx';
 import { useFarmData } from '../../state/FarmDataContext.jsx';
 import { Unity } from '../../api/api.js';
+import { logActivity } from '../../utils/activityLog.js';
 import { stageNames } from '../../api/diagnostic.js';
 
 import Logo from '../Logo.jsx';
@@ -368,6 +369,15 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
         Session.save();
 
         // Poll until the backend's background AI task finishes for the new plot(s).
+        // Log each new plot to the activity history
+        for (const plot of newPlots) {
+          logActivity(existingFarmId, {
+            type: 'plot_added', title: 'Plot added',
+            detail: `"${plot.name || plot.id}" — ${plot.crop || 'Corn'}, ${plot.widthM && plot.heightM ? ((plot.widthM * plot.heightM)/10000).toFixed(1)+' ha' : '—'}.`,
+            plotName: plot.name || null,
+          });
+        }
+
         const newIdentifiers = newPlots.map(p => p.id);
         const computed = await waitForComputedData(existingFarmId, Session.userId, newIdentifiers);
         const ready = !!computed;

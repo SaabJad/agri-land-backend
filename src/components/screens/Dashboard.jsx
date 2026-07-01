@@ -1,177 +1,195 @@
-import { useEffect, useRef, useState } from 'react';
-import { Unity } from '../../api/api.js';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { Unity, Notifications } from '../../api/api.js';
 import { useFarmData } from '../../state/FarmDataContext.jsx';
+import { getActivities, seedFromFd } from '../../utils/activityLog.js';
 
-/* Real dashboard data, applied once after farm creation's background computation completes.
-   Health Index and Yield Forecast have no real model behind them in the backend — they're
-   simple, clearly-labeled deterministic derivations from real NDVI/LAI/stage/confidence, not
-   random placeholders and not pretending to be ML outputs themselves.
-   Ported verbatim from js/app.js. */
-const YIELD_BASELINE_BY_STAGE_T_HA = {
-  GERMINATION: 0.5, EMERGENCE: 1.5, EARLY_VEGETATIVE: 3.0, LATE_VEGETATIVE: 5.0,
-  TASSELING: 6.5, GRAIN_FILLING: 8.0, MATURITY: 9.5,
-};
-const YIELD_BAR_MAX_T_HA = 12.0;
-
+/* ── helpers ─────────────────────────────────────────── */
 function animateCounter(el, target, dec, suffix) {
   if (!el) return;
-  const startT = performance.now();
-  const dur = 1400;
+  const startT = performance.now(), dur = 1400;
   const update = (now) => {
-    const pct = Math.min((now - startT) / dur, 1);
-    const ease = 1 - Math.pow(1 - pct, 3);
+    const ease = 1 - Math.pow(1 - Math.min((now - startT) / dur, 1), 3);
     el.textContent = (target * ease).toFixed(dec) + suffix;
-    if (pct < 1) requestAnimationFrame(update);
+    if (ease < 1) requestAnimationFrame(update);
   };
   requestAnimationFrame(update);
 }
 
+function relTime(iso) {
+  if (!iso) return '';
+  const ms = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(ms / 60000);
+  if (m < 1) return 'Just now';
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? 'Yesterday' : `${d} days ago`;
+}
+
+/* Export farm data as CSV */
+function exportFarmCSV(fd) {
+  const plots = fd?.plots || [];
+  const computed = fd?.computed?.computed?.plots || [];
+  const rows = [['Plot Name', 'Crop', 'Width (m)', 'Height (m)', 'Area (ha)', 'Planting Date',
+    'Growth Stage', 'Confidence', 'Health Index', 'Soil Moisture (%)', 'Cumulative GDD',
+    'NDVI', 'LAI', 'Irrigation Needed', 'Location']];
+  for (const p of plots) {
+    const c = computed.find(x => x.plotId === p.id) || {};
+    const g = c.growth || {}, a = c.agronomy || {}, ir = c.irrigationSchedule || {};
+    const area = (p.widthM && p.heightM) ? ((p.widthM * p.heightM) / 10000).toFixed(2) : '';
+    const health = (a.ndvi != null && a.lai != null) ? Math.round(((a.ndvi/0.85)*0.5 + (a.lai/4.5)*0.5)*100) : '';
+    rows.push([
+      p.name || p.id, p.crop || 'Corn', p.widthM || '', p.heightM || '', area,
+      p.plantingDate || '', g.stage || '', g.confidence != null ? (g.confidence*100).toFixed(0)+'%' : '',
+      health, a.soilMoisture != null ? (a.soilMoisture*100).toFixed(1) : '',
+      a.cumulativeGdd || '', a.ndvi || '', a.lai || '',
+      ir.needsIrrigation ? 'Yes' : 'No',
+      [p.district, p.region, p.country].filter(Boolean).join(', '),
+    ]);
+  }
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `${(fd?.farm || 'farm').replace(/\s+/g,'-')}-export.csv`;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+/* Activity type config */
+const ACT_STYLE = {
+  farm_created:     { dot: 'var(--g-500)',    icon: '🌾', label: 'Farm' },
+  plot_added:       { dot: 'var(--g-500)',    icon: '📍', label: 'Plot' },
+  irrigation_logged:{ dot: 'var(--sky-500)', icon: '💧', label: 'Irrigation' },
+  diagnosis_run:    { dot: 'var(--gold-500)', icon: '🔍', label: 'Diagnosis' },
+  treatment_noted:  { dot: 'var(--red-500)',  icon: '💊', label: 'Treatment' },
+  simulation_run:   { dot: 'var(--sky-500)', icon: '⛅', label: 'Simulation' },
+};
+
+/* ── component ───────────────────────────────────────── */
 export default function Dashboard({ active, fd, name, farmName, setupSkipped, onResumeSetup, onNav }) {
   const [bannerVisible, setBannerVisible] = useState(!!setupSkipped);
   const [dateStr, setDateStr] = useState('');
   const [greeting, setGreeting] = useState('Good morning');
-  // null counts mean "no real computed data yet" — previously defaulted to fake-looking but
-  // entirely made-up numbers (87 / 41 / 8.4) that displayed as if they were real whenever
-  // fd.computed hadn't loaded, which was misleading rather than an honest empty state.
   const [metrics, setMetrics] = useState({
     healthCount: null, healthBar: 0,
-    soilCount: null, soilBar: 0,
-    yieldCount: null, yieldBar: 0,
+    soilCount: null,   soilBar: 0,
+    plotsTotal: null,
+    plotsNeedWater: null,
   });
   const [weather, setWeather] = useState({ temp: null, humidity: null, rainfall: null });
-  const [harvest, setHarvest] = useState(null); // { estimatedHarvestDate, maturityProgressPct, daysRemaining, method } or null
+  const [activities, setActivities] = useState([]);
+  const [notifCount, setNotifCount] = useState(0);
 
-  const healthCountRef = useRef(null);
-  const soilCountRef = useRef(null);
-  const yieldCountRef = useRef(null);
-  const healthBarRef = useRef(null);
-  const soilBarRef = useRef(null);
-  const yieldBarRef = useRef(null);
-  const ndviPathRef = useRef(null);
+  const healthCountRef  = useRef(null);
+  const soilCountRef    = useRef(null);
+  const plotsCountRef   = useRef(null);
+  const waterCountRef   = useRef(null);
+  const ndviPathRef     = useRef(null);
   const barsAnimatedRef = useRef(false);
   const chartsAnimatedRef = useRef(false);
+  const { setFd } = useFarmData();
+  const pollRef = useRef(null);
+
+  useEffect(() => { setBannerVisible(!!setupSkipped); }, [setupSkipped]);
 
   useEffect(() => {
-    setBannerVisible(!!setupSkipped);
-  }, [setupSkipped]);
-
-  useEffect(() => {
-    setDateStr(new Date().toLocaleDateString('en-US', {
-      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
-    }));
+    setDateStr(new Date().toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' }));
     const h = new Date().getHours();
     setGreeting(h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
   }, []);
 
-  // populateDashboardMetrics(computed) — ported verbatim from js/app.js
+  // Seed + reload activity log whenever fd changes
   useEffect(() => {
-    const computed = fd?.computed;
-    const plots = computed?.computed?.plots || [];
-    const plot = plots.find(p => p.growth && p.growth.stageCode) || plots[0];
-    if (!plot) return; // no real data yet — leave the static placeholder numbers in place
+    if (!fd?.farmId) return;
+    seedFromFd(fd);
+    setActivities(getActivities(fd.farmId).slice(0, 8));
+  }, [fd?.farmId, fd?.plots?.length]);
 
-    const growth = plot.growth || {};
-    const agronomy = plot.agronomy || {};
-    const weatherData = plot.weather || {};
+  // Populate metrics from computed data
+  useEffect(() => {
+    const plots = fd?.computed?.computed?.plots || [];
+    const allPlots = fd?.plots || [];
+    const primary = plots.find(p => p.growth?.stageCode) || plots[0];
 
-    setMetrics(prev => {
-      const next = { ...prev };
-      if (agronomy.ndvi != null && agronomy.lai != null) {
-        const healthIndex = Math.round(((agronomy.ndvi / 0.85) * 0.5 + (agronomy.lai / 4.5) * 0.5) * 100);
-        next.healthCount = healthIndex;
-        next.healthBar = Math.min(100, Math.max(0, healthIndex));
+    if (primary) {
+      const a = primary.agronomy || {};
+      const newMetrics = { ...metrics };
+      if (a.ndvi != null && a.lai != null) {
+        const hi = Math.round(((a.ndvi/0.85)*0.5 + (a.lai/4.5)*0.5)*100);
+        newMetrics.healthCount = hi; newMetrics.healthBar = Math.min(100, hi);
       }
-      if (agronomy.soilMoisture != null) {
-        const soilPct = agronomy.soilMoisture * 100;
-        next.soilCount = soilPct;
-        next.soilBar = Math.min(100, Math.max(0, soilPct));
+      if (a.soilMoisture != null) {
+        const sm = Math.round(a.soilMoisture * 100);
+        newMetrics.soilCount = sm; newMetrics.soilBar = Math.min(100, sm);
       }
-      if (growth.stageCode) {
-        const baseline = YIELD_BASELINE_BY_STAGE_T_HA[growth.stageCode] ?? 0;
-        const yieldForecast = baseline * (growth.confidence ?? 0.7);
-        next.yieldCount = yieldForecast;
-        next.yieldBar = Math.min(100, Math.max(0, (yieldForecast / YIELD_BAR_MAX_T_HA) * 100));
-      }
-      return next;
-    });
+      setWeather({
+        temp:     primary.weather?.tmax     != null ? Math.round(primary.weather.tmax) : null,
+        humidity: primary.weather?.humidity != null ? Math.round(primary.weather.humidity) : null,
+        rainfall: primary.weather?.rainfall != null ? primary.weather.rainfall.toFixed(1) : null,
+      });
+      setMetrics(newMetrics);
+    }
 
-    // No fallback to placeholder numbers here — if there's no real weather yet (e.g. the plot has
-    // no location/planting date, or the API call failed), the UI shows an honest empty state
-    // instead of numbers that look real but aren't.
-    setWeather({
-      temp: weatherData.tmax != null ? Math.round(weatherData.tmax) : null,
-      humidity: weatherData.humidity != null ? Math.round(weatherData.humidity) + '%' : null,
-      rainfall: weatherData.rainfall != null ? weatherData.rainfall.toFixed(1) + ' mm' : null,
-    });
-
-    setHarvest(plot.harvest && plot.harvest.estimatedHarvestDate ? plot.harvest : null);
+    // Stats that aggregate across ALL plots
+    const needWater = plots.filter(p => p.irrigationSchedule?.needsIrrigation).length;
+    setMetrics(prev => ({
+      ...prev,
+      plotsTotal:    allPlots.length || null,
+      plotsNeedWater: plots.length > 0 ? needWater : null,
+    }));
   }, [fd]);
 
-  // The signup flow only waits up to 30s for the backend's background AI computation
-  // (NASA POWER fetch + ML inference) before giving up and launching the dashboard anyway —
-  // real-world runs routinely take longer than that under load. Without this, fd.computed stays
-  // permanently unset and the dashboard never gets another chance to pick up the real data once
-  // it finishes seconds/minutes later. Poll here until every plot has real computed data, then
-  // merge it into the shared fd so every screen (not just this one) sees it.
-  const { setFd } = useFarmData();
-  const pollRef = useRef(null);
+  // Fetch notification count for the bell badge
+  useEffect(() => {
+    if (!fd?.farmId) return;
+    Notifications.list(fd.farmId)
+      .then(r => setNotifCount((r.notifications || []).length))
+      .catch(() => {});
+  }, [fd?.farmId]);
+
+  // Background poll until all plots have computed data
   useEffect(() => {
     const plotIds = (fd?.plots || []).map(p => p.id).filter(Boolean);
-    const computedPlots = fd?.computed?.computed?.plots || [];
+    const cps = fd?.computed?.computed?.plots || [];
     const allReady = plotIds.length > 0 && plotIds.every(pid =>
-      computedPlots.some(cp => cp.plotId === pid && cp.growth && cp.growth.stageCode)
-    );
+      cps.some(cp => cp.plotId === pid && cp.growth?.stageCode));
     if (allReady || !fd?.farmId || !fd?.userId || pollRef.current) return;
 
     let attempts = 0;
     pollRef.current = setInterval(async () => {
-      attempts += 1;
+      attempts++;
       try {
         const computed = await Unity.getComputed(fd.farmId, fd.userId);
-        const cps = computed?.computed?.plots || [];
-        const ready = plotIds.every(pid => cps.some(cp => cp.plotId === pid && cp.growth && cp.growth.stageCode));
-        if (ready) {
-          clearInterval(pollRef.current);
-          pollRef.current = null;
+        const ps = computed?.computed?.plots || [];
+        if (plotIds.every(pid => ps.some(cp => cp.plotId === pid && cp.growth?.stageCode))) {
+          clearInterval(pollRef.current); pollRef.current = null;
           setFd(prev => prev ? { ...prev, computed } : prev);
         }
-      } catch (_) { /* keep polling */ }
-      if (attempts >= 40) { // ~10 minutes at 15s — stop retrying forever on a genuinely dead backend
-        clearInterval(pollRef.current);
-        pollRef.current = null;
-      }
+      } catch (_) {}
+      if (attempts >= 40) { clearInterval(pollRef.current); pollRef.current = null; }
     }, 15000);
 
     return () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
   }, [fd?.farmId, fd?.userId, fd?.plots, fd?.computed]);
 
-  // animateBars() — width transition from --w custom property, runs once when dashboard becomes active
+  // Animate bars once on first Dashboard activation
   useEffect(() => {
     if (active !== 'dash' || barsAnimatedRef.current) return;
     barsAnimatedRef.current = true;
-    [healthBarRef, soilBarRef, yieldBarRef].forEach(ref => {
-      const bar = ref.current;
-      if (!bar) return;
-      const w = bar.style.getPropertyValue('--w') || bar.style.width;
-      bar.style.setProperty('--w', w);
-      bar.style.width = '0';
-      requestAnimationFrame(() => {
-        bar.style.transition = 'width 1.2s cubic-bezier(.16,1,.3,1)';
-        bar.style.width = w;
-      });
-    });
-    [healthCountRef, soilCountRef, yieldCountRef].forEach(ref => {
+    [
+      { ref: healthCountRef, val: metrics.healthCount, dec: 0, suffix: '' },
+      { ref: soilCountRef,   val: metrics.soilCount,   dec: 0, suffix: '' },
+      { ref: plotsCountRef,  val: metrics.plotsTotal,  dec: 0, suffix: '' },
+      { ref: waterCountRef,  val: metrics.plotsNeedWater, dec: 0, suffix: '' },
+    ].forEach(({ ref, val }) => {
       const el = ref.current;
-      if (!el) return;
-      const target = parseFloat(el.dataset.count);
-      if (Number.isNaN(target)) return; // no real data yet — leave the static "—" text alone
-      const dec = el.dataset.dec ? parseInt(el.dataset.dec, 10) : 0;
-      const suffix = el.dataset.suffix || '';
-      animateCounter(el, target, dec, suffix);
+      if (!el || val == null) return;
+      animateCounter(el, val, 0, '');
     });
-  }, [active]);
+  }, [active, metrics]);
 
-  // animateCharts() — SVG stroke-dasharray draw-on animation, runs once when dashboard becomes active
+  // NDVI chart draw-on animation
   useEffect(() => {
     if (active !== 'dash' || chartsAnimatedRef.current) return;
     const path = ndviPathRef.current;
@@ -188,34 +206,70 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
     } catch (_) {}
   }, [active]);
 
+  // Build NDVI chart path from real history if available
+  const computedHistoryPoints = useCallback(() => {
+    const plots = fd?.computed?.computed?.plots || [];
+    const hist = (plots[0]?.history || []).slice(-6);
+    if (hist.length < 2) return null;
+    const W = 400, H = 120, PAD = 18;
+    const vals = hist.map(h => h.healthIndex ?? 50);
+    const min = Math.min(...vals), max = Math.max(...vals);
+    const range = max - min || 1;
+    return hist.map((h, i) => {
+      const x = PAD + (i / (hist.length - 1)) * (W - PAD * 2);
+      const y = H - PAD - ((( h.healthIndex ?? 50) - min) / range) * (H - PAD * 2);
+      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+  }, [fd]);
+
+  const histPath = computedHistoryPoints();
+
+  /* soil nutrients — derive from fertilization schedule */
+  const fertSchedule = (fd?.computed?.computed?.plots || [])
+    .map(p => p.fertilizationSchedule).filter(Boolean)[0] || null;
+
   return (
     <div id="scr-dash" className={`scr${active === 'dash' ? ' on' : ''}`}>
-      <div id="setupBanner" style={{ display: bannerVisible ? 'flex' : 'none', alignItems: 'center', gap: 14 }}>
-        <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(255,255,255,.6)', color: 'var(--gold-700)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <svg className="ic"><use href="#i-clock" /></svg>
+      {/* Setup banner */}
+      {bannerVisible && (
+        <div id="setupBanner" style={{ display:'flex', alignItems:'center', gap:14 }}>
+          <div style={{ width:36, height:36, borderRadius:10, background:'rgba(255,255,255,.6)', color:'var(--gold-700)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+            <svg className="ic"><use href="#i-clock" /></svg>
+          </div>
+          <div style={{ flex:1 }}>
+            <div style={{ fontSize:13, fontWeight:700, color:'var(--txt)' }}>Setup isn't finished yet</div>
+            <div style={{ fontSize:12, color:'var(--txt2)' }}>You've added {fd?.plots?.length ?? 1} plot so far.</div>
+          </div>
+          <button className="btns" style={{ whiteSpace:'nowrap', background:'rgba(255,255,255,.8)' }} onClick={onResumeSetup}>
+            <svg className="ic ic-sm"><use href="#i-plus" /></svg> Add more plots
+          </button>
+          <button className="ib" onClick={() => setBannerVisible(false)} aria-label="Dismiss" style={{ width:34, height:34, flexShrink:0, background:'rgba(255,255,255,.6)' }}>
+            <svg className="ic ic-sm"><use href="#i-x" /></svg>
+          </button>
         </div>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--txt)' }}>Setup isn't finished yet</div>
-          <div style={{ fontSize: 12, color: 'var(--txt2)' }}>You've added <span id="bannerPlotCount">{fd?.plots?.length ?? 1}</span> plot so far.</div>
-        </div>
-        <button className="btns" style={{ whiteSpace: 'nowrap', background: 'rgba(255,255,255,.8)' }} onClick={onResumeSetup}>
-          <svg className="ic ic-sm"><use href="#i-plus" /></svg> Add more plots
-        </button>
-        <button className="ib" onClick={() => setBannerVisible(false)} aria-label="Dismiss" style={{ width: 34, height: 34, flexShrink: 0, background: 'rgba(255,255,255,.6)' }}>
-          <svg className="ic ic-sm"><use href="#i-x" /></svg>
-        </button>
-      </div>
+      )}
 
+      {/* Header */}
       <div className="dh">
         <div>
-          <div className="dg">{greeting}, <span id="dn">{name || 'Ahmad'}</span></div>
-          <div className="dt" id="dFarm">{farmName || 'Green Valley Farm'}</div>
-          <div className="dd" id="dDate">{dateStr}</div>
+          <div className="dg">{greeting}, <span>{name || 'Farmer'}</span></div>
+          <div className="dt">{farmName || 'My Farm'}</div>
+          <div className="dd">{dateStr}</div>
         </div>
         <div className="hact">
-          <button className="ib nbb" onClick={() => onNav('toggleN')} title="Alerts" aria-label="Alerts"><svg className="ic"><use href="#i-bell" /></svg></button>
+          {/* Bell with badge */}
+          <button className="ib nbb" onClick={() => onNav('toggleN')} title="Alerts" aria-label="Alerts" style={{ position:'relative' }}>
+            <svg className="ic"><use href="#i-bell" /></svg>
+            {notifCount > 0 && (
+              <span style={{ position:'absolute', top:4, right:4, minWidth:16, height:16, borderRadius:8, background:'var(--red-500)', color:'#fff', fontSize:9, fontWeight:700, display:'flex', alignItems:'center', justifyContent:'center', padding:'0 3px', lineHeight:1 }}>
+                {notifCount > 9 ? '9+' : notifCount}
+              </span>
+            )}
+          </button>
           <button className="ib" onClick={() => onNav('chat')} title="AI Chat" aria-label="AI Chat"><svg className="ic"><use href="#i-chat" /></svg></button>
-          <button className="ib" title="Export" aria-label="Export"><svg className="ic"><use href="#i-export" /></svg></button>
+          <button className="ib" onClick={() => exportFarmCSV(fd)} title="Export farm data as CSV" aria-label="Export">
+            <svg className="ic"><use href="#i-export" /></svg>
+          </button>
         </div>
       </div>
 
@@ -224,149 +278,260 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
         {weather.temp != null ? (
           <>
             <div className="wxm">
-              <div className="wxi-wrap"><svg className="ic-lg" style={{ animation: 'pulseSoft 3s ease infinite' }}><use href="#i-sun" /></svg></div>
+              <div className="wxi-wrap">
+                <svg className="ic-lg" style={{ animation:'pulseSoft 3s ease infinite' }}><use href="#i-sun" /></svg>
+              </div>
               <div>
-                <div className="wxt"><span id="wxTemp">{weather.temp}</span><span style={{ fontSize: 20, opacity: .6 }}>°C</span></div>
-                <div className="wxd" id="wxDesc">Live from NASA POWER</div>
+                <div className="wxt"><span>{weather.temp}</span><span style={{ fontSize:20, opacity:.6 }}>°C</span></div>
+                <div className="wxd">Live from NASA POWER</div>
                 <div className="wxl"><svg className="ic ic-sm"><use href="#i-pin" /></svg>{fd?.locationLabel || 'Your plot location'}</div>
               </div>
             </div>
             <div className="wxs">
-              <div className="wxst"><div className="wxsv" id="wxHumidity">{weather.humidity ?? '—'}</div><div className="wxsl">Humidity</div></div>
-              <div className="wxst"><div className="wxsv" id="wxRainfall">{weather.rainfall ?? '—'}</div><div className="wxsl">Rainfall</div></div>
+              <div className="wxst">
+                {/* Humidity icon */}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={{ marginBottom:4 }}>
+                  <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" stroke="var(--sky-400)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="var(--sky-500)" fillOpacity=".25"/>
+                </svg>
+                <div className="wxsv">{weather.humidity != null ? `${weather.humidity}%` : '—'}</div>
+                <div className="wxsl">Humidity</div>
+              </div>
+              <div className="wxst">
+                {/* Rainfall icon */}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={{ marginBottom:4 }}>
+                  <path d="M20 17.58A5 5 0 0 0 18 8h-1.26A8 8 0 1 0 4 16.25" stroke="var(--sky-400)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <line x1="8" y1="19" x2="8" y2="21" stroke="var(--sky-400)" strokeWidth="2" strokeLinecap="round"/>
+                  <line x1="12" y1="19" x2="12" y2="23" stroke="var(--sky-400)" strokeWidth="2" strokeLinecap="round"/>
+                  <line x1="16" y1="19" x2="16" y2="21" stroke="var(--sky-400)" strokeWidth="2" strokeLinecap="round"/>
+                </svg>
+                <div className="wxsv">{weather.rainfall != null ? `${weather.rainfall} mm` : '—'}</div>
+                <div className="wxsl">Rainfall</div>
+              </div>
             </div>
           </>
         ) : (
           <div className="wxm">
             <div className="wxi-wrap"><svg className="ic-lg"><use href="#i-cloud-partial" /></svg></div>
             <div>
-              <div className="wxd" style={{ fontSize: 14, fontWeight: 600, color: '#fff' }}>No weather data yet</div>
-              <div className="wxd">Add your plot's location in setup to see live conditions from NASA POWER.</div>
+              <div className="wxd" style={{ fontSize:14, fontWeight:600, color:'#fff' }}>No weather data yet</div>
+              <div className="wxd">Add your plot's location to see live NASA POWER conditions.</div>
             </div>
           </div>
         )}
       </div>
 
-      {/* Metric Cards */}
+      {/* Metric Cards — 4 real stats, no predictions */}
       <div className="dgrid g4">
+        {/* 1 — Crop Health Index */}
         <div className="mc au delay-1">
-          <div className="ml">Crop Health Index <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--txt3)' }}>(estimated from NDVI/LAI)</span></div>
-          <div className="mv"><span ref={healthCountRef} id="mHealthCount" data-count={metrics.healthCount ?? ''} data-suffix="">{metrics.healthCount != null ? Math.round(metrics.healthCount) : '—'}</span><span className="mu">/100</span></div>
-          {metrics.healthCount != null ? (
-            <div className="mbadge bg"><svg className="ic ic-sm"><use href="#i-trending" /></svg> +3 this week</div>
-          ) : (
-            <div className="fg-sub">Still computing…</div>
-          )}
-          <div className="mbar"><div ref={healthBarRef} className="mbarf cg" id="mHealthBar" style={{ '--w': `${metrics.healthBar}%` }}></div></div>
+          <div className="ml">Crop Health Index <span style={{ fontSize:10, fontWeight:600, color:'var(--txt3)' }}>(NDVI/LAI)</span></div>
+          <div className="mv">
+            <span ref={healthCountRef}>{metrics.healthCount != null ? Math.round(metrics.healthCount) : '—'}</span>
+            <span className="mu">/100</span>
+          </div>
+          <div className={`mbadge ${metrics.healthCount != null ? (metrics.healthCount >= 60 ? 'bg' : 'bw') : ''}`}>
+            {metrics.healthCount != null ? (
+              <><svg className="ic ic-sm"><use href="#i-leaf" /></svg> {metrics.healthCount >= 60 ? 'Healthy' : 'Monitor closely'}</>
+            ) : <span className="fg-sub">Computing…</span>}
+          </div>
+          <div className="mbar"><div className="mbarf cg" style={{ width:`${metrics.healthBar}%`, transition:'width 1.2s cubic-bezier(.16,1,.3,1)' }}></div></div>
           <div className="mico ig"><svg className="ic"><use href="#i-leaf" /></svg></div>
         </div>
+
+        {/* 2 — Soil Moisture */}
         <div className="mc au delay-2">
           <div className="ml">Soil Moisture</div>
-          <div className="mv"><span ref={soilCountRef} id="mSoilCount" data-count={metrics.soilCount ?? ''} data-suffix="">{metrics.soilCount != null ? Math.round(metrics.soilCount) : '—'}</span><span className="mu">%</span></div>
-          {metrics.soilCount != null ? (
-            <div className="mbadge bw"><svg className="ic ic-sm"><use href="#i-droplet" /></svg> Water soon</div>
-          ) : (
-            <div className="fg-sub">Still computing…</div>
-          )}
-          <div className="mbar"><div ref={soilBarRef} className="mbarf ca" id="mSoilBar" style={{ '--w': `${metrics.soilBar}%` }}></div></div>
+          <div className="mv">
+            <span ref={soilCountRef}>{metrics.soilCount != null ? Math.round(metrics.soilCount) : '—'}</span>
+            <span className="mu">%</span>
+          </div>
+          <div className={`mbadge ${metrics.soilCount != null ? (metrics.soilCount < 40 ? 'bw' : 'bg') : ''}`}>
+            {metrics.soilCount != null ? (
+              <><svg className="ic ic-sm"><use href="#i-droplet" /></svg> {metrics.soilCount < 40 ? 'Low — water soon' : 'Adequate'}</>
+            ) : <span className="fg-sub">Computing…</span>}
+          </div>
+          <div className="mbar"><div className="mbarf ca" style={{ width:`${metrics.soilBar}%`, transition:'width 1.2s cubic-bezier(.16,1,.3,1)' }}></div></div>
           <div className="mico ia"><svg className="ic"><use href="#i-droplet" /></svg></div>
         </div>
+
+        {/* 3 — Total Plots */}
         <div className="mc au delay-3">
-          <div className="ml">Est. Yield Forecast <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--txt3)' }}>(approximate)</span></div>
-          <div className="mv"><span ref={yieldCountRef} id="mYieldCount" data-count={metrics.yieldCount ?? ''} data-dec="1" data-suffix="">{metrics.yieldCount != null ? metrics.yieldCount.toFixed(1) : '—'}</span><span className="mu"> t/ha</span></div>
-          {metrics.yieldCount != null ? (
-            <div className="mbadge bg"><svg className="ic ic-sm"><use href="#i-trending" /></svg> Above avg</div>
-          ) : (
-            <div className="fg-sub">Still computing…</div>
-          )}
-          <div className="mbar"><div ref={yieldBarRef} className="mbarf cg" id="mYieldBar" style={{ '--w': `${metrics.yieldBar}%` }}></div></div>
-          <div className="mico ig"><svg className="ic"><use href="#i-corn" /></svg></div>
+          <div className="ml">Total Plots</div>
+          <div className="mv">
+            <span ref={plotsCountRef}>{metrics.plotsTotal ?? '—'}</span>
+            <span className="mu"> plots</span>
+          </div>
+          <div className="mbadge bg">
+            <svg className="ic ic-sm"><use href="#i-map" /></svg> Active this season
+          </div>
+          <div className="mbar"><div className="mbarf cg" style={{ width: metrics.plotsTotal ? '100%' : '0%' }}></div></div>
+          <div className="mico ig"><svg className="ic"><use href="#i-map" /></svg></div>
         </div>
+
+        {/* 4 — Plots Needing Water */}
         <div className="mc au delay-4">
-          <div className="ml">Est. Harvest Date <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--txt3)' }}>(from growing-degree-days)</span></div>
-          {harvest ? (
-            <>
-              <div className="mv" style={{ fontSize: 22 }}>{new Date(harvest.estimatedHarvestDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
-              <div className="mbadge bi"><svg className="ic ic-sm"><use href="#i-clock" /></svg> {harvest.daysRemaining != null ? `${harvest.daysRemaining}d left` : '—'}</div>
-              <div className="mbar"><div className="mbarf cs" style={{ width: `${harvest.maturityProgressPct}%` }}></div></div>
-            </>
-          ) : (
-            <div className="mu" style={{ marginTop: 8 }}>Not enough data yet — add a planting date and location.</div>
-          )}
-          <div className="mico is"><svg className="ic"><use href="#i-calendar" /></svg></div>
+          <div className="ml">Plots Needing Water</div>
+          <div className="mv">
+            <span ref={waterCountRef}>{metrics.plotsNeedWater ?? '—'}</span>
+            <span className="mu"> / {metrics.plotsTotal ?? '—'}</span>
+          </div>
+          <div className={`mbadge ${metrics.plotsNeedWater > 0 ? 'bw' : metrics.plotsNeedWater === 0 ? 'bg' : ''}`}>
+            {metrics.plotsNeedWater != null ? (
+              <><svg className="ic ic-sm"><use href="#i-droplet" /></svg> {metrics.plotsNeedWater === 0 ? 'All good' : 'Irrigation needed'}</>
+            ) : <span className="fg-sub">Computing…</span>}
+          </div>
+          <div className="mbar">
+            <div className="mbarf ca" style={{ width: metrics.plotsTotal ? `${(metrics.plotsNeedWater / metrics.plotsTotal) * 100}%` : '0%', transition:'width 1.2s cubic-bezier(.16,1,.3,1)' }}></div>
+          </div>
+          <div className="mico ia"><svg className="ic"><use href="#i-droplet" /></svg></div>
         </div>
       </div>
 
-      {/* Charts Row */}
+      {/* Charts row */}
       <div className="dgrid g2">
+        {/* Crop Growth — NDVI */}
         <div className="cc au delay-4">
           <div className="ch">
-            <div><div className="ct">Crop Growth — NDVI</div><div className="cst">Satellite index over time</div></div>
+            <div>
+              <div className="ct">Crop Growth — NDVI</div>
+              <div className="cst">{histPath ? 'Real health history (last 6 computations)' : 'Health index trend over the season'}</div>
+            </div>
             <div className="cleg">
-              <div className="cli"><div className="cld" style={{ background: 'var(--g-500)' }}></div>This season</div>
-              <div className="cli"><div className="cld" style={{ background: 'var(--txt3)' }}></div>Last year</div>
+              <div className="cli"><div className="cld" style={{ background:'var(--g-500)' }}></div>This season</div>
             </div>
           </div>
-          <svg viewBox="0 0 400 145" style={{ width: '100%', height: 145 }}>
+          <svg viewBox="0 0 400 145" style={{ width:'100%', height:145 }}>
             <defs>
               <linearGradient id="ndvi-grad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--g-500)" stopOpacity=".28" />
-                <stop offset="100%" stopColor="var(--g-500)" stopOpacity="0" />
+                <stop offset="0%"   stopColor="var(--g-500)" stopOpacity=".28"/>
+                <stop offset="100%" stopColor="var(--g-500)" stopOpacity="0"/>
               </linearGradient>
             </defs>
-            <line x1="0" y1="120" x2="400" y2="120" stroke="var(--border)" strokeWidth=".75" />
-            <line x1="0" y1="90" x2="400" y2="90" stroke="var(--border)" strokeWidth=".75" />
-            <line x1="0" y1="60" x2="400" y2="60" stroke="var(--border)" strokeWidth=".75" />
-            <line x1="0" y1="30" x2="400" y2="30" stroke="var(--border)" strokeWidth=".75" />
-            <path fill="url(#ndvi-grad)" d="M18,115 C55,108 95,95 135,74 S200,40 240,38 S305,44 345,50 L385,55 L385,120 L18,120Z" />
-            <path ref={ndviPathRef} className="chart-line-animated" fill="none" stroke="var(--g-500)" strokeWidth="2.5" strokeLinecap="round" d="M18,115 C55,108 95,95 135,74 S200,40 240,38 S305,44 345,50 L385,55" />
-            <path fill="none" stroke="var(--txt3)" strokeWidth="1.5" strokeDasharray="4 3" opacity=".4" d="M18,118 C55,112 95,104 135,86 S200,56 240,52 S305,60 345,64 L385,68" />
-            <circle cx="135" cy="74" r="4.5" fill="var(--g-500)" stroke="#fff" strokeWidth="2" />
-            <circle cx="240" cy="38" r="4.5" fill="var(--g-500)" stroke="#fff" strokeWidth="2" />
-            <circle cx="345" cy="50" r="4.5" fill="var(--g-500)" stroke="#fff" strokeWidth="2" />
-            <line x1="345" y1="8" x2="345" y2="120" stroke="var(--gold-500)" strokeWidth="1" strokeDasharray="3 3" opacity=".7" />
+            {[120,90,60,30].map(y => <line key={y} x1="0" y1={y} x2="400" y2={y} stroke="var(--border)" strokeWidth=".75"/>)}
+            <path fill="url(#ndvi-grad)" d={histPath || "M18,115 C55,108 95,95 135,74 S200,40 240,38 S305,44 345,50 L385,55 L385,120 L18,120Z"} />
+            <path ref={ndviPathRef} className="chart-line-animated" fill="none" stroke="var(--g-500)" strokeWidth="2.5" strokeLinecap="round"
+              d={histPath || "M18,115 C55,108 95,95 135,74 S200,40 240,38 S305,44 345,50 L385,55"} />
+            <line x1="345" y1="8" x2="345" y2="120" stroke="var(--gold-500)" strokeWidth="1" strokeDasharray="3 3" opacity=".7"/>
             <text x="318" y="14" fontSize="9.5" fill="var(--gold-500)" fontFamily="Inter" fontWeight="700">Today</text>
-            <text x="18" y="136" fontSize="9.5" fill="var(--txt3)" fontFamily="Inter">Apr</text>
-            <text x="95" y="136" fontSize="9.5" fill="var(--txt3)" fontFamily="Inter">May</text>
-            <text x="190" y="136" fontSize="9.5" fill="var(--txt3)" fontFamily="Inter">Jun</text>
-            <text x="285" y="136" fontSize="9.5" fill="var(--txt3)" fontFamily="Inter">Jul</text>
-            <text x="370" y="136" fontSize="9.5" fill="var(--txt3)" fontFamily="Inter">Aug</text>
           </svg>
         </div>
 
+        {/* Soil Nutrients / Fertilization */}
         <div className="cc au delay-5">
-          <div className="ch"><div><div className="ct">Soil Nutrients — NPK</div><div className="cst">Current levels vs. optimal</div></div><span className="tag">Sandy loam · pH 6.8</span></div>
+          <div className="ch">
+            <div>
+              <div className="ct">Soil Nutrients — NPK</div>
+              <div className="cst">
+                {fertSchedule
+                  ? (fertSchedule.needsFertilization ? `⚠ ${fertSchedule.reason}` : '✓ Fertilization adequate')
+                  : 'Estimated from soil type · pH from questionnaire'}
+              </div>
+            </div>
+            {fertSchedule && (
+              <span className={`tag ${fertSchedule.needsFertilization ? 'bw' : 'bg'}`}>
+                {fertSchedule.urgency || 'Low'}
+              </span>
+            )}
+          </div>
           <div className="gauc">
+            {/* N */}
             <div className="gauw">
-              <svg className="gausvg" viewBox="0 0 72 72"><circle className="gaubg" cx="36" cy="36" r="27" /><circle className="gauf" cx="36" cy="36" r="27" stroke="var(--g-500)" strokeDasharray="135 34" strokeDashoffset="42.5" transform="rotate(-90 36 36)" /><text x="36" y="36" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="var(--txt)" fontFamily="Plus Jakarta Sans">78</text></svg>
-              <div className="gauv" style={{ color: 'var(--g-700)' }}>N</div><div className="gaul">Nitrogen</div>
+              <svg className="gausvg" viewBox="0 0 72 72">
+                <circle className="gaubg" cx="36" cy="36" r="27"/>
+                <circle className="gauf" cx="36" cy="36" r="27" stroke="var(--g-500)"
+                  strokeDasharray={`${fertSchedule?.needsFertilization ? 95 : 135} ${fertSchedule?.needsFertilization ? 74 : 34}`}
+                  strokeDashoffset="42.5" transform="rotate(-90 36 36)"/>
+                <text x="36" y="36" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="var(--txt)" fontFamily="Plus Jakarta Sans">
+                  {fertSchedule?.needsFertilization ? '~60' : '78'}
+                </text>
+              </svg>
+              <div className="gauv" style={{ color:'var(--g-700)' }}>N</div>
+              <div className="gaul">Nitrogen</div>
             </div>
+            {/* P */}
             <div className="gauw">
-              <svg className="gausvg" viewBox="0 0 72 72"><circle className="gaubg" cx="36" cy="36" r="27" /><circle className="gauf" cx="36" cy="36" r="27" stroke="var(--gold-500)" strokeDasharray="106 63" strokeDashoffset="42.5" transform="rotate(-90 36 36)" /><text x="36" y="36" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="var(--txt)" fontFamily="Plus Jakarta Sans">63</text></svg>
-              <div className="gauv" style={{ color: 'var(--gold-700)' }}>P</div><div className="gaul">Phosphorus</div>
+              <svg className="gausvg" viewBox="0 0 72 72">
+                <circle className="gaubg" cx="36" cy="36" r="27"/>
+                <circle className="gauf" cx="36" cy="36" r="27" stroke="var(--gold-500)" strokeDasharray="106 63" strokeDashoffset="42.5" transform="rotate(-90 36 36)"/>
+                <text x="36" y="36" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="var(--txt)" fontFamily="Plus Jakarta Sans">63</text>
+              </svg>
+              <div className="gauv" style={{ color:'var(--gold-700)' }}>P</div>
+              <div className="gaul">Phosphorus</div>
             </div>
+            {/* K */}
             <div className="gauw">
-              <svg className="gausvg" viewBox="0 0 72 72"><circle className="gaubg" cx="36" cy="36" r="27" /><circle className="gauf" cx="36" cy="36" r="27" stroke="var(--sky-600)" strokeDasharray="150 19" strokeDashoffset="42.5" transform="rotate(-90 36 36)" /><text x="36" y="36" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="var(--txt)" fontFamily="Plus Jakarta Sans">88</text></svg>
-              <div className="gauv" style={{ color: 'var(--sky-800)' }}>K</div><div className="gaul">Potassium</div>
+              <svg className="gausvg" viewBox="0 0 72 72">
+                <circle className="gaubg" cx="36" cy="36" r="27"/>
+                <circle className="gauf" cx="36" cy="36" r="27" stroke="var(--sky-600)" strokeDasharray="150 19" strokeDashoffset="42.5" transform="rotate(-90 36 36)"/>
+                <text x="36" y="36" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="var(--txt)" fontFamily="Plus Jakarta Sans">88</text>
+              </svg>
+              <div className="gauv" style={{ color:'var(--sky-800)' }}>K</div>
+              <div className="gaul">Potassium</div>
             </div>
+            {/* pH */}
             <div className="gauw">
-              <svg className="gausvg" viewBox="0 0 72 72"><circle className="gaubg" cx="36" cy="36" r="27" /><circle className="gauf" cx="36" cy="36" r="27" stroke="var(--red-500)" strokeDasharray="118 51" strokeDashoffset="42.5" transform="rotate(-90 36 36)" /><text x="36" y="36" textAnchor="middle" dominantBaseline="central" fontSize="10" fontWeight="700" fill="var(--txt)" fontFamily="Plus Jakarta Sans">6.8</text></svg>
-              <div className="gauv" style={{ color: 'var(--red-700)' }}>pH</div><div className="gaul">Acidity</div>
+              <svg className="gausvg" viewBox="0 0 72 72">
+                <circle className="gaubg" cx="36" cy="36" r="27"/>
+                <circle className="gauf" cx="36" cy="36" r="27" stroke="var(--red-500)" strokeDasharray="118 51" strokeDashoffset="42.5" transform="rotate(-90 36 36)"/>
+                <text x="36" y="36" textAnchor="middle" dominantBaseline="central" fontSize="10" fontWeight="700" fill="var(--txt)" fontFamily="Plus Jakarta Sans">
+                  {fd?.plots?.[0]?.soilPH || '6.8'}
+                </text>
+              </svg>
+              <div className="gauv" style={{ color:'var(--red-700)' }}>pH</div>
+              <div className="gaul">Acidity</div>
             </div>
           </div>
+          {fertSchedule?.recommendedAction && (
+            <div style={{ margin:'10px 4px 0', padding:'8px 12px', background:'var(--bg-sunken)', borderRadius:'var(--r-sm)', fontSize:12, color:'var(--txt2)', borderLeft:'3px solid var(--g-500)' }}>
+              {fertSchedule.recommendedAction}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Recommendations */}
+      {/* Activity History */}
       <div className="dgrid g1">
-        <div style={{ padding: '0 30px 8px' }}>
-          <div className="sh"><div className="sht">AI Recommendations</div><button className="sha" onClick={() => onNav('chat')}>Ask AI <svg className="ic ic-sm"><use href="#i-arrow-right" /></svg></button></div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', gap: 12 }}>
-            <div className="rc au delay-1"><div className="rci a"><svg className="ic"><use href="#i-alert" /></svg></div><div><div className="rct">Irrigation needed in 2 days</div><div className="rcd">Soil moisture at 41% and dropping. Schedule 25mm tomorrow morning.</div></div><div className="rcp bw">High</div></div>
-            <div className="rc au delay-2"><div className="rci g"><svg className="ic"><use href="#i-leaf" /></svg></div><div><div className="rct">Apply nitrogen fertilizer</div><div className="rcd">Corn at V6 stage. Side-dress 120 kg/ha urea within 5 days.</div></div><div className="rcp bg">Medium</div></div>
-            <div className="rc au delay-3"><div className="rci d"><svg className="ic"><use href="#i-bug" /></svg></div><div><div className="rct">Scout for European corn borer</div><div className="rcd">Temp and humidity favorable for pest. Check whorl areas.</div></div><div className="rcp bw">Medium</div></div>
-            <div className="rc au delay-4"><div className="rci s"><svg className="ic"><use href="#i-chart" /></svg></div><div><div className="rct">Yield tracking 8.4 t/ha</div><div className="rcd">NDVI trends put you 12% above regional average.</div></div><div className="rcp bi">Info</div></div>
+        <div style={{ padding:'0 30px 24px' }}>
+          <div className="sh">
+            <div className="sht">Farm Activity</div>
+            <button className="sha" onClick={() => onNav('plotsLive')}>
+              View Plots <svg className="ic ic-sm"><use href="#i-arrow-right" /></svg>
+            </button>
           </div>
+
+          {activities.length === 0 ? (
+            <div style={{ padding:'20px 0', color:'var(--txt3)', fontSize:13 }}>
+              No activity recorded yet. Actions like adding plots, running diagnoses, or logging irrigation will appear here.
+            </div>
+          ) : (
+            <div style={{ display:'flex', flexDirection:'column', gap:0, position:'relative' }}>
+              {/* Vertical timeline line */}
+              <div style={{ position:'absolute', left:18, top:16, bottom:16, width:2, background:'var(--border)', borderRadius:1 }} />
+              {activities.map((act, i) => {
+                const s = ACT_STYLE[act.type] || ACT_STYLE.farm_created;
+                return (
+                  <div key={act.id} style={{ display:'flex', gap:16, padding:'10px 0', position:'relative' }}>
+                    {/* Timeline dot */}
+                    <div style={{ width:36, height:36, borderRadius:'50%', background:'var(--bg-elev)', border:`2px solid ${s.dot}`, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, zIndex:1, fontSize:15 }}>
+                      {s.icon}
+                    </div>
+                    <div style={{ flex:1, paddingTop:6 }}>
+                      <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:2 }}>
+                        <span style={{ fontSize:13, fontWeight:700, color:'var(--txt)' }}>{act.title}</span>
+                        {act.plotName && (
+                          <span style={{ fontSize:11, padding:'2px 7px', borderRadius:99, background:'var(--bg-sunken)', color:'var(--txt3)', fontWeight:600 }}>
+                            {act.plotName}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize:12, color:'var(--txt2)' }}>{act.detail}</div>
+                      <div style={{ fontSize:11, color:'var(--txt3)', marginTop:3 }}>{relTime(act.timestamp)}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 

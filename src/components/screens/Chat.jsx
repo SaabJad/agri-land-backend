@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSession } from '../../state/SessionContext.jsx';
 import { AI, Diagnosis } from '../../api/api.js';
+import { logActivity } from '../../utils/activityLog.js';
 
 /* AI Assistant chat screen — ports js/chatbot.js's full logic: image+plot -> Diagnosis.start,
    image-only -> AI.chatImage, active diagnosis -> Diagnosis.reply, plain text -> AI.chat, plus
@@ -296,8 +297,9 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
       return;
     }
 
-    const onlyPlotId = (plots || [])[0]?.dbPlotId ?? (Session.plotIds[0] || null);
-    await finishImageDiagnosis(pending.file, type, pending.txt, onlyPlotId);
+    const onlyPlot = (plots || [])[0];
+    const onlyPlotId = onlyPlot?.dbPlotId ?? (Session.plotIds[0] || null);
+    await finishImageDiagnosis(pending.file, type, pending.txt, onlyPlotId, onlyPlot?.name);
   }
 
   /* Fires once the farmer picks which plot a photo's problem belongs to. */
@@ -305,15 +307,24 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
     const pending = pendingPlotChoice;
     if (!pending) return;
     setPendingPlotChoice(null);
-    await finishImageDiagnosis(pending.file, pending.diagnosisType, pending.txt, plotId);
+    const chosenPlot = (plots || []).find(p => p.dbPlotId === plotId);
+    await finishImageDiagnosis(pending.file, pending.diagnosisType, pending.txt, plotId, chosenPlot?.name);
   }
 
-  async function finishImageDiagnosis(file, diagnosisType, txt, plotId) {
+  async function finishImageDiagnosis(file, diagnosisType, txt, plotId, plotName) {
     setTyping(true);
     try {
       const { answer, suggestedActions } = await runImageDiagnosis(file, diagnosisType, txt, plotId);
       setTyping(false);
       addBotMsgWithVoice(answer, suggestedActions);
+      // Log the diagnosis to the activity history so it shows on the Dashboard
+      if (Session.farmId) {
+        logActivity(Session.farmId, {
+          type: 'diagnosis_run', title: 'AI Diagnosis run',
+          detail: `${diagnosisType || 'Image diagnosis'} — AI response recorded.`,
+          plotName: plotName || null,
+        });
+      }
     } catch (e) {
       setTyping(false);
       console.error('[Chat API]', e);
