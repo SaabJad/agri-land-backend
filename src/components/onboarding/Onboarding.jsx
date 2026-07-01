@@ -220,7 +220,20 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
     setName(resolvedName);
     setStep('checking');
     loadExistingFarm(resolvedName).then(loaded => {
-      if (!loaded) setStep(1);
+      if (!loaded) {
+        if (registeredName) {
+          // Fresh registration: go to step 1 (Welcome) so they set a farm name
+          setStep(1);
+        } else {
+          // Returning sign-in with no farm yet — auto-set a farm name from their
+          // account name and skip directly to step 2 (Plot Location). This avoids
+          // showing "Welcome to AgriLand — fill in your name" to someone who already
+          // has an account; they just need to add their first plot.
+          const firstName = resolvedName.split(' ')[0] || 'My';
+          setFarmName(`${firstName}'s Farm`);
+          setStep(2);
+        }
+      }
     });
   }
 

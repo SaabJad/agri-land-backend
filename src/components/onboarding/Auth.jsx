@@ -59,6 +59,10 @@ export default function Auth({ onAuthed, showApiStatus }) {
     setLoginBusy(true);
     try {
       const user = await Users.login(email, pass);
+      // Clear any stale farmId/plotIds from a previous session before setting the new userId —
+      // an old cached farmId (e.g. from before a DB wipe) would make Unity request a
+      // non-existent farm and show a blank 3D view.
+      Session.clear();
       Session.userId = user.id;
       Session.save();
       onAuthed(user);
