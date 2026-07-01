@@ -541,76 +541,77 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
           )}
         </div>
 
-        {/* Soil Nutrients / Fertilization */}
+        {/* Soil Conditions — real data from farmer input + AI fertilization recommendation */}
         <div className="cc au delay-5">
           <div className="ch">
             <div>
-              <div className="ct">Soil Nutrients — NPK</div>
-              <div className="cst">
-                {fertSchedule
-                  ? (fertSchedule.needsFertilization ? `⚠ ${fertSchedule.reason}` : '✓ Fertilization adequate')
-                  : 'Estimated from soil type · pH from questionnaire'}
-              </div>
+              <div className="ct">Soil Conditions</div>
+              <div className="cst">From your soil questionnaire + AI fertilization analysis</div>
             </div>
             {fertSchedule && (
               <span className={`tag ${fertSchedule.needsFertilization ? 'bw' : 'bg'}`}>
-                {fertSchedule.urgency || 'Low'}
+                {fertSchedule.urgency ? fertSchedule.urgency.charAt(0).toUpperCase() + fertSchedule.urgency.slice(1) : 'OK'}
               </span>
             )}
           </div>
-          <div className="gauc">
-            {/* N */}
-            <div className="gauw">
-              <svg className="gausvg" viewBox="0 0 72 72">
-                <circle className="gaubg" cx="36" cy="36" r="27"/>
-                <circle className="gauf" cx="36" cy="36" r="27" stroke="var(--g-500)"
-                  strokeDasharray={`${fertSchedule?.needsFertilization ? 95 : 135} ${fertSchedule?.needsFertilization ? 74 : 34}`}
-                  strokeDashoffset="42.5" transform="rotate(-90 36 36)"/>
-                <text x="36" y="36" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="var(--txt)" fontFamily="Plus Jakarta Sans">
-                  {fertSchedule?.needsFertilization ? '~60' : '78'}
-                </text>
-              </svg>
-              <div className="gauv" style={{ color:'var(--g-700)' }}>N</div>
-              <div className="gaul">Nitrogen</div>
+
+          {/* Grid of real soil facts */}
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:12 }}>
+            {/* pH — real, entered by farmer */}
+            {(() => {
+              const ph = parseFloat(fd?.plots?.[0]?.soilPH);
+              const phOk = ph >= 5.8 && ph <= 7.2;
+              return (
+                <div style={{ padding:'12px 14px', background:'var(--bg-sunken)', borderRadius:'var(--r-md)' }}>
+                  <div style={{ fontSize:10.5, color:'var(--txt3)', marginBottom:4, textTransform:'uppercase', letterSpacing:'.05em' }}>Soil pH <span style={{ color:'var(--g-500)', fontSize:9 }}>● Your input</span></div>
+                  <div style={{ fontSize:24, fontWeight:700, color:'var(--txt)', lineHeight:1 }}>{ph || '—'}</div>
+                  <div style={{ fontSize:11, color: phOk ? 'var(--g-500)' : 'var(--gold-500)', marginTop:4 }}>
+                    {ph ? (phOk ? '✓ Good range for maize' : ph < 5.8 ? '⚠ Slightly acidic' : '⚠ Slightly alkaline') : 'Not entered'}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Organic matter — real, entered by farmer */}
+            <div style={{ padding:'12px 14px', background:'var(--bg-sunken)', borderRadius:'var(--r-md)' }}>
+              <div style={{ fontSize:10.5, color:'var(--txt3)', marginBottom:4, textTransform:'uppercase', letterSpacing:'.05em' }}>Organic Matter <span style={{ color:'var(--g-500)', fontSize:9 }}>● Your input</span></div>
+              <div style={{ fontSize:24, fontWeight:700, color:'var(--txt)', lineHeight:1 }}>{fd?.plots?.[0]?.organicMatter || '—'}<span style={{ fontSize:14 }}>%</span></div>
+              <div style={{ fontSize:11, color:'var(--txt3)', marginTop:4 }}>
+                {fd?.plots?.[0]?.soilType || 'Soil type from questionnaire'}
+              </div>
             </div>
-            {/* P */}
-            <div className="gauw">
-              <svg className="gausvg" viewBox="0 0 72 72">
-                <circle className="gaubg" cx="36" cy="36" r="27"/>
-                <circle className="gauf" cx="36" cy="36" r="27" stroke="var(--gold-500)" strokeDasharray="106 63" strokeDashoffset="42.5" transform="rotate(-90 36 36)"/>
-                <text x="36" y="36" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="var(--txt)" fontFamily="Plus Jakarta Sans">63</text>
-              </svg>
-              <div className="gauv" style={{ color:'var(--gold-700)' }}>P</div>
-              <div className="gaul">Phosphorus</div>
-            </div>
-            {/* K */}
-            <div className="gauw">
-              <svg className="gausvg" viewBox="0 0 72 72">
-                <circle className="gaubg" cx="36" cy="36" r="27"/>
-                <circle className="gauf" cx="36" cy="36" r="27" stroke="var(--sky-600)" strokeDasharray="150 19" strokeDashoffset="42.5" transform="rotate(-90 36 36)"/>
-                <text x="36" y="36" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="var(--txt)" fontFamily="Plus Jakarta Sans">88</text>
-              </svg>
-              <div className="gauv" style={{ color:'var(--sky-800)' }}>K</div>
-              <div className="gaul">Potassium</div>
-            </div>
-            {/* pH */}
-            <div className="gauw">
-              <svg className="gausvg" viewBox="0 0 72 72">
-                <circle className="gaubg" cx="36" cy="36" r="27"/>
-                <circle className="gauf" cx="36" cy="36" r="27" stroke="var(--red-500)" strokeDasharray="118 51" strokeDashoffset="42.5" transform="rotate(-90 36 36)"/>
-                <text x="36" y="36" textAnchor="middle" dominantBaseline="central" fontSize="10" fontWeight="700" fill="var(--txt)" fontFamily="Plus Jakarta Sans">
-                  {fd?.plots?.[0]?.soilPH || '6.8'}
-                </text>
-              </svg>
-              <div className="gauv" style={{ color:'var(--red-700)' }}>pH</div>
-              <div className="gaul">Acidity</div>
+
+            {/* Nitrogen — real, from AI fertilization schedule */}
+            <div style={{ padding:'12px 14px', background:'var(--bg-sunken)', borderRadius:'var(--r-md)', gridColumn:'1/-1' }}>
+              <div style={{ fontSize:10.5, color:'var(--txt3)', marginBottom:6, textTransform:'uppercase', letterSpacing:'.05em' }}>
+                Nitrogen Status <span style={{ color:'var(--g-500)', fontSize:9 }}>● AI-computed from your growth stage</span>
+              </div>
+              {fertSchedule ? (
+                <>
+                  <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:6 }}>
+                    <div style={{
+                      padding:'3px 10px', borderRadius:99, fontSize:12, fontWeight:700,
+                      background: fertSchedule.needsFertilization ? 'rgba(234,179,8,.18)' : 'rgba(34,197,94,.18)',
+                      color:       fertSchedule.needsFertilization ? 'var(--gold-400)'       : 'var(--g-400)',
+                    }}>
+                      {fertSchedule.needsFertilization ? '⚠ Fertilization needed' : '✓ Adequate'}
+                    </div>
+                  </div>
+                  <div style={{ fontSize:12, color:'var(--txt2)', lineHeight:1.5 }}>
+                    {fertSchedule.recommendedAction || fertSchedule.reason}
+                  </div>
+                </>
+              ) : (
+                <div style={{ fontSize:12, color:'var(--txt3)' }}>Computing… (needs your plot's growth stage)</div>
+              )}
             </div>
           </div>
-          {fertSchedule?.recommendedAction && (
-            <div style={{ margin:'10px 4px 0', padding:'8px 12px', background:'var(--bg-sunken)', borderRadius:'var(--r-sm)', fontSize:12, color:'var(--txt2)', borderLeft:'3px solid var(--g-500)' }}>
-              {fertSchedule.recommendedAction}
-            </div>
-          )}
+
+          {/* Honest NPK disclaimer */}
+          <div style={{ padding:'8px 12px', background:'var(--bg-sunken)', borderRadius:'var(--r-sm)', fontSize:11, color:'var(--txt3)', display:'flex', gap:8, alignItems:'flex-start' }}>
+            <span style={{ flexShrink:0 }}>ℹ</span>
+            <span>Precise N/P/K levels require a physical soil test — not yet available in this app. pH and organic matter above are from your questionnaire answers.</span>
+          </div>
         </div>
       </div>
 
