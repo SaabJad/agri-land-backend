@@ -6,17 +6,48 @@ import GreennessSlider from './GreennessSlider.jsx';
 
 const CANOPY_OPTIONS = ['Sparse', 'Average', 'Dense'];
 
-/* Step 4 (s4) — AI growth-stage diagnostic. Ports diagnostic.js's runDiagnostic() and
-   onboarding.js's loadAutoFields()/detectOverrides() logic verbatim. Auto-filled weather fields
-   are real NASA POWER data fetched via Preview.growthStage on entering this step; the farmer can
-   edit them, and any edited field becomes an "override" sent later in toUnityPlotPayload(). */
+/* Tiny inline canopy illustrations — shows farmers what each option looks like visually
+   without requiring them to know agronomic terminology. */
+function CanopyIllustration({ type }) {
+  if (type === 'Sparse') return (
+    <svg width="52" height="38" viewBox="0 0 52 38" fill="none" style={{ marginBottom: 6 }}>
+      <rect x="0" y="34" width="52" height="4" rx="2" fill="var(--earth-500)" opacity=".4"/>
+      {[8, 26, 44].map(x => (
+        <g key={x}>
+          <line x1={x} y1="34" x2={x} y2={x === 26 ? 10 : 14} stroke="var(--g-500)" strokeWidth="2" strokeLinecap="round"/>
+          <circle cx={x} cy={x === 26 ? 7 : 11} r={x === 26 ? 7 : 6} fill="var(--g-500)" opacity=".35"/>
+        </g>
+      ))}
+    </svg>
+  );
+  if (type === 'Average') return (
+    <svg width="52" height="38" viewBox="0 0 52 38" fill="none" style={{ marginBottom: 6 }}>
+      <rect x="0" y="34" width="52" height="4" rx="2" fill="var(--earth-500)" opacity=".4"/>
+      {[8, 18, 26, 34, 44].map((x, i) => (
+        <g key={x}>
+          <line x1={x} y1="34" x2={x} y2={i % 2 === 0 ? 12 : 8} stroke="var(--g-500)" strokeWidth="1.8" strokeLinecap="round"/>
+          <circle cx={x} cy={i % 2 === 0 ? 9 : 5} r={i === 2 ? 8 : 6} fill="var(--g-500)" opacity=".5"/>
+        </g>
+      ))}
+    </svg>
+  );
+  // Dense
+  return (
+    <svg width="52" height="38" viewBox="0 0 52 38" fill="none" style={{ marginBottom: 6 }}>
+      <rect x="0" y="34" width="52" height="4" rx="2" fill="var(--earth-500)" opacity=".4"/>
+      {[5,12,19,26,33,40,47].map((x, i) => (
+        <g key={x}>
+          <line x1={x} y1="34" x2={x} y2={10 - (i % 3) * 2} stroke="var(--g-600)" strokeWidth="1.5" strokeLinecap="round"/>
+          <circle cx={x} cy={7 - (i % 3) * 2} r={6} fill="var(--g-500)" opacity=".65"/>
+        </g>
+      ))}
+    </svg>
+  );
+}
 
 const FIELD_TO_OVERRIDE = {
-  ai_temp: 'tempOverrideC',
-  ai_humidity: 'humidityOverridePct',
-  ai_rainfall: 'rainfallOverrideMm',
-  ai_solar: 'solarOverrideMjM2',
-  ai_gdd: 'gddOverride',
+  ai_temp: 'tempOverrideC', ai_humidity: 'humidityOverridePct',
+  ai_rainfall: 'rainfallOverrideMm', ai_solar: 'solarOverrideMjM2', ai_gdd: 'gddOverride',
 };
 
 export default function Diagnostic({
@@ -30,26 +61,20 @@ export default function Diagnostic({
     ai_temp: '24.5', ai_humidity: '62', ai_rainfall: '2.1', ai_solar: '21.3', ai_gdd: '824',
   });
   const [running, setRunning] = useState(false);
-  const [result, setResult] = useState(null); // { stage, conf, why: [], fert, irr, dis }
+  const [result, setResult] = useState(null);
   const [canContinue, setCanContinue] = useState(false);
 
-  const loadedForRef = useRef(null); // tracks which plot coords/date we've auto-loaded fields for
-
-  // loadAutoFields(), called once on entering step 4 (mirrors goStep(4); loadAutoFields();).
-  // Keyed on the plot's primitive coords/date rather than object identity — `plot` is a fresh
-  // object literal on every parent render, so comparing references would refire this on every
-  // keystroke elsewhere in the wizard and spam the NASA POWER API.
+  const loadedForRef = useRef(null);
   const plotKey = `${plot.lat}|${plot.lon}|${plot.plantDate}`;
+
   useEffect(() => {
     if (!active) return;
-    if (loadedForRef.current === plotKey) return; // already loaded for this plot's coords
+    if (loadedForRef.current === plotKey) return;
     loadedForRef.current = plotKey;
-
     (async () => {
       const lat = parseFloat(plot.lat) || 33.8886;
       const lon = parseFloat(plot.lon) || 35.4955;
       const date = plot.plantDate || new Date().toISOString().split('T')[0];
-
       try {
         const preview = await Preview.growthStage({
           latitude: lat, longitude: lon, plantingDate: date,
@@ -57,26 +82,20 @@ export default function Diagnostic({
         });
         lastPreviewRef.current = preview;
         const baseline = {
-          ai_temp: preview.weather.tmax,
-          ai_humidity: preview.weather.humidity,
-          ai_rainfall: preview.weather.rainfall,
-          ai_solar: preview.weather.solarRadiation,
+          ai_temp: preview.weather.tmax, ai_humidity: preview.weather.humidity,
+          ai_rainfall: preview.weather.rainfall, ai_solar: preview.weather.solarRadiation,
           ai_gdd: preview.agronomy.cumulativeGdd,
         };
         previewBaselineRef.current = baseline;
         setAutoFields({
-          ai_temp: String(baseline.ai_temp),
-          ai_humidity: String(baseline.ai_humidity),
-          ai_rainfall: String(baseline.ai_rainfall),
-          ai_solar: String(baseline.ai_solar),
+          ai_temp: String(baseline.ai_temp), ai_humidity: String(baseline.ai_humidity),
+          ai_rainfall: String(baseline.ai_rainfall), ai_solar: String(baseline.ai_solar),
           ai_gdd: String(baseline.ai_gdd),
         });
-        if (!preview.dataAvailable) {
-          showApiStatus?.('Could not fetch live weather data — using estimated defaults', 'pending');
-        }
+        if (!preview.dataAvailable) showApiStatus?.('Could not fetch live weather — using estimated defaults', 'pending');
       } catch (e) {
-        console.warn('[Preview] growth-stage preview failed:', e.message);
-        showApiStatus?.('Could not fetch live weather data — using defaults', 'pending');
+        console.warn('[Preview] failed:', e.message);
+        showApiStatus?.('Could not fetch live weather — using defaults', 'pending');
       }
     })();
   }, [active, plotKey, plantHeightCategory, cropGreennessLevel, leafCanopyDensity, showApiStatus, lastPreviewRef, previewBaselineRef]);
@@ -88,9 +107,7 @@ export default function Diagnostic({
     Object.entries(FIELD_TO_OVERRIDE).forEach(([inputId, overrideKey]) => {
       const current = parseFloat(autoFields[inputId]);
       const base = baseline[inputId];
-      if (!isNaN(current) && Math.abs(current - base) > 0.001) {
-        overrides[overrideKey] = current;
-      }
+      if (!isNaN(current) && Math.abs(current - base) > 0.001) overrides[overrideKey] = current;
     });
     return overrides;
   }
@@ -101,7 +118,6 @@ export default function Diagnostic({
       const lat = parseFloat(plot.lat) || 33.8886;
       const lon = parseFloat(plot.lon) || 35.4955;
       const date = plot.plantDate || new Date().toISOString().split('T')[0];
-
       let preview = lastPreviewRef.current;
       const overrides = detectOverrides();
       if (!preview || Object.keys(overrides).length > 0) {
@@ -111,18 +127,15 @@ export default function Diagnostic({
         });
         lastPreviewRef.current = preview;
       }
-
       const stageIdx = preview.growth.stageIndex;
       setDiagnosedStage(stageIdx);
       const stageName = preview.growth.stage;
-      const modelLabel = preview.growth.model_used === 'ml' ? 'Random Forest' : 'Rule-based estimate';
-
+      const modelLabel = preview.growth.model_used === 'ml' ? 'Random Forest' : preview.growth.model_used === 'nasa_gdd' ? 'GDD + Days model' : 'Rule-based estimate';
       setResult({
         stage: stageName,
         conf: `Confidence: ${Math.round(preview.growth.confidence * 100)}% · ${modelLabel}`,
         why: explainStage(preview),
         fert: fertilizerRecommendation(stageIdx),
-        // agronomy.soilMoisture is a 0-1 fraction — irrigationAdvice()'s thresholds assume 0-100%.
         irr: irrigationAdvice(preview.agronomy.soilMoisture * 100, preview.weather.humidity),
         dis: diseaseRisk(preview.weather.humidity, preview.weather.rainfall),
       });
@@ -136,7 +149,6 @@ export default function Diagnostic({
   }
 
   if (!active) return null;
-
   const setField = (id) => (e) => setAutoFields(prev => ({ ...prev, [id]: e.target.value }));
 
   return (
@@ -145,59 +157,67 @@ export default function Diagnostic({
       <p className="ssub">Auto-filled from real weather data for your coordinates — tell us what your plot looks like and our model diagnoses your exact growth stage.</p>
       <div className="sdots"><div className="sd done"></div><div className="sd done"></div><div className="sd done"></div><div className="sd on"></div><div className="sd"></div></div>
 
-      <div className="diag-card">
-        <div className="diag-head">
-          <div className="diag-ic-wrap"><svg className="ic-lg"><use href="#i-satellite" /></svg></div>
-          <div>
-            <div className="diag-head-tit">Auto-filled from weather &amp; location</div>
-            <div className="diag-head-sub">Pulled live from NASA POWER for your coordinates — edit if your field reading differs</div>
+      {/* Two cards side by side */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, alignItems: 'start' }}>
+
+        {/* Left — Auto-filled weather */}
+        <div className="diag-card" style={{ margin: 0 }}>
+          <div className="diag-head">
+            <div className="diag-ic-wrap"><svg className="ic-lg"><use href="#i-satellite" /></svg></div>
+            <div>
+              <div className="diag-head-tit">Auto-filled from weather &amp; location</div>
+              <div className="diag-head-sub">Live from NASA POWER — edit if your field reading differs</div>
+            </div>
           </div>
+          <div className="fr">
+            <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-thermo" /></svg>Temperature<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" value={autoFields.ai_temp} onChange={setField('ai_temp')} step="0.1"/><span className="suf">°C</span></div></div>
+            <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-droplet" /></svg>Humidity<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" value={autoFields.ai_humidity} onChange={setField('ai_humidity')} step="1"/><span className="suf">%</span></div></div>
+          </div>
+          <div className="fr">
+            <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-cloud-rain" /></svg>Rainfall<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" value={autoFields.ai_rainfall} onChange={setField('ai_rainfall')} step="0.1"/><span className="suf">mm</span></div></div>
+            <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-sun" /></svg>Solar Radiation<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" value={autoFields.ai_solar} onChange={setField('ai_solar')} step="0.1"/><span className="suf">MJ/m²</span></div></div>
+          </div>
+          <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-flame" /></svg>GDD (Growing Degree Days)<span className="autofill-tag">Auto</span></label><input className="fin" type="number" value={autoFields.ai_gdd} onChange={setField('ai_gdd')} step="1"/></div>
         </div>
-        <div className="fr3">
-          <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-thermo" /></svg>Temperature<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" id="ai_temp" value={autoFields.ai_temp} onChange={setField('ai_temp')} step="0.1" /><span className="suf">°C</span></div></div>
-          <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-droplet" /></svg>Humidity<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" id="ai_humidity" value={autoFields.ai_humidity} onChange={setField('ai_humidity')} step="1" /><span className="suf">%</span></div></div>
-          <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-cloud-rain" /></svg>Rainfall<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" id="ai_rainfall" value={autoFields.ai_rainfall} onChange={setField('ai_rainfall')} step="0.1" /><span className="suf">mm</span></div></div>
-        </div>
-        <div className="fr">
-          <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-sun" /></svg>Solar Radiation<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" id="ai_solar" value={autoFields.ai_solar} onChange={setField('ai_solar')} step="0.1" /><span className="suf">MJ/m²</span></div></div>
-          <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-flame" /></svg>GDD (Growing Degree Days)<span className="autofill-tag">Auto</span></label><input className="fin" type="number" id="ai_gdd" value={autoFields.ai_gdd} onChange={setField('ai_gdd')} step="1" /></div>
+
+        {/* Right — Plot appearance */}
+        <div className="diag-card" style={{ margin: 0 }}>
+          <div className="diag-head">
+            <div className="diag-ic-wrap" style={{ background: 'var(--chip-gold-bg)', color: 'var(--chip-gold-fg)' }}><svg className="ic-lg"><use href="#i-ruler" /></svg></div>
+            <div>
+              <div className="diag-head-tit">Tell us what your plot looks like</div>
+              <div className="diag-head-sub">These fine-tune the estimate based on your visual observations</div>
+            </div>
+          </div>
+          <div className="fg">
+            <label className="flbl"><svg className="ic ic-sm"><use href="#i-ruler" /></svg>Plant Height</label>
+            <div className="sgrid">
+              {['Short', 'Medium', 'Tall'].map(v => (
+                <div key={v} className={`sc${plantHeightCategory === v ? ' on' : ''}`} onClick={() => setPlantHeightCategory(v)} tabIndex={0} role="button">
+                  <div className="scl">{v}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="fg">
+            <label className="flbl"><svg className="ic ic-sm"><use href="#i-leaf" /></svg>Leaf Greenness</label>
+            <GreennessSlider value={cropGreennessLevel} onChange={setCropGreennessLevel} />
+          </div>
+          <div className="fg">
+            <label className="flbl"><svg className="ic ic-sm"><use href="#i-rows" /></svg>Leaf Canopy Density</label>
+            <div className="sgrid">
+              {CANOPY_OPTIONS.map(v => (
+                <div key={v} className={`sc${leafCanopyDensity === v ? ' on' : ''}`} onClick={() => setLeafCanopyDensity(v)} tabIndex={0} role="button" style={{ flexDirection: 'column', alignItems: 'center', paddingTop: 10 }}>
+                  <CanopyIllustration type={v} />
+                  <div className="scl">{v}</div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="diag-card">
-        <div className="diag-head">
-          <div className="diag-ic-wrap" style={{ background: 'var(--chip-gold-bg)', color: 'var(--chip-gold-fg)' }}><svg className="ic-lg"><use href="#i-ruler" /></svg></div>
-          <div>
-            <div className="diag-head-tit">Tell us what your plot looks like</div>
-            <div className="diag-head-sub">We can't see your plants yet, so a quick visual description helps the model</div>
-          </div>
-        </div>
-        <p className="fg-sub" style={{ marginTop: -6, marginBottom: 16 }}>
-          The growth stage itself is driven mainly by accumulated heat (growing-degree-days) since your planting date above — these three options fine-tune the estimate, but won't flip the predicted stage on their own.
-        </p>
-        <div className="fg">
-          <label className="flbl"><svg className="ic ic-sm"><use href="#i-ruler" /></svg>Plant Height</label>
-          <div className="sgrid" id="heightGrid">
-            {['Short', 'Medium', 'Tall'].map(v => (
-              <div key={v} className={`sc${plantHeightCategory === v ? ' on' : ''}`} onClick={() => setPlantHeightCategory(v)} tabIndex={0} role="button"><div className="scl">{v}</div></div>
-            ))}
-          </div>
-        </div>
-        <div className="fg">
-          <label className="flbl"><svg className="ic ic-sm"><use href="#i-leaf" /></svg>Leaf Greenness</label>
-          <GreennessSlider value={cropGreennessLevel} onChange={setCropGreennessLevel} />
-        </div>
-        <div className="fg">
-          <label className="flbl"><svg className="ic ic-sm"><use href="#i-rows" /></svg>Leaf Canopy Density</label>
-          <div className="sgrid">
-            {CANOPY_OPTIONS.map(v => (
-              <div key={v} className={`sc${leafCanopyDensity === v ? ' on' : ''}`} onClick={() => setLeafCanopyDensity(v)} tabIndex={0} role="button"><div className="scl">{v}</div></div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <button className="btnp" onClick={runDiagnostic} id="diagBtn" disabled={running}>
+      <button className="btnp" onClick={runDiagnostic} style={{ marginTop: 16 }} disabled={running}>
         {running
           ? (<><svg className="ic"><use href="#i-clock" /></svg> Running model…</>)
           : result
@@ -206,29 +226,25 @@ export default function Diagnostic({
       </button>
 
       {result && (
-        <div id="diagResult" style={{ display: 'block', marginTop: 18 }}>
+        <div style={{ marginTop: 18 }}>
           <div className="predict-result">
             <div className="predict-stage-label">Predicted Growth Stage</div>
-            <div className="predict-stage-val" id="resStage">{result.stage}</div>
-            <div className="predict-conf" id="resConf">{result.conf}</div>
+            <div className="predict-stage-val">{result.stage}</div>
+            <div className="predict-conf">{result.conf}</div>
           </div>
           <div className="diag-card">
             <div className="diag-head"><div className="diag-ic-wrap"><svg className="ic-lg"><use href="#i-info" /></svg></div><div className="diag-head-tit">Why this stage?</div></div>
-            <ul className="why-list" id="whyList">
-              {result.why.map((r, i) => (
-                <li key={i}><svg className="ic ic-sm"><use href="#i-check" /></svg>{r}</li>
-              ))}
-            </ul>
+            <ul className="why-list">{result.why.map((r, i) => <li key={i}><svg className="ic ic-sm"><use href="#i-check" /></svg>{r}</li>)}</ul>
           </div>
-          <div className="report-block"><div className="report-ic" style={{ background: 'var(--chip-g-bg)', color: 'var(--chip-g-fg)' }}><svg className="ic"><use href="#i-leaf" /></svg></div><div><div className="report-tit">Fertilizer</div><div className="report-txt" id="repFert">{result.fert}</div></div></div>
-          <div className="report-block"><div className="report-ic" style={{ background: 'var(--chip-sky-bg)', color: 'var(--chip-sky-fg)' }}><svg className="ic"><use href="#i-droplet" /></svg></div><div><div className="report-tit">Irrigation</div><div className="report-txt" id="repIrr">{result.irr}</div></div></div>
-          <div className="report-block"><div className="report-ic" style={{ background: 'var(--chip-red-bg)', color: 'var(--chip-red-fg)' }}><svg className="ic"><use href="#i-bug" /></svg></div><div><div className="report-tit">Disease Risk</div><div className="report-txt" id="repDis">{result.dis}</div></div></div>
+          <div className="report-block"><div className="report-ic" style={{ background:'var(--chip-g-bg)', color:'var(--chip-g-fg)' }}><svg className="ic"><use href="#i-leaf" /></svg></div><div><div className="report-tit">Fertilizer</div><div className="report-txt">{result.fert}</div></div></div>
+          <div className="report-block"><div className="report-ic" style={{ background:'var(--chip-sky-bg)', color:'var(--chip-sky-fg)' }}><svg className="ic"><use href="#i-droplet" /></svg></div><div><div className="report-tit">Irrigation</div><div className="report-txt">{result.irr}</div></div></div>
+          <div className="report-block"><div className="report-ic" style={{ background:'var(--chip-red-bg)', color:'var(--chip-red-fg)' }}><svg className="ic"><use href="#i-bug" /></svg></div><div><div className="report-tit">Disease Risk</div><div className="report-txt">{result.dis}</div></div></div>
         </div>
       )}
 
       <div className="brow" style={{ marginTop: 16 }}>
         <button className="btns" onClick={onBack}><svg className="ic ic-sm"><use href="#i-arrow-left" /></svg> Back</button>
-        <button className="btnp" id="toStep5Btn" onClick={() => onContinue(detectOverrides())} disabled={!canContinue}>Continue <svg className="ic ic-sm"><use href="#i-arrow-right" /></svg></button>
+        <button className="btnp" onClick={() => onContinue(detectOverrides())} disabled={!canContinue}>Continue <svg className="ic ic-sm"><use href="#i-arrow-right" /></svg></button>
       </div>
     </div>
   );

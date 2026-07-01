@@ -40,10 +40,7 @@ export default function Review({ active, summary, plotsArr, onAddAnother, onLaun
           {isResuming ? (
             <button className="btns" style={{ justifyContent: 'center' }} onClick={onLaunch}><svg className="ic ic-sm"><use href="#i-check-circle" /></svg> Done — back to My Plots</button>
           ) : (
-            <>
-              <button className="btns" style={{ justifyContent: 'center' }} onClick={onLaunch}><svg className="ic ic-sm"><use href="#i-check-circle" /></svg> No, generate my dashboard</button>
-              <button className="btns" style={{ justifyContent: 'center', borderStyle: 'dashed' }} onClick={onSkip}><svg className="ic ic-sm"><use href="#i-clock" /></svg> Skip — finish setup later</button>
-            </>
+            <button className="btns" style={{ justifyContent: 'center' }} onClick={onLaunch}><svg className="ic ic-sm"><use href="#i-check-circle" /></svg> Skip — finish setup later</button>
           )}
         </div>
       </div>

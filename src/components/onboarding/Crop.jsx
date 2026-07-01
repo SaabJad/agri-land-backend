@@ -14,6 +14,8 @@ const CROPS = [
 
 export default function Crop({ active, crop, setCrop, plantDate, setPlantDate, onBack, onContinue }) {
   if (!active) return null;
+  const today = new Date().toISOString().split('T')[0];
+  const isPlanned = plantDate && plantDate > today;
   return (
     <div id="s3">
       <h1 className="stitle">What are you growing?</h1>
@@ -46,7 +48,16 @@ export default function Crop({ active, crop, setCrop, plantDate, setPlantDate, o
             <option>Sweet corn</option>
           </select>
         </div>
-        <div className="fg"><label className="flbl">Planting Date</label><input className="fin" type="date" id="plantDate" value={plantDate} onChange={e => setPlantDate(e.target.value)} /></div>
+        <div className="fg">
+          <label className="flbl">Planting Date</label>
+          <input className="fin" type="date" value={plantDate} onChange={e => setPlantDate(e.target.value)} />
+          {isPlanned && (
+            <div style={{ marginTop: 8, padding: '8px 12px', borderRadius: 'var(--r-sm)', background: 'rgba(234,179,8,.12)', border: '1px solid rgba(234,179,8,.3)', color: 'var(--gold-400)', fontSize: 12, display: 'flex', gap: 8, alignItems: 'center' }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span><strong>Planned planting</strong> — this plot will be tracked as a future plan. Growth stage diagnostics will run once planting starts.</span>
+            </div>
+          )}
+        </div>
       </div>
       <div className="brow">
         <button className="btns" onClick={onBack}><svg className="ic ic-sm"><use href="#i-arrow-left" /></svg> Back</button>
