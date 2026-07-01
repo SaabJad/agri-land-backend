@@ -157,45 +157,41 @@ export default function Diagnostic({
       <p className="ssub">Auto-filled from real weather data for your coordinates — tell us what your plot looks like and our model diagnoses your exact growth stage.</p>
       <div className="sdots"><div className="sd done"></div><div className="sd done"></div><div className="sd done"></div><div className="sd on"></div><div className="sd"></div></div>
 
-      {/* Two cards side by side */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, alignItems: 'start' }}>
-
-        {/* Left — Auto-filled weather */}
-        <div className="diag-card" style={{ margin: 0 }}>
-          <div className="diag-head">
-            <div className="diag-ic-wrap"><svg className="ic-lg"><use href="#i-satellite" /></svg></div>
-            <div>
-              <div className="diag-head-tit">Auto-filled from weather &amp; location</div>
-              <div className="diag-head-sub">Live from NASA POWER — edit if your field reading differs</div>
-            </div>
+      {/* Weather card — full width, fields in 2-column rows to stay compact */}
+      <div className="diag-card">
+        <div className="diag-head">
+          <div className="diag-ic-wrap"><svg className="ic-lg"><use href="#i-satellite" /></svg></div>
+          <div>
+            <div className="diag-head-tit">Auto-filled from weather &amp; location</div>
+            <div className="diag-head-sub">Pulled live from NASA POWER for your coordinates — edit if your field reading differs</div>
           </div>
-          <div className="fr">
-            <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-thermo" /></svg>Temperature<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" value={autoFields.ai_temp} onChange={setField('ai_temp')} step="0.1"/><span className="suf">°C</span></div></div>
-            <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-droplet" /></svg>Humidity<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" value={autoFields.ai_humidity} onChange={setField('ai_humidity')} step="1"/><span className="suf">%</span></div></div>
-          </div>
-          <div className="fr">
-            <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-cloud-rain" /></svg>Rainfall<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" value={autoFields.ai_rainfall} onChange={setField('ai_rainfall')} step="0.1"/><span className="suf">mm</span></div></div>
-            <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-sun" /></svg>Solar Radiation<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" value={autoFields.ai_solar} onChange={setField('ai_solar')} step="0.1"/><span className="suf">MJ/m²</span></div></div>
-          </div>
+        </div>
+        <div className="fr3">
+          <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-thermo" /></svg>Temperature<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" value={autoFields.ai_temp} onChange={setField('ai_temp')} step="0.1"/><span className="suf">°C</span></div></div>
+          <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-droplet" /></svg>Humidity<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" value={autoFields.ai_humidity} onChange={setField('ai_humidity')} step="1"/><span className="suf">%</span></div></div>
+          <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-cloud-rain" /></svg>Rainfall<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" value={autoFields.ai_rainfall} onChange={setField('ai_rainfall')} step="0.1"/><span className="suf">mm</span></div></div>
+        </div>
+        <div className="fr">
+          <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-sun" /></svg>Solar Radiation<span className="autofill-tag">Auto</span></label><div className="input-suffix"><input className="fin" type="number" value={autoFields.ai_solar} onChange={setField('ai_solar')} step="0.1"/><span className="suf">MJ/m²</span></div></div>
           <div className="fg"><label className="flbl"><svg className="ic ic-sm"><use href="#i-flame" /></svg>GDD (Growing Degree Days)<span className="autofill-tag">Auto</span></label><input className="fin" type="number" value={autoFields.ai_gdd} onChange={setField('ai_gdd')} step="1"/></div>
         </div>
+      </div>
 
-        {/* Right — Plot appearance */}
-        <div className="diag-card" style={{ margin: 0 }}>
-          <div className="diag-head">
-            <div className="diag-ic-wrap" style={{ background: 'var(--chip-gold-bg)', color: 'var(--chip-gold-fg)' }}><svg className="ic-lg"><use href="#i-ruler" /></svg></div>
-            <div>
-              <div className="diag-head-tit">Tell us what your plot looks like</div>
-              <div className="diag-head-sub">These fine-tune the estimate based on your visual observations</div>
-            </div>
+      {/* Plot appearance card — full width */}
+      <div className="diag-card">
+        <div className="diag-head">
+          <div className="diag-ic-wrap" style={{ background:'var(--chip-gold-bg)', color:'var(--chip-gold-fg)' }}><svg className="ic-lg"><use href="#i-ruler" /></svg></div>
+          <div>
+            <div className="diag-head-tit">Tell us what your plot looks like</div>
+            <div className="diag-head-sub">We can't see your plants yet — a quick visual description fine-tunes the model</div>
           </div>
+        </div>
+        <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:16, alignItems:'start' }}>
           <div className="fg">
             <label className="flbl"><svg className="ic ic-sm"><use href="#i-ruler" /></svg>Plant Height</label>
-            <div className="sgrid">
-              {['Short', 'Medium', 'Tall'].map(v => (
-                <div key={v} className={`sc${plantHeightCategory === v ? ' on' : ''}`} onClick={() => setPlantHeightCategory(v)} tabIndex={0} role="button">
-                  <div className="scl">{v}</div>
-                </div>
+            <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+              {['Short','Medium','Tall'].map(v => (
+                <div key={v} className={`sc${plantHeightCategory===v?' on':''}`} onClick={()=>setPlantHeightCategory(v)} tabIndex={0} role="button" style={{padding:'10px 0'}}><div className="scl">{v}</div></div>
               ))}
             </div>
           </div>
@@ -205,9 +201,9 @@ export default function Diagnostic({
           </div>
           <div className="fg">
             <label className="flbl"><svg className="ic ic-sm"><use href="#i-rows" /></svg>Leaf Canopy Density</label>
-            <div className="sgrid">
+            <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
               {CANOPY_OPTIONS.map(v => (
-                <div key={v} className={`sc${leafCanopyDensity === v ? ' on' : ''}`} onClick={() => setLeafCanopyDensity(v)} tabIndex={0} role="button" style={{ flexDirection: 'column', alignItems: 'center', paddingTop: 10 }}>
+                <div key={v} className={`sc${leafCanopyDensity===v?' on':''}`} onClick={()=>setLeafCanopyDensity(v)} tabIndex={0} role="button" style={{ flexDirection:'column', alignItems:'center', padding:'8px 0' }}>
                   <CanopyIllustration type={v} />
                   <div className="scl">{v}</div>
                 </div>
@@ -217,13 +213,19 @@ export default function Diagnostic({
         </div>
       </div>
 
-      <button className="btnp" onClick={runDiagnostic} style={{ marginTop: 16 }} disabled={running}>
+      {plot.plantDate && plot.plantDate > new Date().toISOString().split('T')[0] ? (
+        <div style={{ padding:'12px 16px', borderRadius:'var(--r-md)', background:'rgba(234,179,8,.1)', border:'1px solid rgba(234,179,8,.3)', color:'var(--gold-400)', fontSize:13, textAlign:'center', marginTop:4 }}>
+          ⏳ <strong>Planned planting date</strong> — the growth stage diagnostic can't run until planting starts. Save this plot and come back once you've planted.
+        </div>
+      ) : (
+      <button className="btnp" onClick={runDiagnostic} style={{ marginTop: 4 }} disabled={running}>
         {running
           ? (<><svg className="ic"><use href="#i-clock" /></svg> Running model…</>)
           : result
             ? (<><svg className="ic"><use href="#i-zap" /></svg> Re-run Diagnostic</>)
             : (<><svg className="ic"><use href="#i-zap" /></svg> Run AI Growth Stage Diagnostic</>)}
       </button>
+      )}
 
       {result && (
         <div style={{ marginTop: 18 }}>

@@ -160,9 +160,23 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
   // already answered. Only first-time signups (no existing farms) go through the wizard.
   async function loadExistingFarm(resolvedName) {
     if (!Session.userId) return false;
-    try {
-      const farms = await Unity.list(Session.userId);
-      if (!farms || farms.length === 0) return false;
+    // Retry once — Railway cold starts routinely take 5-10s and `Unity.list` is the very first
+    // API call after login. One failure shouldn't send the user through the full setup wizard again.
+    let farms;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        farms = await Unity.list(Session.userId);
+        break;
+      } catch (e) {
+        if (attempt === 0) {
+          await new Promise(r => setTimeout(r, 3000)); // wait 3s then retry once
+        } else {
+          console.warn('[Onboarding] Could not load existing farm after retry:', e.message);
+          return false;
+        }
+      }
+    }
+    if (!farms || farms.length === 0) return false;
 
       const mostRecent = farms[farms.length - 1];
       const full = await Unity.getFull(mostRecent.farm_id, Session.userId);

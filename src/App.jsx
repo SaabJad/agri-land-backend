@@ -53,6 +53,15 @@ function AppInner() {
     setSetupSkipped(!!skipped);
     setResumeData(null);
     setFd(builtFd);
+    // Tell the Vite dev-server middleware which farm to proxy for Unity's farm_structure.json
+    // request. No-op in production (endpoint won't exist there).
+    if (builtFd?.farmId && builtFd?.userId) {
+      fetch('/dev/farm-context', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ farmId: builtFd.farmId, userId: builtFd.userId }),
+      }).catch(() => {});
+    }
   }
 
   function handleResumeSetup() {
