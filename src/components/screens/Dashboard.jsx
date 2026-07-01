@@ -66,6 +66,56 @@ const ACT_STYLE = {
   simulation_run:   { dot: 'var(--sky-500)', icon: '⛅', label: 'Simulation' },
 };
 
+/* Inline weather icon — picks the right SVG based on real conditions so the icon actually
+   reflects what NASA POWER is reporting, not just a static sun regardless of the weather. */
+function WeatherIcon({ temp, humidity, rainfall }) {
+  const isRainy  = rainfall > 1;
+  const isCloudy = humidity > 70 && !isRainy;
+  const isHot    = temp > 30;
+
+  if (isRainy) return (
+    // Cloud with rain drops
+    <svg width="44" height="44" viewBox="0 0 44 44" fill="none" style={{ animation:'pulseSoft 3s ease infinite' }}>
+      <path d="M34 20a7 7 0 0 0-13.43-2.79A5.5 5.5 0 1 0 10 22.5h24a6 6 0 0 0 0-12z"
+        fill="#93C5FD" stroke="#60A5FA" strokeWidth="1.2" strokeLinejoin="round"/>
+      <line x1="16" y1="28" x2="14" y2="34" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round"/>
+      <line x1="22" y1="28" x2="20" y2="34" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round"/>
+      <line x1="28" y1="28" x2="26" y2="34" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round"/>
+    </svg>
+  );
+
+  if (isCloudy) return (
+    // Overcast cloud
+    <svg width="44" height="44" viewBox="0 0 44 44" fill="none" style={{ animation:'pulseSoft 3s ease infinite' }}>
+      <circle cx="18" cy="20" r="6" fill="#FDE68A" opacity="0.7"/>
+      <path d="M30 24a6 6 0 0 0-11.5-2.4A4.5 4.5 0 1 0 9 26h21a5 5 0 0 0 0-10z"
+        fill="#D1D5DB" stroke="#9CA3AF" strokeWidth="1.2" strokeLinejoin="round"/>
+    </svg>
+  );
+
+  if (isHot) return (
+    // Bright sun (hot)
+    <svg width="44" height="44" viewBox="0 0 44 44" fill="none" style={{ animation:'pulseSoft 3s ease infinite' }}>
+      <circle cx="22" cy="22" r="9" fill="#FCD34D" stroke="#F59E0B" strokeWidth="1.5"/>
+      {[0,45,90,135,180,225,270,315].map(deg => {
+        const r = Math.PI * deg / 180;
+        const x1 = 22 + 13*Math.cos(r), y1 = 22 + 13*Math.sin(r);
+        const x2 = 22 + 17*Math.cos(r), y2 = 22 + 17*Math.sin(r);
+        return <line key={deg} x1={x1.toFixed(1)} y1={y1.toFixed(1)} x2={x2.toFixed(1)} y2={y2.toFixed(1)} stroke="#F59E0B" strokeWidth="2" strokeLinecap="round"/>;
+      })}
+    </svg>
+  );
+
+  // Default: partly cloudy (mild conditions)
+  return (
+    <svg width="44" height="44" viewBox="0 0 44 44" fill="none" style={{ animation:'pulseSoft 3s ease infinite' }}>
+      <circle cx="16" cy="19" r="7" fill="#FCD34D" stroke="#F59E0B" strokeWidth="1.2"/>
+      <path d="M32 26a6 6 0 0 0-11.5-2.4A4.5 4.5 0 1 0 11 28h21a5 5 0 0 0 0-10z"
+        fill="#E5E7EB" stroke="#9CA3AF" strokeWidth="1.2" strokeLinejoin="round"/>
+    </svg>
+  );
+}
+
 /* ── component ───────────────────────────────────────── */
 export default function Dashboard({ active, fd, name, farmName, setupSkipped, onResumeSetup, onNav }) {
   const [bannerVisible, setBannerVisible] = useState(!!setupSkipped);
@@ -279,7 +329,7 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
           <>
             <div className="wxm">
               <div className="wxi-wrap">
-                <svg className="ic-lg" style={{ animation:'pulseSoft 3s ease infinite' }}><use href="#i-sun" /></svg>
+                <WeatherIcon temp={weather.temp} humidity={weather.humidity} rainfall={parseFloat(weather.rainfall)} />
               </div>
               <div>
                 <div className="wxt"><span>{weather.temp}</span><span style={{ fontSize:20, opacity:.6 }}>°C</span></div>
@@ -311,7 +361,7 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
           </>
         ) : (
           <div className="wxm">
-            <div className="wxi-wrap"><svg className="ic-lg"><use href="#i-cloud-partial" /></svg></div>
+            <div className="wxi-wrap"><WeatherIcon temp={null} humidity={null} rainfall={null} /></div>
             <div>
               <div className="wxd" style={{ fontSize:14, fontWeight:600, color:'#fff' }}>No weather data yet</div>
               <div className="wxd">Add your plot's location to see live NASA POWER conditions.</div>
