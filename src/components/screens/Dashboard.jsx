@@ -239,9 +239,9 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
     });
   }, [active, metrics]);
 
-  // NDVI chart draw-on animation
+  // Chart line draw-on animation
   useEffect(() => {
-    if (active !== 'dash' || chartsAnimatedRef.current) return;
+    if (active !== 'dash' || chartsAnimatedRef.current || !chartData) return;
     const path = ndviPathRef.current;
     if (!path) return;
     chartsAnimatedRef.current = true;
@@ -254,25 +254,27 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
         path.style.strokeDashoffset = '0';
       });
     } catch (_) {}
-  }, [active]);
+  }, [active, chartData]);
 
-  // Build NDVI chart path from real history if available
-  const computedHistoryPoints = useCallback(() => {
+  // Build chart data from real history — returns points + paths or null if no data yet.
+  // Chart area: x 42..384 (342px), y 12..132 (120px); score 0 → y=132, score 100 → y=12.
+  const computeChartData = useCallback(() => {
     const plots = fd?.computed?.computed?.plots || [];
-    const hist = (plots[0]?.history || []).slice(-6);
-    if (hist.length < 2) return null;
-    const W = 400, H = 120, PAD = 18;
-    const vals = hist.map(h => h.healthIndex ?? 50);
-    const min = Math.min(...vals), max = Math.max(...vals);
-    const range = max - min || 1;
-    return hist.map((h, i) => {
-      const x = PAD + (i / (hist.length - 1)) * (W - PAD * 2);
-      const y = H - PAD - ((( h.healthIndex ?? 50) - min) / range) * (H - PAD * 2);
-      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
+    const hist = (plots[0]?.history || []).filter(h => h.healthIndex != null).slice(-8);
+    if (hist.length === 0) return null;
+    const toY = s => 132 - (Math.max(0, Math.min(100, s)) / 100) * 120;
+    const toX = i => 42 + (hist.length === 1 ? 171 : (i / (hist.length - 1)) * 342);
+    const pts = hist.map((h, i) => ({
+      x: toX(i), y: toY(h.healthIndex),
+      score: Math.round(h.healthIndex),
+      date: h.date, stageCode: h.stageCode,
+    }));
+    const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    const area = `${line} L${pts[pts.length-1].x.toFixed(1)},132 L${pts[0].x.toFixed(1)},132 Z`;
+    return { points: pts, linePath: line, areaPath: area, current: pts[pts.length - 1] };
   }, [fd]);
 
-  const histPath = computedHistoryPoints();
+  const chartData = computeChartData();
 
   /* soil nutrients — derive from fertilization schedule */
   const fertSchedule = (fd?.computed?.computed?.plots || [])
@@ -439,31 +441,103 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
 
       {/* Charts row */}
       <div className="dgrid g2">
-        {/* Crop Growth — NDVI */}
+        {/* Plant Health Score chart */}
         <div className="cc au delay-4">
-          <div className="ch">
-            <div>
-              <div className="ct">Crop Growth — NDVI</div>
-              <div className="cst">{histPath ? 'Real health history (last 6 computations)' : 'Health index trend over the season'}</div>
+          <div className="ch" style={{ alignItems:'flex-start', gap:8 }}>
+            <div style={{ flex:1 }}>
+              <div className="ct">Plant Health Score</div>
+              <div className="cst">How green &amp; full your crop canopy is — 0 = bare soil, 100 = peak health</div>
             </div>
-            <div className="cleg">
-              <div className="cli"><div className="cld" style={{ background:'var(--g-500)' }}></div>This season</div>
-            </div>
+            {chartData?.current && (
+              <div style={{
+                padding:'5px 13px', borderRadius:99, fontWeight:700, fontSize:15, flexShrink:0,
+                background: chartData.current.score >= 70 ? 'rgba(34,197,94,.18)' : chartData.current.score >= 40 ? 'rgba(234,179,8,.18)' : 'rgba(239,68,68,.18)',
+                color:       chartData.current.score >= 70 ? 'var(--g-400)'       : chartData.current.score >= 40 ? 'var(--gold-400)'        : 'var(--red-400)',
+              }}>
+                {chartData.current.score}<span style={{ fontSize:11, fontWeight:500, opacity:.7 }}>/100</span>
+              </div>
+            )}
           </div>
-          <svg viewBox="0 0 400 145" style={{ width:'100%', height:145 }}>
-            <defs>
-              <linearGradient id="ndvi-grad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%"   stopColor="var(--g-500)" stopOpacity=".28"/>
-                <stop offset="100%" stopColor="var(--g-500)" stopOpacity="0"/>
-              </linearGradient>
-            </defs>
-            {[120,90,60,30].map(y => <line key={y} x1="0" y1={y} x2="400" y2={y} stroke="var(--border)" strokeWidth=".75"/>)}
-            <path fill="url(#ndvi-grad)" d={histPath || "M18,115 C55,108 95,95 135,74 S200,40 240,38 S305,44 345,50 L385,55 L385,120 L18,120Z"} />
-            <path ref={ndviPathRef} className="chart-line-animated" fill="none" stroke="var(--g-500)" strokeWidth="2.5" strokeLinecap="round"
-              d={histPath || "M18,115 C55,108 95,95 135,74 S200,40 240,38 S305,44 345,50 L385,55"} />
-            <line x1="345" y1="8" x2="345" y2="120" stroke="var(--gold-500)" strokeWidth="1" strokeDasharray="3 3" opacity=".7"/>
-            <text x="318" y="14" fontSize="9.5" fill="var(--gold-500)" fontFamily="Inter" fontWeight="700">Today</text>
-          </svg>
+
+          {/* Zone legend */}
+          <div style={{ display:'flex', gap:14, marginBottom:6 }}>
+            {[['rgba(34,197,94,.45)','Healthy (70–100)'],['rgba(234,179,8,.45)','Caution (40–70)'],['rgba(239,68,68,.4)','Low (<40)']].map(([c,l]) => (
+              <div key={l} style={{ display:'flex', alignItems:'center', gap:5, fontSize:10.5, color:'var(--txt3)' }}>
+                <div style={{ width:9, height:9, borderRadius:2, background:c }}/>
+                {l}
+              </div>
+            ))}
+          </div>
+
+          {chartData ? (
+            <svg viewBox="0 0 400 160" style={{ width:'100%', height:145, overflow:'visible' }}>
+              <defs>
+                <linearGradient id="health-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%"   stopColor="var(--g-500)" stopOpacity=".3"/>
+                  <stop offset="100%" stopColor="var(--g-500)" stopOpacity="0"/>
+                </linearGradient>
+                <clipPath id="chart-clip"><rect x="42" y="12" width="342" height="120"/></clipPath>
+              </defs>
+
+              {/* Color zone bands */}
+              <rect x="42" y="12"  width="342" height="36" fill="rgba(34,197,94,.07)"/>
+              <rect x="42" y="48"  width="342" height="36" fill="rgba(234,179,8,.06)"/>
+              <rect x="42" y="84"  width="342" height="48" fill="rgba(239,68,68,.05)"/>
+
+              {/* Y-axis gridlines + score labels */}
+              {[{v:100,y:12},{v:75,y:42},{v:50,y:72},{v:25,y:102},{v:0,y:132}].map(({v,y})=>(
+                <g key={v}>
+                  <line x1="42" y1={y} x2="384" y2={y} stroke="var(--border)" strokeWidth=".6"/>
+                  <text x="37" y={y+3.5} textAnchor="end" fontSize="9" fill="var(--txt3)" fontFamily="Inter">{v}</text>
+                </g>
+              ))}
+
+              {/* Zone right-side labels */}
+              <text x="387" y="38"  fontSize="8.5" fill="rgba(34,197,94,.75)"  fontFamily="Inter" fontWeight="700">Good</text>
+              <text x="387" y="74"  fontSize="8.5" fill="rgba(234,179,8,.8)"   fontFamily="Inter" fontWeight="700">OK</text>
+              <text x="387" y="115" fontSize="8.5" fill="rgba(239,68,68,.7)"   fontFamily="Inter" fontWeight="700">Low</text>
+
+              {/* Area fill */}
+              <path d={chartData.areaPath} fill="url(#health-grad)" clipPath="url(#chart-clip)"/>
+
+              {/* Animated line */}
+              <path ref={ndviPathRef} d={chartData.linePath} fill="none" stroke="var(--g-500)"
+                strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+                className="chart-line-animated" clipPath="url(#chart-clip)"/>
+
+              {/* Data point dots + score labels */}
+              {chartData.points.map((p, i) => {
+                const isEdge = i === 0 || i === chartData.points.length - 1;
+                const dotColor = p.score >= 70 ? 'var(--g-500)' : p.score >= 40 ? 'var(--gold-500)' : 'var(--red-500)';
+                const dateLabel = p.date ? new Date(p.date).toLocaleDateString('en-US',{month:'short',day:'numeric'}) : '';
+                return (
+                  <g key={i}>
+                    <circle cx={p.x} cy={p.y} r="4.5" fill={dotColor} stroke="var(--bg-card)" strokeWidth="2"/>
+                    {isEdge && (
+                      <text x={p.x} y={p.y - 9} textAnchor="middle" fontSize="9.5"
+                        fill={dotColor} fontFamily="Inter" fontWeight="700">{p.score}</text>
+                    )}
+                    {isEdge && dateLabel && (
+                      <text x={p.x} y="150" textAnchor={i === 0 ? 'start' : 'end'} fontSize="9"
+                        fill="var(--txt3)" fontFamily="Inter">
+                        {i === chartData.points.length - 1 ? 'Today' : dateLabel}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+          ) : (
+            <div style={{ height:145, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:10, color:'var(--txt3)' }}>
+              <svg width="38" height="38" viewBox="0 0 24 24" fill="none">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" stroke="var(--g-500)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+              <div style={{ fontWeight:600, fontSize:13, color:'var(--txt2)' }}>No history recorded yet</div>
+              <div style={{ fontSize:12, textAlign:'center', maxWidth:240, lineHeight:1.5 }}>
+                This chart fills in automatically each time your plots are computed. Check back after the first AI run completes.
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Soil Nutrients / Fertilization */}
