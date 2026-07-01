@@ -239,22 +239,22 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
     });
   }, [active, metrics]);
 
-  // Build chart data from real history — must be declared BEFORE the animation effect
-  // that references chartData in its dependency array (TDZ error otherwise).
-  // Chart area: x 42..384 (342px), y 12..132 (120px); score 0 → y=132, score 100 → y=12.
+  // Build chart data — full-width tall layout.
+  // ViewBox 0 0 800 220; chart area x:54..778 (724px), y:18..188 (170px).
+  // score 0 → y=188, score 100 → y=18.
   const computeChartData = useCallback(() => {
     const plots = fd?.computed?.computed?.plots || [];
     const hist = (plots[0]?.history || []).filter(h => h.healthIndex != null).slice(-8);
     if (hist.length === 0) return null;
-    const toY = s => 132 - (Math.max(0, Math.min(100, s)) / 100) * 120;
-    const toX = i => 42 + (hist.length === 1 ? 171 : (i / (hist.length - 1)) * 342);
+    const toY = s => 188 - (Math.max(0, Math.min(100, s)) / 100) * 170;
+    const toX = i => 54 + (hist.length === 1 ? 362 : (i / (hist.length - 1)) * 724);
     const pts = hist.map((h, i) => ({
       x: toX(i), y: toY(h.healthIndex),
       score: Math.round(h.healthIndex),
       date: h.date, stageCode: h.stageCode,
     }));
     const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-    const area = `${line} L${pts[pts.length-1].x.toFixed(1)},132 L${pts[0].x.toFixed(1)},132 Z`;
+    const area = `${line} L${pts[pts.length-1].x.toFixed(1)},188 L${pts[0].x.toFixed(1)},188 Z`;
     return { points: pts, linePath: line, areaPath: area, current: pts[pts.length - 1] };
   }, [fd]);
 
@@ -280,6 +280,13 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
   /* soil nutrients — derive from fertilization schedule */
   const fertSchedule = (fd?.computed?.computed?.plots || [])
     .map(p => p.fertilizationSchedule).filter(Boolean)[0] || null;
+
+  // Soil questionnaire estimates — precomputed so they can be used inline in JSX
+  // without an IIFE (which trips the TS parser inside JSX blocks).
+  const soilPH = parseFloat(fd?.plots?.[0]?.soilPH) || null;
+  const phOk = soilPH != null && soilPH >= 5.8 && soilPH <= 7.2;
+  const soilOM = fd?.plots?.[0]?.organicMatter || null;
+  const soilType = (fd?.plots?.[0]?.soilType || '').replace(/_/g, ' ') || null;
 
   return (
     <div id="scr-dash" className={`scr${active === 'dash' ? ' on' : ''}`}>
@@ -440,108 +447,108 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
         </div>
       </div>
 
-      {/* Charts row */}
-      <div className="dgrid g2">
-        {/* Plant Health Score chart */}
+      {/* Plant Health Score — full-width for proper chart visibility */}
+      <div className="dgrid g1">
         <div className="cc au delay-4">
-          <div className="ch" style={{ alignItems:'flex-start', gap:8 }}>
+          <div className="ch" style={{ alignItems:'flex-start', gap:12 }}>
             <div style={{ flex:1 }}>
               <div className="ct">Plant Health Score</div>
-              <div className="cst">How green &amp; full your crop canopy is — 0 = bare soil, 100 = peak health</div>
+              <div className="cst">How green &amp; full your crop canopy is · 0 = bare soil · 100 = peak health</div>
             </div>
-            {chartData?.current && (
-              <div style={{
-                padding:'5px 13px', borderRadius:99, fontWeight:700, fontSize:15, flexShrink:0,
-                background: chartData.current.score >= 70 ? 'rgba(34,197,94,.18)' : chartData.current.score >= 40 ? 'rgba(234,179,8,.18)' : 'rgba(239,68,68,.18)',
-                color:       chartData.current.score >= 70 ? 'var(--g-400)'       : chartData.current.score >= 40 ? 'var(--gold-400)'        : 'var(--red-400)',
-              }}>
-                {chartData.current.score}<span style={{ fontSize:11, fontWeight:500, opacity:.7 }}>/100</span>
-              </div>
-            )}
-          </div>
-
-          {/* Zone legend */}
-          <div style={{ display:'flex', gap:14, marginBottom:6 }}>
-            {[['rgba(34,197,94,.45)','Healthy (70–100)'],['rgba(234,179,8,.45)','Caution (40–70)'],['rgba(239,68,68,.4)','Low (<40)']].map(([c,l]) => (
-              <div key={l} style={{ display:'flex', alignItems:'center', gap:5, fontSize:10.5, color:'var(--txt3)' }}>
-                <div style={{ width:9, height:9, borderRadius:2, background:c }}/>
-                {l}
-              </div>
-            ))}
+            <div style={{ display:'flex', gap:16, alignItems:'center', flexShrink:0 }}>
+              {/* Zone legend inline in header */}
+              {[['rgba(34,197,94,.5)','Healthy (70–100)'],['rgba(234,179,8,.5)','Caution (40–70)'],['rgba(239,68,68,.45)','Low (<40)']].map(([c,l]) => (
+                <div key={l} style={{ display:'flex', alignItems:'center', gap:5, fontSize:11, color:'var(--txt3)' }}>
+                  <div style={{ width:10, height:10, borderRadius:2, background:c }}/>
+                  {l}
+                </div>
+              ))}
+              {chartData?.current && (
+                <div style={{
+                  padding:'6px 16px', borderRadius:99, fontWeight:700, fontSize:17,
+                  background: chartData.current.score >= 70 ? 'rgba(34,197,94,.18)' : chartData.current.score >= 40 ? 'rgba(234,179,8,.18)' : 'rgba(239,68,68,.18)',
+                  color:       chartData.current.score >= 70 ? 'var(--g-400)'       : chartData.current.score >= 40 ? 'var(--gold-400)'        : 'var(--red-400)',
+                }}>
+                  {chartData.current.score}<span style={{ fontSize:12, fontWeight:500, opacity:.7 }}>/100</span>
+                </div>
+              )}
+            </div>
           </div>
 
           {chartData ? (
-            <svg viewBox="0 0 400 160" style={{ width:'100%', height:145, overflow:'visible' }}>
+            <svg viewBox="0 0 800 220" style={{ width:'100%', height:220, overflow:'visible', marginTop:8 }}>
               <defs>
                 <linearGradient id="health-grad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%"   stopColor="var(--g-500)" stopOpacity=".3"/>
+                  <stop offset="0%"   stopColor="var(--g-500)" stopOpacity=".35"/>
                   <stop offset="100%" stopColor="var(--g-500)" stopOpacity="0"/>
                 </linearGradient>
-                <clipPath id="chart-clip"><rect x="42" y="12" width="342" height="120"/></clipPath>
+                <clipPath id="chart-clip"><rect x="54" y="18" width="724" height="170"/></clipPath>
               </defs>
 
-              {/* Color zone bands */}
-              <rect x="42" y="12"  width="342" height="36" fill="rgba(34,197,94,.07)"/>
-              <rect x="42" y="48"  width="342" height="36" fill="rgba(234,179,8,.06)"/>
-              <rect x="42" y="84"  width="342" height="48" fill="rgba(239,68,68,.05)"/>
+              {/* Color zone bands — green good / yellow caution / red low */}
+              <rect x="54" y="18"  width="724" height="51" fill="rgba(34,197,94,.07)" rx="4"/>
+              <rect x="54" y="69"  width="724" height="51" fill="rgba(234,179,8,.06)"  rx="4"/>
+              <rect x="54" y="120" width="724" height="68" fill="rgba(239,68,68,.05)"  rx="4"/>
 
-              {/* Y-axis gridlines + score labels */}
-              {[{v:100,y:12},{v:75,y:42},{v:50,y:72},{v:25,y:102},{v:0,y:132}].map(({v,y})=>(
+              {/* Y-axis gridlines + labels */}
+              {[{v:100,y:18},{v:75,y:60},{v:50,y:103},{v:25,y:145},{v:0,y:188}].map(({v,y})=>(
                 <g key={v}>
-                  <line x1="42" y1={y} x2="384" y2={y} stroke="var(--border)" strokeWidth=".6"/>
-                  <text x="37" y={y+3.5} textAnchor="end" fontSize="9" fill="var(--txt3)" fontFamily="Inter">{v}</text>
+                  <line x1="54" y1={y} x2="778" y2={y} stroke="var(--border)" strokeWidth=".7"/>
+                  <text x="46" y={y+4} textAnchor="end" fontSize="11" fill="var(--txt3)" fontFamily="Inter" fontWeight="500">{v}</text>
                 </g>
               ))}
 
               {/* Zone right-side labels */}
-              <text x="387" y="38"  fontSize="8.5" fill="rgba(34,197,94,.75)"  fontFamily="Inter" fontWeight="700">Good</text>
-              <text x="387" y="74"  fontSize="8.5" fill="rgba(234,179,8,.8)"   fontFamily="Inter" fontWeight="700">OK</text>
-              <text x="387" y="115" fontSize="8.5" fill="rgba(239,68,68,.7)"   fontFamily="Inter" fontWeight="700">Low</text>
+              <text x="785" y="48"  fontSize="10" fill="rgba(34,197,94,.8)"  fontFamily="Inter" fontWeight="700">Good</text>
+              <text x="785" y="99"  fontSize="10" fill="rgba(234,179,8,.85)" fontFamily="Inter" fontWeight="700">OK</text>
+              <text x="785" y="155" fontSize="10" fill="rgba(239,68,68,.75)" fontFamily="Inter" fontWeight="700">Low</text>
 
-              {/* Area fill */}
+              {/* Area fill under the line */}
               <path d={chartData.areaPath} fill="url(#health-grad)" clipPath="url(#chart-clip)"/>
 
-              {/* Animated line */}
+              {/* Animated score line */}
               <path ref={ndviPathRef} d={chartData.linePath} fill="none" stroke="var(--g-500)"
-                strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+                strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
                 className="chart-line-animated" clipPath="url(#chart-clip)"/>
 
-              {/* Data point dots + score labels */}
+              {/* All data points — dot + value label + date below */}
               {chartData.points.map((p, i) => {
-                const isEdge = i === 0 || i === chartData.points.length - 1;
                 const dotColor = p.score >= 70 ? 'var(--g-500)' : p.score >= 40 ? 'var(--gold-500)' : 'var(--red-500)';
-                const dateLabel = p.date ? new Date(p.date).toLocaleDateString('en-US',{month:'short',day:'numeric'}) : '';
+                const isLast = i === chartData.points.length - 1;
+                const dateStr = p.date ? new Date(p.date).toLocaleDateString('en-US',{month:'short',day:'numeric'}) : '';
                 return (
                   <g key={i}>
-                    <circle cx={p.x} cy={p.y} r="4.5" fill={dotColor} stroke="var(--bg-card)" strokeWidth="2"/>
-                    {isEdge && (
-                      <text x={p.x} y={p.y - 9} textAnchor="middle" fontSize="9.5"
-                        fill={dotColor} fontFamily="Inter" fontWeight="700">{p.score}</text>
-                    )}
-                    {isEdge && dateLabel && (
-                      <text x={p.x} y="150" textAnchor={i === 0 ? 'start' : 'end'} fontSize="9"
-                        fill="var(--txt3)" fontFamily="Inter">
-                        {i === chartData.points.length - 1 ? 'Today' : dateLabel}
-                      </text>
-                    )}
+                    {/* Vertical guide line from dot to x-axis */}
+                    <line x1={p.x} y1={p.y + 7} x2={p.x} y2={188} stroke={dotColor} strokeWidth=".8" strokeDasharray="3 3" opacity=".35"/>
+                    {/* Dot */}
+                    <circle cx={p.x} cy={p.y} r="6" fill={dotColor} stroke="var(--bg-card)" strokeWidth="2.5"/>
+                    {/* Score value above dot */}
+                    <text x={p.x} y={p.y - 12} textAnchor="middle" fontSize="12"
+                      fill={dotColor} fontFamily="Inter" fontWeight="700">{p.score}</text>
+                    {/* Date label below chart */}
+                    <text x={p.x} y="208" textAnchor="middle" fontSize="10" fill="var(--txt3)" fontFamily="Inter">
+                      {isLast ? 'Today' : dateStr}
+                    </text>
                   </g>
                 );
               })}
             </svg>
           ) : (
-            <div style={{ height:145, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:10, color:'var(--txt3)' }}>
-              <svg width="38" height="38" viewBox="0 0 24 24" fill="none">
+            <div style={{ height:220, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:12, color:'var(--txt3)' }}>
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none">
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" stroke="var(--g-500)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
-              <div style={{ fontWeight:600, fontSize:13, color:'var(--txt2)' }}>No history recorded yet</div>
-              <div style={{ fontSize:12, textAlign:'center', maxWidth:240, lineHeight:1.5 }}>
-                This chart fills in automatically each time your plots are computed. Check back after the first AI run completes.
+              <div style={{ fontWeight:600, fontSize:14, color:'var(--txt2)' }}>No history recorded yet</div>
+              <div style={{ fontSize:13, textAlign:'center', maxWidth:300, lineHeight:1.6, color:'var(--txt3)' }}>
+                This chart fills in automatically each time your plots are computed by the AI. Check back after the first computation completes.
               </div>
             </div>
           )}
         </div>
+      </div>
 
-        {/* Soil Conditions — real data from farmer input + AI fertilization recommendation */}
+      {/* Soil Conditions */}
+      <div className="dgrid g1">
         <div className="cc au delay-5">
           <div className="ch">
             <div>
@@ -555,33 +562,27 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
             )}
           </div>
 
-          {/* Grid of real soil facts */}
+          {/* Grid of soil estimates + AI fertilization */}
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:12 }}>
-            {/* pH — real, entered by farmer */}
-            {(() => {
-              const ph = parseFloat(fd?.plots?.[0]?.soilPH);
-              const phOk = ph >= 5.8 && ph <= 7.2;
-              return (
-                <div style={{ padding:'12px 14px', background:'var(--bg-sunken)', borderRadius:'var(--r-md)' }}>
-                  <div style={{ fontSize:10.5, color:'var(--txt3)', marginBottom:4, textTransform:'uppercase', letterSpacing:'.05em' }}>Soil pH <span style={{ color:'var(--g-500)', fontSize:9 }}>● Your input</span></div>
-                  <div style={{ fontSize:24, fontWeight:700, color:'var(--txt)', lineHeight:1 }}>{ph || '—'}</div>
-                  <div style={{ fontSize:11, color: phOk ? 'var(--g-500)' : 'var(--gold-500)', marginTop:4 }}>
-                    {ph ? (phOk ? '✓ Good range for maize' : ph < 5.8 ? '⚠ Slightly acidic' : '⚠ Slightly alkaline') : 'Not entered'}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Organic matter — real, entered by farmer */}
+            {/* pH — estimated from soil color + compost answers by soilHeuristic.js */}
             <div style={{ padding:'12px 14px', background:'var(--bg-sunken)', borderRadius:'var(--r-md)' }}>
-              <div style={{ fontSize:10.5, color:'var(--txt3)', marginBottom:4, textTransform:'uppercase', letterSpacing:'.05em' }}>Organic Matter <span style={{ color:'var(--g-500)', fontSize:9 }}>● Your input</span></div>
-              <div style={{ fontSize:24, fontWeight:700, color:'var(--txt)', lineHeight:1 }}>{fd?.plots?.[0]?.organicMatter || '—'}<span style={{ fontSize:14 }}>%</span></div>
-              <div style={{ fontSize:11, color:'var(--txt3)', marginTop:4 }}>
-                {fd?.plots?.[0]?.soilType || 'Soil type from questionnaire'}
+              <div style={{ fontSize:10.5, color:'var(--txt3)', marginBottom:4, textTransform:'uppercase', letterSpacing:'.05em' }}>Soil pH</div>
+              <div style={{ fontSize:24, fontWeight:700, color:'var(--txt)', lineHeight:1 }}>{soilPH || '—'}</div>
+              <div style={{ fontSize:11, color: phOk ? 'var(--g-500)' : 'var(--gold-500)', marginTop:4 }}>
+                {soilPH ? (phOk ? '✓ Good range for maize' : soilPH < 5.8 ? '⚠ Slightly acidic' : '⚠ Slightly alkaline') : 'Not yet estimated'}
               </div>
             </div>
 
-            {/* Nitrogen — real, from AI fertilization schedule */}
+            {/* Organic matter — estimated from soil color + compost answers by soilHeuristic.js */}
+            <div style={{ padding:'12px 14px', background:'var(--bg-sunken)', borderRadius:'var(--r-md)' }}>
+              <div style={{ fontSize:10.5, color:'var(--txt3)', marginBottom:4, textTransform:'uppercase', letterSpacing:'.05em' }}>Organic Matter</div>
+              <div style={{ fontSize:24, fontWeight:700, color:'var(--txt)', lineHeight:1 }}>
+                {soilOM || '—'}<span style={{ fontSize:14 }}>%</span>
+              </div>
+              <div style={{ fontSize:11, color:'var(--txt3)', marginTop:4 }}>{soilType || '—'}</div>
+            </div>
+
+            {/* Nitrogen — AI-computed from growth stage */}
             <div style={{ padding:'12px 14px', background:'var(--bg-sunken)', borderRadius:'var(--r-md)', gridColumn:'1/-1' }}>
               <div style={{ fontSize:10.5, color:'var(--txt3)', marginBottom:6, textTransform:'uppercase', letterSpacing:'.05em' }}>
                 Nitrogen Status <span style={{ color:'var(--g-500)', fontSize:9 }}>● AI-computed from your growth stage</span>
@@ -592,7 +593,7 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
                     <div style={{
                       padding:'3px 10px', borderRadius:99, fontSize:12, fontWeight:700,
                       background: fertSchedule.needsFertilization ? 'rgba(234,179,8,.18)' : 'rgba(34,197,94,.18)',
-                      color:       fertSchedule.needsFertilization ? 'var(--gold-400)'       : 'var(--g-400)',
+                      color:       fertSchedule.needsFertilization ? 'var(--gold-400)'     : 'var(--g-400)',
                     }}>
                       {fertSchedule.needsFertilization ? '⚠ Fertilization needed' : '✓ Adequate'}
                     </div>
@@ -607,10 +608,10 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
             </div>
           </div>
 
-          {/* Honest NPK disclaimer */}
+          {/* Disclaimer */}
           <div style={{ padding:'8px 12px', background:'var(--bg-sunken)', borderRadius:'var(--r-sm)', fontSize:11, color:'var(--txt3)', display:'flex', gap:8, alignItems:'flex-start' }}>
             <span style={{ flexShrink:0 }}>ℹ</span>
-            <span>Precise N/P/K levels require a physical soil test — not yet available in this app. pH and organic matter above are from your questionnaire answers.</span>
+            <span>pH and organic matter are estimated from your soil questionnaire answers (color, texture, drainage, compost history) — not lab measurements. Precise N/P/K requires a soil test.</span>
           </div>
         </div>
       </div>
