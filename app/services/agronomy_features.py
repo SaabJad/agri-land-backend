@@ -64,6 +64,59 @@ def _days_to_stage(days_since_planting: int) -> str:
     return "Maturity"
 
 
+def compute_gdd_confidence(cumulative_gdd: float, days_since_planting: int) -> float:
+    """
+    Returns a confidence score (0.65–0.94) that genuinely varies based on where within
+    a stage's GDD range the cumulative value falls. Confidence is highest when GDD is
+    near the centre of the range (ambiguity is lowest there) and lowest when it is close
+    to a stage boundary — where one more warm day could push the prediction to the next
+    stage. Agreement between the GDD-based and days-based signals adds a small bonus.
+
+    This replaces the previous hardcoded 0.91 that every prediction returned regardless
+    of input.
+    """
+    # (low, high) GDD boundaries for each stage, base temp 10°C
+    STAGE_RANGES = [
+        (0, 125), (125, 200), (200, 450), (450, 700),
+        (700, 950), (950, 1250), (1250, float('inf')),
+    ]
+    DAY_THRESHOLDS = [7, 14, 35, 60, 75, 110]  # mirrors DAY_STAGE_THRESHOLDS above
+
+    # Find which GDD range the value falls in
+    gdd_stage_idx = len(STAGE_RANGES) - 1
+    for i, (lo, hi) in enumerate(STAGE_RANGES):
+        if cumulative_gdd < hi:
+            gdd_stage_idx = i
+            lo_bound, hi_bound = lo, hi
+            break
+    else:
+        lo_bound, hi_bound = STAGE_RANGES[-1]
+
+    # Fraction through the stage range (0 = just entered, 1 = about to leave)
+    if hi_bound == float('inf'):
+        # Maturity — confidence increases the further past the 1250-GDD threshold
+        margin = min(1.0, (cumulative_gdd - lo_bound) / 300.0)
+    else:
+        margin = (cumulative_gdd - lo_bound) / (hi_bound - lo_bound)
+
+    # Shape: confidence peaks at the centre of the range (margin ≈ 0.5), drops near edges
+    centrality = 1.0 - abs(margin - 0.5) * 2.0   # 1.0 at centre, 0.0 at edge
+
+    # Days-based stage index for the agreement bonus
+    day_stage_idx = len(DAY_THRESHOLDS)  # default to Maturity index
+    for j, thresh in enumerate(DAY_THRESHOLDS):
+        if days_since_planting <= thresh:
+            day_stage_idx = j
+            break
+
+    # Small bonus (up to 0.05) when both signals agree on the same stage
+    agreement_bonus = 0.05 if gdd_stage_idx == day_stage_idx else 0.0
+
+    # Final score: range 0.65 → 0.94 from centrality, plus small agreement bonus
+    confidence = 0.65 + centrality * 0.26 + agreement_bonus
+    return round(min(0.94, max(0.65, confidence)), 2)
+
+
 def combined_stage(cumulative_gdd: float, days_since_planting: int) -> str:
     """
     Combines GDD-based and days-based stage signals.

@@ -10,6 +10,7 @@ from app.services.cache_service import invalidate_farm_context_cache
 from app.services.weather_service import fetch_weather_series
 from app.services.agronomy_features import (
     combined_stage,
+    compute_gdd_confidence,
     compute_gdd_series,
     estimate_canopy_features,
     estimate_evapotranspiration,
@@ -183,7 +184,7 @@ async def compute_plot_ai_data(plot_id: int):
             prediction = {
                 "stage": stage_name,
                 "stageCode": to_stage_code(stage_name),
-                "confidence": 0.91,
+                "confidence": compute_gdd_confidence(cumulative_gdd, days_since_planting),
                 "model_used": "nasa_gdd",
             }
 
