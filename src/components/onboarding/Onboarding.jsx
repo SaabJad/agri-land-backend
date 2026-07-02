@@ -353,7 +353,10 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
     previewBaselineRef.current = null;
     lastPreviewRef.current = null;
     setPendingOverrides({});
-    setSoil({ stype: 'Sandy loam', sph: '6.8', som: '3.2' });
+    // Soil intentionally NOT reset — plots on the same farm share the same soil type,
+    // drainage, and irrigation setup. The farmer can change any field on the Soil step
+    // if this plot genuinely differs, but the default of re-answering from scratch
+    // every time was unnecessary friction.
     setSetupSkipped(false);
     setStep(2);
   }
