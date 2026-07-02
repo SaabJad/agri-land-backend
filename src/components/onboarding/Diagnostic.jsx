@@ -162,8 +162,8 @@ export default function Diagnostic({
         <div className="sdots"><div className="sd done"></div><div className="sd done"></div><div className="sd done"></div><div className="sd on"></div><div className="sd"></div></div>
       </div>
 
-      {/* Two cards side by side, each taking half the full viewport width */}
-      <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:20, alignItems:'start', maxWidth:1200, margin:'0 auto' }}>
+      {/* Two cards side by side, equal height */}
+      <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:20, alignItems:'stretch', maxWidth:1200, margin:'0 auto' }}>
 
         {/* LEFT — Auto-filled weather */}
         <div className="diag-card" style={{ margin:0 }}>
@@ -195,12 +195,23 @@ export default function Diagnostic({
             </div>
           </div>
 
-          {/* Plant Height */}
+          {/* Plant Height — segmented control style (no gaps between buttons) */}
           <div className="fg">
             <label className="flbl"><svg className="ic ic-sm"><use href="#i-ruler" /></svg>Plant Height</label>
-            <div className="sgrid">
-              {['Short','Medium','Tall'].map(v => (
-                <div key={v} className={`sc${plantHeightCategory===v?' on':''}`} onClick={()=>setPlantHeightCategory(v)} tabIndex={0} role="button"><div className="scl">{v}</div></div>
+            <div style={{ display:'flex', border:'1.5px solid var(--border)', borderRadius:'var(--r-lg)', overflow:'hidden' }}>
+              {['Short','Medium','Tall'].map((v, i) => (
+                <div key={v}
+                  onClick={() => setPlantHeightCategory(v)}
+                  tabIndex={0} role="button"
+                  style={{
+                    flex:1, padding:'11px 8px', textAlign:'center', cursor:'pointer',
+                    fontWeight:700, fontSize:13, color: plantHeightCategory===v ? 'var(--g-600)' : 'var(--txt)',
+                    background: plantHeightCategory===v ? 'var(--g-50)' : 'var(--bg-elev)',
+                    borderRight: i < 2 ? '1px solid var(--border)' : 'none',
+                    transition:'all .15s',
+                  }}>
+                  {v}
+                </div>
               ))}
             </div>
           </div>
@@ -211,18 +222,26 @@ export default function Diagnostic({
             <GreennessSlider value={cropGreennessLevel} onChange={setCropGreennessLevel} />
           </div>
 
-          {/* Crop Cover (renamed from Leaf Canopy Density) */}
+          {/* Crop Cover — plain card tiles, no green gaps */}
           <div className="fg">
             <label className="flbl">
               <svg className="ic ic-sm"><use href="#i-rows" /></svg>
               Crop Cover
               <span style={{ fontSize:11, fontWeight:400, color:'var(--txt3)', marginLeft:6 }}>How much of the soil is shaded by your plants</span>
             </label>
-            <div className="sgrid">
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:6 }}>
               {CANOPY_OPTIONS.map(v => (
-                <div key={v} className={`sc${leafCanopyDensity===v?' on':''}`} onClick={()=>setLeafCanopyDensity(v)} tabIndex={0} role="button" style={{ flexDirection:'column', alignItems:'center', paddingTop:10 }}>
+                <div key={v}
+                  onClick={() => setLeafCanopyDensity(v)}
+                  tabIndex={0} role="button"
+                  style={{
+                    padding:'10px 6px 8px', borderRadius:'var(--r-md)', cursor:'pointer', textAlign:'center',
+                    border: leafCanopyDensity===v ? '2px solid var(--g-500)' : '1.5px solid var(--border)',
+                    background: leafCanopyDensity===v ? 'var(--g-50)' : 'var(--bg-elev)',
+                    transition:'all .15s',
+                  }}>
                   <CanopyIllustration type={v} />
-                  <div className="scl">{v}</div>
+                  <div style={{ fontSize:12, fontWeight:700, color: leafCanopyDensity===v ? 'var(--g-600)' : 'var(--txt)' }}>{v}</div>
                 </div>
               ))}
             </div>
@@ -237,13 +256,16 @@ export default function Diagnostic({
             ⏳ <strong>Planned planting date</strong> — the growth stage diagnostic can't run until planting starts. Save this plot and come back once you've planted.
           </div>
         ) : (
-          <button className="btnp" onClick={runDiagnostic} style={{ marginTop:16 }} disabled={running}>
-            {running
-              ? (<><svg className="ic"><use href="#i-clock" /></svg> Running model…</>)
-              : result
-                ? (<><svg className="ic"><use href="#i-zap" /></svg> Re-run Diagnostic</>)
-                : (<><svg className="ic"><use href="#i-zap" /></svg> Run AI Growth Stage Diagnostic</>)}
-          </button>
+          <div style={{ display:'flex', justifyContent:'center', marginTop:16 }}>
+            <button className="btnp" onClick={runDiagnostic} disabled={running}
+              style={{ width:'auto', minWidth:260, padding:'12px 32px' }}>
+              {running
+                ? (<><svg className="ic"><use href="#i-clock" /></svg> Running model…</>)
+                : result
+                  ? (<><svg className="ic"><use href="#i-zap" /></svg> Re-run Diagnostic</>)
+                  : (<><svg className="ic"><use href="#i-zap" /></svg> Run AI Growth Stage Diagnostic</>)}
+            </button>
+          </div>
         )}
 
         {result && (
@@ -263,9 +285,14 @@ export default function Diagnostic({
           </div>
         )}
 
-        <div className="brow" style={{ marginTop:16 }}>
-          <button className="btns" onClick={onBack}><svg className="ic ic-sm"><use href="#i-arrow-left" /></svg> Back</button>
-          <button className="btnp" onClick={() => onContinue(detectOverrides())} disabled={!canContinue}>Continue <svg className="ic ic-sm"><use href="#i-arrow-right" /></svg></button>
+        <div style={{ display:'flex', gap:12, justifyContent:'center', marginTop:16 }}>
+          <button className="btns" onClick={onBack} style={{ width:'auto', padding:'12px 24px' }}>
+            <svg className="ic ic-sm"><use href="#i-arrow-left" /></svg> Back
+          </button>
+          <button className="btnp" onClick={() => onContinue(detectOverrides())} disabled={!canContinue}
+            style={{ width:'auto', minWidth:160, padding:'12px 32px' }}>
+            Continue <svg className="ic ic-sm"><use href="#i-arrow-right" /></svg>
+          </button>
         </div>
       </div>
     </div>

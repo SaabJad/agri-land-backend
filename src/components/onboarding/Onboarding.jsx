@@ -571,6 +571,11 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
           onLaunch={launch}
           onSkip={skipSetup}
           isResuming={isResuming}
+          onDiscard={() => {
+            // Remove the plot that was just added and go back to location step
+            setPlotsArr(prev => prev.slice(0, -1));
+            setStep(2);
+          }}
         />
         <LoadingScreen
           active={step === 'loading'}

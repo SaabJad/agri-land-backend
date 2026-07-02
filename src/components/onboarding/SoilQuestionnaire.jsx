@@ -83,21 +83,28 @@ export default function SoilQuestionnaire({ soil, setSoil }) {
 
   return (
     <div>
+      {/* Soil color spans full width (5 swatches in one row) */}
       <div className="fg">
         <label className="flbl">What color is your soil?</label>
         <OptionGrid options={SOIL_COLOR_OPTIONS} value={color} onPick={(v) => update('color', v)} columns={SOIL_COLOR_OPTIONS.length} />
       </div>
-      <div className="fg">
-        <label className="flbl">How does it feel when you squeeze a handful?</label>
-        <OptionGrid options={SOIL_TEXTURE_OPTIONS} value={texture} onPick={(v) => update('texture', v)} />
+
+      {/* Texture + Drainage side by side */}
+      <div className="fr" style={{ gap:16, alignItems:'start' }}>
+        <div className="fg" style={{ flex:1 }}>
+          <label className="flbl">How does it feel when squeezed?</label>
+          <OptionGrid options={SOIL_TEXTURE_OPTIONS} value={texture} onPick={(v) => update('texture', v)} />
+        </div>
+        <div className="fg" style={{ flex:1 }}>
+          <label className="flbl">How quickly does it drain after rain?</label>
+          <OptionGrid options={SOIL_DRAINAGE_OPTIONS} value={drainage} onPick={(v) => update('drainage', v)} />
+        </div>
       </div>
-      <div className="fg">
-        <label className="flbl">How quickly does it drain after rain?</label>
-        <OptionGrid options={SOIL_DRAINAGE_OPTIONS} value={drainage} onPick={(v) => update('drainage', v)} />
-      </div>
+
+      {/* Compost — 3 options in a single row */}
       <div className="fg">
         <label className="flbl">How often do you add compost or fertilizer?</label>
-        <OptionGrid options={COMPOST_OPTIONS} value={compostHistory} onPick={(v) => update('compostHistory', v)} />
+        <OptionGrid options={COMPOST_OPTIONS} value={compostHistory} onPick={(v) => update('compostHistory', v)} columns={COMPOST_OPTIONS.length} />
       </div>
 
       {estimate && (

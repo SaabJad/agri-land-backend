@@ -1,5 +1,5 @@
 /* Step 6 (s6) — plot saved, add-another/generate-dashboard/skip buttons. Ported verbatim. */
-export default function Review({ active, summary, plotsArr, onAddAnother, onLaunch, onSkip, isResuming }) {
+export default function Review({ active, summary, plotsArr, onAddAnother, onLaunch, onSkip, isResuming, onDiscard }) {
   if (!active) return null;
   return (
     <div id="s6">
@@ -41,6 +41,16 @@ export default function Review({ active, summary, plotsArr, onAddAnother, onLaun
             <button className="btns" style={{ justifyContent: 'center' }} onClick={onLaunch}><svg className="ic ic-sm"><use href="#i-check-circle" /></svg> Done — back to My Plots</button>
           ) : (
             <button className="btns" style={{ justifyContent: 'center' }} onClick={onLaunch}><svg className="ic ic-sm"><use href="#i-check-circle" /></svg> Skip — finish setup later</button>
+          )}
+          {onDiscard && (
+            <button
+              onClick={onDiscard}
+              style={{
+                background:'none', border:'none', color:'var(--red-400)', fontSize:12,
+                cursor:'pointer', padding:'6px 0', textDecoration:'underline', textAlign:'center',
+              }}>
+              Discard this plot
+            </button>
           )}
         </div>
       </div>
