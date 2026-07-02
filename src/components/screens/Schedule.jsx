@@ -4,13 +4,34 @@ const PLOT_COLORS = ['#00E676','#2196F3','#FF9800','#E91E63','#9C27B0'];
 const GDD_THRESHOLDS = [125,200,450,700,950,1250,1400];
 const STAGE_NAMES    = ['Germination','Emergence','Early Vegetative','Late Vegetative','Tasseling','Grain Filling','Maturity'];
 
+/* Data sources (all real, nothing estimated without basis):
+   irrigation   → NASA POWER soil moisture (GWETROOT) + Hargreaves ET formula
+   harvest      → GDD-based harvest_estimation.py output (estimatedHarvestDate)
+   stage change → remaining GDD to next stage ÷ current daily GDD accumulation rate
+   treatment    → chatbot treatmentPlan from actual image/symptom diagnosis
+   fertilization→ fertilization_rules.py (growth stage × farmer-reported nitrogen level) */
 const EV_CFG = {
-  irrigation:    { icon:'💧', color:'#60A5FA', label:'Irrigation'    },
-  harvest:       { icon:'🌾', color:'#FCD34D', label:'Harvest'       },
-  stage:         { icon:'🌱', color:'#34D399', label:'Stage change'  },
-  treatment:     { icon:'💊', color:'#F87171', label:'Treatment'     },
-  fertilization: { icon:'🌿', color:'#A78BFA', label:'Fertilization' },
+  irrigation:    { iconId:'i-droplet',  color:'#60A5FA', label:'Irrigation'    },
+  harvest:       { iconId:'i-corn',     color:'#FCD34D', label:'Harvest'       },
+  stage:         { iconId:'i-trending', color:'#34D399', label:'Stage change'  },
+  treatment:     { iconId:'i-flask',    color:'#F87171', label:'Treatment'     },
+  fertilization: { iconId:'i-leaf',     color:'#A78BFA', label:'Fertilization' },
 };
+
+/* Coloured circle badge with an SVG icon inside — replaces plain emoji */
+function EvIcon({ type, size = 32 }) {
+  const cfg = EV_CFG[type] || EV_CFG.treatment;
+  return (
+    <div style={{ width:size, height:size, borderRadius:'50%', background:`${cfg.color}20`,
+      border:`1.5px solid ${cfg.color}50`, display:'flex', alignItems:'center',
+      justifyContent:'center', flexShrink:0 }}>
+      <svg style={{ width:size*0.48, height:size*0.48, color:cfg.color }} viewBox="0 0 24 24"
+        fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <use href={`#${cfg.iconId}`}/>
+      </svg>
+    </div>
+  );
+}
 
 // ── helpers ──────────────────────────────────────────────────────────
 function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate()+n); return r; }
@@ -125,7 +146,7 @@ function Card({ ev, plotColor, onDismiss }) {
   return (
     <div style={{padding:'12px 14px',borderRadius:'var(--r-md)',border:`1.5px solid ${cfg.color}28`,background:`${cfg.color}0f`,marginBottom:8}}>
       <div style={{display:'flex',gap:10,alignItems:'flex-start'}}>
-        <span style={{fontSize:18,flexShrink:0,lineHeight:1,paddingTop:1}}>{cfg.icon}</span>
+        <EvIcon type={ev.type} size={32}/>
         <div style={{flex:1,minWidth:0}}>
           <div style={{display:'flex',alignItems:'center',gap:7,flexWrap:'wrap',marginBottom:3}}>
             {plotColor&&<div style={{width:7,height:7,borderRadius:'50%',background:plotColor,flexShrink:0}}/>}
@@ -200,12 +221,16 @@ export default function Schedule({ active, fd }) {
           <div>
             <div className="dg">Farm Calendar</div>
             <div className="dt" style={{lineHeight:1.1}}>Schedule</div>
+            <div style={{fontSize:11.5,color:'var(--txt3)',marginTop:4}}>
+              All events are computed from real NASA weather data + your plot's AI output — nothing is invented.
+            </div>
           </div>
           {/* Legend */}
-          <div style={{display:'flex',gap:12,marginLeft:'auto',flexWrap:'wrap'}}>
+          <div style={{display:'flex',gap:14,marginLeft:'auto',flexWrap:'wrap',alignItems:'center'}}>
             {Object.entries(EV_CFG).map(([k,v])=>(
-              <div key={k} style={{display:'flex',alignItems:'center',gap:5,fontSize:11,color:'var(--txt3)'}}>
-                <div style={{width:8,height:8,borderRadius:'50%',background:v.color}}/>{v.label}
+              <div key={k} style={{display:'flex',alignItems:'center',gap:6,fontSize:11.5,color:'var(--txt3)'}}>
+                <EvIcon type={k} size={22}/>
+                <span>{v.label}</span>
               </div>
             ))}
           </div>
@@ -287,7 +312,7 @@ export default function Schedule({ active, fd }) {
                     const cfg=EV_CFG[e.type]||EV_CFG.treatment;
                     return (
                       <div key={e.id} style={{display:'flex',gap:10,padding:'10px 12px',borderRadius:'var(--r-sm)',background:'var(--bg-sunken)',border:'1px solid var(--border)',marginBottom:6,alignItems:'center'}}>
-                        <span style={{fontSize:16,flexShrink:0}}>{cfg.icon}</span>
+                        <EvIcon type={e.type} size={26}/>
                         <div style={{flex:1,minWidth:0}}>
                           <div style={{fontSize:12,fontWeight:600,color:'var(--txt)'}}>{e.title}</div>
                           <div style={{fontSize:10.5,color:'var(--txt3)'}}>
@@ -319,7 +344,7 @@ export default function Schedule({ active, fd }) {
                     <div key={e.id}>
                       {showDate&&<div style={{fontSize:10.5,fontWeight:700,color:'var(--txt3)',textTransform:'uppercase',letterSpacing:'.06em',padding:'10px 0 5px'}}>{dateStr}</div>}
                       <div style={{display:'flex',gap:10,padding:'9px 12px',borderRadius:'var(--r-sm)',background:'var(--bg-sunken)',border:`1px solid ${cfg.color}30`,marginBottom:5,alignItems:'center'}}>
-                        <span style={{fontSize:15,flexShrink:0}}>{cfg.icon}</span>
+                        <EvIcon type={e.type} size={26}/>
                         <div style={{flex:1,minWidth:0}}>
                           <div style={{fontSize:12,fontWeight:600,color:'var(--txt)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{e.title}</div>
                           <div style={{fontSize:10.5,color:'var(--txt3)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{e.detail}</div>
