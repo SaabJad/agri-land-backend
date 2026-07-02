@@ -108,7 +108,7 @@ export default function NotificationPanel({ open, onClose, farmId }) {
                 <div className="niti">{relativeTime(item.timestamp)}</div>
               </div>
               <button
-                onClick={() => isDone ? undoDone(item.id) : markDone(item.id)}
+                onClick={(e) => { e.stopPropagation(); isDone ? undoDone(item.id) : markDone(item.id); }}
                 title={isDone ? 'Mark as active again' : 'Mark as done'}
                 style={{
                   flexShrink: 0, padding:'4px 10px', borderRadius:99, fontSize:11, fontWeight:600,

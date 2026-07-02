@@ -27,33 +27,57 @@ function relTime(iso) {
   return d === 1 ? 'Yesterday' : `${d} days ago`;
 }
 
-/* Export farm data as CSV */
-function exportFarmCSV(fd) {
+/* Export farm data as Excel (.xls) — HTML-table format that Excel opens natively,
+   no external library required. Column headers styled bold. */
+function exportFarmExcel(fd) {
   const plots = fd?.plots || [];
   const computed = fd?.computed?.computed?.plots || [];
-  const rows = [['Plot Name', 'Crop', 'Width (m)', 'Height (m)', 'Area (ha)', 'Planting Date',
-    'Growth Stage', 'Confidence', 'Health Index', 'Soil Moisture (%)', 'Cumulative GDD',
-    'NDVI', 'LAI', 'Irrigation Needed', 'Location']];
-  for (const p of plots) {
+
+  const headers = ['Plot Name','Crop','Width (m)','Height (m)','Area (ha)','Planting Date',
+    'Growth Stage','Confidence','Health Index','Soil Moisture (%)','Cumulative GDD',
+    'NDVI','LAI','Irrigation Needed','Location'];
+
+  const dataRows = plots.map(p => {
     const c = computed.find(x => x.plotId === p.id) || {};
     const g = c.growth || {}, a = c.agronomy || {}, ir = c.irrigationSchedule || {};
     const area = (p.widthM && p.heightM) ? ((p.widthM * p.heightM) / 10000).toFixed(2) : '';
     const health = (a.ndvi != null && a.lai != null) ? Math.round(((a.ndvi/0.85)*0.5 + (a.lai/4.5)*0.5)*100) : '';
-    rows.push([
+    return [
       p.name || p.id, p.crop || 'Corn', p.widthM || '', p.heightM || '', area,
-      p.plantingDate || '', g.stage || '', g.confidence != null ? (g.confidence*100).toFixed(0)+'%' : '',
+      p.plantingDate || '', g.stage || '',
+      g.confidence != null ? `${(g.confidence*100).toFixed(0)}%` : '',
       health, a.soilMoisture != null ? (a.soilMoisture*100).toFixed(1) : '',
-      a.cumulativeGdd || '', a.ndvi || '', a.lai || '',
+      a.cumulativeGdd?.toFixed(1) || '', a.ndvi?.toFixed(3) || '', a.lai?.toFixed(2) || '',
       ir.needsIrrigation ? 'Yes' : 'No',
       [p.district, p.region, p.country].filter(Boolean).join(', '),
-    ]);
-  }
-  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-  const blob = new Blob([csv], { type: 'text/csv' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = `${(fd?.farm || 'farm').replace(/\s+/g,'-')}-export.csv`;
-  a.click(); URL.revokeObjectURL(url);
+    ];
+  });
+
+  const esc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  const headerRow = `<tr>${headers.map(h => `<th style="background:#1a472a;color:#fff;font-weight:bold;padding:6px 10px">${esc(h)}</th>`).join('')}</tr>`;
+  const bodyRows = dataRows.map((row, ri) =>
+    `<tr style="background:${ri%2===0?'#f9f9f9':'#fff'}">${row.map(v => `<td style="padding:5px 10px;border:1px solid #ddd">${esc(v)}</td>`).join('')}</tr>`
+  ).join('');
+
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="UTF-8">
+<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
+<x:Name>${esc(fd?.farm || 'Farm Data')}</x:Name>
+<x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+</x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+</head><body>
+<table border="1" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:12px">
+${headerRow}${bodyRows}
+</table></body></html>`;
+
+  const blob = new Blob(['﻿', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  const url  = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${(fd?.farm || 'farm').replace(/\s+/g, '-')}-export.xls`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 /* Activity type config */
@@ -327,7 +351,7 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
             )}
           </button>
           <button className="ib" onClick={() => onNav('chat')} title="AI Chat" aria-label="AI Chat"><svg className="ic"><use href="#i-chat" /></svg></button>
-          <button className="ib" onClick={() => exportFarmCSV(fd)} title="Export farm data as CSV" aria-label="Export">
+          <button className="ib" onClick={() => exportFarmExcel(fd)} title="Export farm data as Excel" aria-label="Export">
             <svg className="ic"><use href="#i-export" /></svg>
           </button>
         </div>
