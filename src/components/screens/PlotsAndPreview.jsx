@@ -9,6 +9,7 @@ import LiveFarmView from './LiveFarmView.jsx';
    the rest of the app calls this section. */
 export default function PlotsAndPreview({ active, fd, onOpenAddPlot, userId, farmId, onNav, onInnerTabChange }) {
   const [innerTab, setInnerTab] = useState('plots');
+  const [unityFullscreen, setUnityFullscreen] = useState(false);
   const isActive = active === 'plotsLive';
 
   useEffect(() => {
@@ -21,17 +22,24 @@ export default function PlotsAndPreview({ active, fd, onOpenAddPlot, userId, far
       className={`scr${isActive ? ' on' : ''}`}
       style={{ display: isActive ? 'flex' : 'none', flexDirection: 'column', height: '100vh', position: 'relative' }}
     >
-      <div className="tab-switcher">
-        <button className={`tab-pill${innerTab === 'plots' ? ' on' : ''}`} onClick={() => setInnerTab('plots')}>
-          <svg className="ic ic-sm"><use href="#i-map" /></svg> Plots
-        </button>
-        <button className={`tab-pill${innerTab === 'preview' ? ' on' : ''}`} onClick={() => setInnerTab('preview')}>
-          <svg className="ic ic-sm"><use href="#i-satellite" /></svg> 3D Preview
-        </button>
-      </div>
+      {/* Tab bar hidden when Unity is in fullscreen — game mode should be immersive */}
+      {!unityFullscreen && (
+        <div className="tab-switcher">
+          <button className={`tab-pill${innerTab === 'plots' ? ' on' : ''}`} onClick={() => setInnerTab('plots')}>
+            <svg className="ic ic-sm"><use href="#i-map" /></svg> Plots
+          </button>
+          <button className={`tab-pill${innerTab === 'preview' ? ' on' : ''}`} onClick={() => setInnerTab('preview')}>
+            <svg className="ic ic-sm"><use href="#i-satellite" /></svg> 3D Preview
+          </button>
+        </div>
+      )}
 
       <Plots active={isActive && innerTab === 'plots' ? 'plots' : 'inactive'} fd={fd} onOpenAddPlot={onOpenAddPlot} />
-      <LiveFarmView active={isActive && innerTab === 'preview' ? 'live' : 'inactive'} userId={userId} farmId={farmId} onNav={onNav} />
+      <LiveFarmView
+        active={isActive && innerTab === 'preview' ? 'live' : 'inactive'}
+        userId={userId} farmId={farmId} onNav={onNav}
+        onExpandChange={setUnityFullscreen}
+      />
     </div>
   );
 }

@@ -10,12 +10,8 @@ import Logo from '../Logo.jsx';
    flag: once src is set, it is never changed again for the lifetime of the app, even if the user
    revisits this screen or userId/farmId values change later. Expand/collapse and the loading
    overlay only ever change CSS around this same iframe node — never remount it. */
-export default function LiveFarmView({ active, userId, farmId, onNav }) {
+export default function LiveFarmView({ active, userId, farmId, onNav, onExpandChange }) {
   const iframeRef = useRef(null);
-  // Tracks which farm is currently loaded into the iframe (not just whether *a* farm has ever
-  // loaded) — re-signing up or switching accounts in the same tab gives a new userId/farmId, and
-  // the iframe must reload to pick it up. Re-rendering this component on every tab switch must
-  // NOT reload it though, so we only set src when the key actually changes.
   const loadedKeyRef = useRef(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [unityReady, setUnityReady] = useState(false);
@@ -47,6 +43,9 @@ export default function LiveFarmView({ active, userId, farmId, onNav }) {
   }, []);
 
   // Esc collapses out of the expanded fullscreen view.
+  // Notify parent when fullscreen state changes so it can hide the Plots/3D Preview tab bar
+  useEffect(() => { onExpandChange?.(isExpanded); }, [isExpanded, onExpandChange]);
+
   useEffect(() => {
     if (!isExpanded) return;
     function onKeyDown(e) {
@@ -78,15 +77,19 @@ export default function LiveFarmView({ active, userId, farmId, onNav }) {
         >
           <iframe ref={iframeRef} id="unityFrame" src="" style={{ width: '100%', height: '100%', border: 0 }} allow="autoplay" title="Live Farm View" />
 
-          <button
-            className="ib"
-            onClick={() => onNav?.('dash')}
-            title="Back to dashboard"
-            aria-label="Back to dashboard"
-            style={{ position: 'absolute', top: 64, left: 14, zIndex: 2, background: 'rgba(20,24,20,.55)', color: '#fff', backdropFilter: 'blur(6px)' }}
-          >
-            <svg className="ic"><use href="#i-home" /></svg>
-          </button>
+          {/* Home button only shown in normal (non-fullscreen) mode — in fullscreen the
+              farmer is in the 3D environment and Escape is the only exit, keeping it clean */}
+          {!isExpanded && (
+            <button
+              className="ib"
+              onClick={() => onNav?.('dash')}
+              title="Back to dashboard"
+              aria-label="Back to dashboard"
+              style={{ position: 'absolute', top: 64, left: 14, zIndex: 2, background: 'rgba(20,24,20,.55)', color: '#fff', backdropFilter: 'blur(6px)' }}
+            >
+              <svg className="ic"><use href="#i-home" /></svg>
+            </button>
+          )}
 
           <button
             className="ib"
