@@ -2,7 +2,7 @@ import { useState } from 'react';
 import SoilQuestionnaire from './SoilQuestionnaire.jsx';
 
 /* Step 5 (s5) — soil & irrigation. All fields stacked vertically, content centered. */
-export default function Soil({ active, soil, setSoil, onBack, onSave }) {
+export default function Soil({ active, soil, setSoil, onBack, onSave, onDiscard }) {
   const [err, setErr] = useState('');
   if (!active) return null;
 
@@ -23,49 +23,49 @@ export default function Soil({ active, soil, setSoil, onBack, onSave }) {
       <p className="ssub">A few quick questions about your soil — no lab numbers needed, we'll estimate them.</p>
       <div className="sdots"><div className="sd done"></div><div className="sd done"></div><div className="sd done"></div><div className="sd done"></div><div className="sd on"></div></div>
 
-      {/* Centered single-column layout */}
-      <div style={{ maxWidth: 520, margin: '0 auto' }}>
+      {/* Wide centered container — 720px so soil color labels stay on one line */}
+      <div style={{ maxWidth: 720, margin: '0 auto' }}>
         <SoilQuestionnaire soil={soil} setSoil={setSoil} />
 
-        <div className="fg">
-          <label className="flbl">Soil Type <span className="autofill-tag">Suggested</span></label>
-          <select className="fin" value={soil.stype} onChange={set('stype')}>
-            <option>Clay loam</option>
-            <option>Sandy loam</option>
-            <option>Silty clay</option>
-            <option>Loamy sand</option>
-          </select>
-        </div>
-
-        <div className="fg">
-          <label className="flbl">Irrigation Method</label>
-          <select className="fin" value={soil.irrigationMethod || ''} onChange={set('irrigationMethod')}>
-            <option value="">Select method…</option>
-            <option value="drip">Drip irrigation</option>
-            <option value="sprinkler">Sprinkler system</option>
-            <option value="flood">Flood / furrow</option>
-            <option value="rainfed">Rain-fed only</option>
-          </select>
-        </div>
-
-        <div className="fg">
-          <label className="flbl">Irrigation Frequency</label>
-          <select className="fin" value={soil.irrigationFrequency || ''} onChange={set('irrigationFrequency')}>
-            <option value="">Select frequency…</option>
-            <option value="daily">Daily</option>
-            <option value="every2-3">Every 2–3 days</option>
-            <option value="weekly">Weekly</option>
-          </select>
-        </div>
-
-        <div className="fg">
-          <label className="flbl">Nitrogen Level <span className="fg-sub" style={{ fontSize: 10, display: 'inline' }}>(self-assessed)</span></label>
-          <select className="fin" value={soil.nitrogenLevel || ''} onChange={e => setSoil(prev => ({ ...prev, fertilization: { ...prev.fertilization, nitrogenLevel: e.target.value } }))}>
-            <option value="">Select level…</option>
-            <option value="low">Low — soil looks pale / little growth</option>
-            <option value="medium">Medium — typical / uncertain</option>
-            <option value="high">High — applied fertilizer recently</option>
-          </select>
+        {/* 4 dropdowns in a 2×2 grid */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 20px' }}>
+          <div className="fg">
+            <label className="flbl">Soil Type <span className="autofill-tag">Suggested</span></label>
+            <select className="fin" value={soil.stype} onChange={set('stype')}>
+              <option>Clay loam</option>
+              <option>Sandy loam</option>
+              <option>Silty clay</option>
+              <option>Loamy sand</option>
+            </select>
+          </div>
+          <div className="fg">
+            <label className="flbl">Irrigation Method</label>
+            <select className="fin" value={soil.irrigationMethod || ''} onChange={set('irrigationMethod')}>
+              <option value="">Select method…</option>
+              <option value="drip">Drip irrigation</option>
+              <option value="sprinkler">Sprinkler system</option>
+              <option value="flood">Flood / furrow</option>
+              <option value="rainfed">Rain-fed only</option>
+            </select>
+          </div>
+          <div className="fg">
+            <label className="flbl">Irrigation Frequency</label>
+            <select className="fin" value={soil.irrigationFrequency || ''} onChange={set('irrigationFrequency')}>
+              <option value="">Select frequency…</option>
+              <option value="daily">Daily</option>
+              <option value="every2-3">Every 2–3 days</option>
+              <option value="weekly">Weekly</option>
+            </select>
+          </div>
+          <div className="fg">
+            <label className="flbl">Nitrogen Level <span style={{ fontSize: 10, color: 'var(--txt3)' }}>(self-assessed)</span></label>
+            <select className="fin" value={soil.nitrogenLevel || ''} onChange={e => setSoil(prev => ({ ...prev, fertilization: { ...prev.fertilization, nitrogenLevel: e.target.value } }))}>
+              <option value="">Select level…</option>
+              <option value="low">Low — soil looks pale / little growth</option>
+              <option value="medium">Medium — typical / uncertain</option>
+              <option value="high">High — applied fertilizer recently</option>
+            </select>
+          </div>
         </div>
 
         {err && (
@@ -77,6 +77,13 @@ export default function Soil({ active, soil, setSoil, onBack, onSave }) {
         <div className="brow">
           <button className="btns" onClick={onBack}><svg className="ic ic-sm"><use href="#i-arrow-left" /></svg> Back</button>
           <button className="btnp" onClick={handleSave}><svg className="ic ic-sm"><use href="#i-check" /></svg> Save Plot</button>
+        </div>
+
+        {/* Discard — removes this in-progress plot and restarts from Location step */}
+        <div style={{ textAlign: 'center', marginTop: 12 }}>
+          <button onClick={onDiscard} style={{ background: 'none', border: 'none', color: 'var(--red-400)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>
+            Discard this plot
+          </button>
         </div>
       </div>
     </div>

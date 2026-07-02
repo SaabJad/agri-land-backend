@@ -562,6 +562,7 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
           soil={soil} setSoil={setSoil}
           onBack={() => setStep(4)}
           onSave={finishPlot}
+          onDiscard={() => setStep(2)}
         />
         <Review
           active={step === 6}
