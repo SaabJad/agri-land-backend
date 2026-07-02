@@ -184,17 +184,6 @@ export default function Auth({ onAuthed, showApiStatus }) {
         </div>
       )}
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0 4px' }}>
-        <div style={{ flex: 1, height: 1, background: 'var(--border)' }}></div>
-        <span style={{ fontSize: 11.5, color: 'var(--txt3)', whiteSpace: 'nowrap', fontWeight: 600 }}>or</span>
-        <div style={{ flex: 1, height: 1, background: 'var(--border)' }}></div>
-      </div>
-      <button className="btns" style={{ width: '100%', justifyContent: 'center', borderStyle: 'dashed', marginTop: 8 }} onClick={enterDemoMode}>
-        <svg className="ic ic-sm"><use href="#i-zap" /></svg> Continue in Demo Mode (backend offline)
-      </button>
-      <p style={{ fontSize: 11, color: 'var(--txt3)', textAlign: 'center', marginTop: 8, lineHeight: 1.5 }}>
-        Demo mode lets you explore the full UI.<br />Your data won't be saved to the server.
-      </p>
     </div>
   );
 }
