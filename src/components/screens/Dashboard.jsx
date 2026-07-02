@@ -153,6 +153,7 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
   });
   const [weather, setWeather] = useState({ temp: null, humidity: null, rainfall: null });
   const [activities, setActivities] = useState([]);
+  const [actPage, setActPage] = useState(0);
   const [notifCount, setNotifCount] = useState(0);
 
   const healthCountRef  = useRef(null);
@@ -177,7 +178,8 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
   useEffect(() => {
     if (!fd?.farmId) return;
     seedFromFd(fd);
-    setActivities(getActivities(fd.farmId).slice(0, 8));
+    setActivities(getActivities(fd.farmId));
+    setActPage(0);
   }, [fd?.farmId, fd?.plots?.length]);
 
   // Populate metrics from computed data
@@ -654,35 +656,63 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
             <div style={{ padding:'20px 0', color:'var(--txt3)', fontSize:13 }}>
               No activity recorded yet. Actions like adding plots, running diagnoses, or logging irrigation will appear here.
             </div>
-          ) : (
-            <div style={{ display:'flex', flexDirection:'column', gap:0, position:'relative' }}>
-              {/* Vertical timeline line */}
-              <div style={{ position:'absolute', left:18, top:16, bottom:16, width:2, background:'var(--border)', borderRadius:1 }} />
-              {activities.map((act, i) => {
-                const s = ACT_STYLE[act.type] || ACT_STYLE.farm_created;
-                return (
-                  <div key={act.id} style={{ display:'flex', gap:16, padding:'10px 0', position:'relative' }}>
-                    {/* Timeline dot */}
-                    <div style={{ width:36, height:36, borderRadius:'50%', background:'var(--bg-elev)', border:`2px solid ${s.dot}`, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, zIndex:1, fontSize:15 }}>
-                      {s.icon}
-                    </div>
-                    <div style={{ flex:1, paddingTop:6 }}>
-                      <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:2 }}>
-                        <span style={{ fontSize:13, fontWeight:700, color:'var(--txt)' }}>{act.title}</span>
-                        {act.plotName && (
-                          <span style={{ fontSize:11, padding:'2px 7px', borderRadius:99, background:'var(--bg-sunken)', color:'var(--txt3)', fontWeight:600 }}>
-                            {act.plotName}
-                          </span>
-                        )}
+          ) : (() => {
+            const PER_PAGE = 5;
+            const totalPages = Math.ceil(activities.length / PER_PAGE);
+            const page = activities.slice(actPage * PER_PAGE, (actPage + 1) * PER_PAGE);
+            return (
+              <>
+                <div style={{ display:'flex', flexDirection:'column', gap:0, position:'relative' }}>
+                  <div style={{ position:'absolute', left:18, top:16, bottom:16, width:2, background:'var(--border)', borderRadius:1 }} />
+                  {page.map((act) => {
+                    const s = ACT_STYLE[act.type] || ACT_STYLE.farm_created;
+                    return (
+                      <div key={act.id} style={{ display:'flex', gap:16, padding:'10px 0', position:'relative' }}>
+                        <div style={{ width:36, height:36, borderRadius:'50%', background:'var(--bg-elev)', border:`2px solid ${s.dot}`, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, zIndex:1, fontSize:15 }}>
+                          {s.icon}
+                        </div>
+                        <div style={{ flex:1, paddingTop:6 }}>
+                          <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:2 }}>
+                            <span style={{ fontSize:13, fontWeight:700, color:'var(--txt)' }}>{act.title}</span>
+                            {act.plotName && (
+                              <span style={{ fontSize:11, padding:'2px 7px', borderRadius:99, background:'var(--bg-sunken)', color:'var(--txt3)', fontWeight:600 }}>
+                                {act.plotName}
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize:12, color:'var(--txt2)' }}>{act.detail}</div>
+                          <div style={{ fontSize:11, color:'var(--txt3)', marginTop:3 }}>{relTime(act.timestamp)}</div>
+                        </div>
                       </div>
-                      <div style={{ fontSize:12, color:'var(--txt2)' }}>{act.detail}</div>
-                      <div style={{ fontSize:11, color:'var(--txt3)', marginTop:3 }}>{relTime(act.timestamp)}</div>
-                    </div>
+                    );
+                  })}
+                </div>
+
+                {/* Pagination */}
+                {totalPages > 1 && (
+                  <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:14, paddingTop:12, borderTop:'1px solid var(--border)' }}>
+                    <button
+                      onClick={() => setActPage(p => Math.max(0, p - 1))}
+                      disabled={actPage === 0}
+                      style={{ display:'flex', alignItems:'center', gap:6, padding:'6px 14px', borderRadius:'var(--r-sm)', border:'1px solid var(--border)', background:'var(--bg-sunken)', color: actPage === 0 ? 'var(--txt3)' : 'var(--txt2)', fontSize:12, fontWeight:600, cursor: actPage === 0 ? 'default' : 'pointer', opacity: actPage === 0 ? .4 : 1 }}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+                      Previous
+                    </button>
+                    <span style={{ fontSize:12, color:'var(--txt3)' }}>
+                      {actPage + 1} / {totalPages}
+                    </span>
+                    <button
+                      onClick={() => setActPage(p => Math.min(totalPages - 1, p + 1))}
+                      disabled={actPage === totalPages - 1}
+                      style={{ display:'flex', alignItems:'center', gap:6, padding:'6px 14px', borderRadius:'var(--r-sm)', border:'1px solid var(--border)', background:'var(--bg-sunken)', color: actPage === totalPages - 1 ? 'var(--txt3)' : 'var(--txt2)', fontSize:12, fontWeight:600, cursor: actPage === totalPages - 1 ? 'default' : 'pointer', opacity: actPage === totalPages - 1 ? .4 : 1 }}>
+                      Next
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
                   </div>
-                );
-              })}
-            </div>
-          )}
+                )}
+              </>
+            );
+          })()}
         </div>
       </div>
 
