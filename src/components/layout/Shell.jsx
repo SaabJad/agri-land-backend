@@ -97,7 +97,7 @@ export default function Shell({ fd, setupSkipped, onResumeSetup, showApiStatus }
         />
         <Chat active={active} name={fd?.name} plots={fd?.plots} />
         <Analytics active={active} fd={fd} farmId={Session.farmId} />
-        <Schedule active={active} />
+        <Schedule active={active} fd={fd} />
         <Settings active={active} fd={fd} showApiStatus={showApiStatus} />
       </main>
       <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} farmId={Session.farmId} />
