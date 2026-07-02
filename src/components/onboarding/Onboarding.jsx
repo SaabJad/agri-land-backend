@@ -270,10 +270,14 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
       plantHeightCategory: plot.plantHeightCategory,
       cropGreennessLevel: plot.cropGreennessLevel,
       leafCanopyDensity: plot.leafCanopyDensity,
-      // Standard commercial maize row/plant spacing — required for Unity's
-      // MaizePlotCropSpawner to spawn anything at all (it bails out immediately if
-      // crop.spacing is null, which it always was before this, so no plot ever rendered).
       spacing: { rowSpacingCm: 75, plantSpacingCm: 20 },
+      // Irrigation metadata — used by Unity's WhatIfStressHeuristic to calculate
+      // "days since last irrigation" and generate schedule-aware recommendations.
+      irrigation: {
+        method: plot.irrigationMethod || '',
+        frequency: plot.irrigationFrequency || '',
+        lastIrrigationDate: plot.lastIrrigationDate || '',
+      },
       ...plot.overrides,
     };
     return {
@@ -313,6 +317,9 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
       soilPH: parseFloat(soil.sph) || 6.8,
       organicMatter: parseFloat(soil.som) || 3.0,
       soilDrainage: soil.drainage || 'moderate',
+      irrigationMethod: soil.irrigationMethod || '',
+      irrigationFrequency: soil.irrigationFrequency || '',
+      lastIrrigationDate: soil.lastIrrigationDate || '',
       userId: Session.userId,
       plantHeightCategory,
       cropGreennessLevel,
