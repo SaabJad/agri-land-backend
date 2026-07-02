@@ -70,18 +70,31 @@ function HarvestCard({ plot, color }) {
   );
 }
 
+/* Expected day ranges for each of the 7 stages (typical maize, base 10°C).
+   Used to show farmers "how long does each stage take?" on the timeline. */
+const STAGE_DAYS = [
+  { from: 0,   to: 7   },   // Germination
+  { from: 7,   to: 14  },   // Emergence
+  { from: 14,  to: 35  },   // Early Vegetative
+  { from: 35,  to: 60  },   // Late Vegetative
+  { from: 60,  to: 75  },   // Tasseling
+  { from: 75,  to: 110 },   // Grain Filling
+  { from: 110, to: null },  // Maturity (no upper bound)
+];
+
 /* ── Crop Growth Timeline ────────────────────────────────────────── */
 function GDDBar({ plot, color }) {
-  const a    = plot.computed?.agronomy || {};
-  const g    = plot.computed?.growth   || {};
-  const h    = plot.computed?.harvest  || {};
-  const gdd  = a.cumulativeGdd ?? 0;
-  const pct  = Math.min(100, (gdd / 1400) * 100);
-  const si   = g.stageIndex ?? -1;
+  const a   = plot.computed?.agronomy || {};
+  const g   = plot.computed?.growth   || {};
+  const h   = plot.computed?.harvest  || {};
+  const gdd = a.cumulativeGdd ?? 0;
+  const pct = Math.min(100, (gdd / 1400) * 100);
+  const si  = g.stageIndex ?? -1;
+  const dsp = g.daysSincePlanting ?? null;  // actual days elapsed since planting
 
   return (
-    <div style={{ marginBottom:28 }}>
-      {/* Row: plot name + harvest countdown */}
+    <div style={{ marginBottom:32 }}>
+      {/* Header row */}
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:6 }}>
         <div style={{ display:'flex', alignItems:'center', gap:8 }}>
           <div style={{ width:9, height:9, borderRadius:'50%', background:color, flexShrink:0 }}/>
@@ -89,6 +102,11 @@ function GDDBar({ plot, color }) {
           {g.stage && (
             <span style={{ fontSize:11, padding:'2px 8px', borderRadius:99, background:'var(--bg-sunken)', color:'var(--txt3)' }}>
               {g.stage}
+            </span>
+          )}
+          {dsp != null && (
+            <span style={{ fontSize:11, color:'var(--txt3)' }}>
+              · Day <strong style={{ color }}>{dsp}</strong> since planting
             </span>
           )}
         </div>
@@ -99,114 +117,46 @@ function GDDBar({ plot, color }) {
         )}
       </div>
 
-      {/* Plain-language description */}
-      <div style={{ fontSize:12, color:'var(--txt3)', marginBottom:10 }}>
-        Your crop has absorbed <strong style={{ color }}>{pct.toFixed(0)}%</strong> of the total warmth needed to reach full maturity
-        <span style={{ color:'var(--txt3)', opacity:.7 }}> ({gdd.toFixed(0)} / 1 400 heat units from NASA weather data)</span>
+      {/* Plain-language progress description */}
+      <div style={{ fontSize:12, color:'var(--txt3)', marginBottom:14 }}>
+        Your crop has absorbed <strong style={{ color }}>{pct.toFixed(0)}%</strong> of the warmth needed for full maturity
+        <span style={{ opacity:.7 }}> ({gdd.toFixed(0)} / 1 400 heat units from NASA weather data)</span>
       </div>
 
-      {/* Stage dots above bar */}
-      <div style={{ display:'flex', justifyContent:'space-between', marginBottom:6 }}>
+      {/* Stage dots + labels + day ranges */}
+      <div style={{ display:'flex', justifyContent:'space-between', marginBottom:8 }}>
         {STAGE_ORDER.map((code, i) => {
-          const reached  = i <= si;
+          const reached   = i <= si;
           const isCurrent = i === si;
+          const days      = STAGE_DAYS[i];
+          const dayLabel  = days.to ? `${days.from}–${days.to}d` : `${days.from}d+`;
           return (
-            <div key={code} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:3, flex:1 }}>
+            <div key={code} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:3, flex:1, minWidth:0 }}>
+              {/* Stage name */}
+              <span style={{ fontSize:8.5, color: reached ? color : 'var(--txt3)', fontWeight: isCurrent ? 700 : 400, textAlign:'center', lineHeight:1.2, marginBottom:2 }}>
+                {STAGE_LABELS[code]}
+              </span>
+              {/* Dot */}
               <div style={{
                 width: isCurrent ? 13 : 9, height: isCurrent ? 13 : 9, borderRadius:'50%',
                 background: reached ? color : 'var(--border)',
                 boxShadow: isCurrent ? `0 0 0 2.5px var(--bg-card), 0 0 0 4px ${color}` : 'none',
-                transition:'all .3s',
+                flexShrink: 0, transition:'all .3s',
               }}/>
-              <span style={{ fontSize:8.5, color: reached ? color : 'var(--txt3)', fontWeight: isCurrent ? 700 : 400, textAlign:'center', lineHeight:1.2 }}>
-                {STAGE_LABELS[code]}
+              {/* Day range */}
+              <span style={{ fontSize:8, color: reached ? color : 'var(--border)', fontWeight: isCurrent ? 700 : 400, textAlign:'center', marginTop:2 }}>
+                {dayLabel}
               </span>
             </div>
           );
         })}
       </div>
 
-      {/* Progress bar connecting the dots */}
+      {/* Progress bar */}
       <div style={{ height:8, background:'var(--bg-sunken)', borderRadius:4, overflow:'hidden' }}>
         <div style={{ height:'100%', width:`${pct}%`, background:`linear-gradient(90deg,${color}60,${color})`, borderRadius:4, transition:'width 1.4s cubic-bezier(.16,1,.3,1)' }}/>
       </div>
     </div>
-  );
-}
-
-/* ── Health Score History ────────────────────────────────────────── */
-function HealthChart({ selectedPlots }) {
-  const withData = selectedPlots.filter(p => (p.computed?.history || []).length >= 2);
-  if (!withData.length) return (
-    <div style={{ padding:'32px 0', textAlign:'center', color:'var(--txt3)', fontSize:13 }}>
-      <div style={{ fontSize:32, marginBottom:8 }}>📈</div>
-      Not enough history yet — revisit after 2+ AI computation runs.
-    </div>
-  );
-
-  const W=560, H=170, PL=36, PR=80, PT=14, PB=28;  // PR=80 leaves room for plot name labels
-  const cW = W-PL-PR, cH = H-PT-PB;
-  const allDates = [...new Set(withData.flatMap(p => (p.computed.history||[]).map(h => h.date)))].sort();
-  const xOf = i => PL + (allDates.length===1 ? cW/2 : (i/(allDates.length-1))*cW);
-  const yOf = v => PT + cH - (Math.max(0,Math.min(100,v??0))/100)*cH;
-
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width:'100%', height:H, display:'block', overflow:'visible' }}>
-      <defs>
-        {withData.map((p,i) => (
-          <linearGradient key={p.id} id={`hg${i}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={p.color} stopOpacity=".22"/>
-            <stop offset="100%" stopColor={p.color} stopOpacity="0"/>
-          </linearGradient>
-        ))}
-      </defs>
-
-      {/* Y gridlines + labels */}
-      {[0,25,50,75,100].map(v => (
-        <g key={v}>
-          <line x1={PL} y1={yOf(v)} x2={W-PR} y2={yOf(v)} stroke="var(--border)" strokeWidth=".6"/>
-          <text x={PL-5} y={yOf(v)+4} textAnchor="end" fontSize="9" fill="var(--txt3)" fontFamily="Inter">{v}</text>
-        </g>
-      ))}
-
-      {/* Zone backgrounds */}
-      <rect x={PL} y={PT}         width={cW} height={cH*.3} fill="rgba(34,197,94,.05)"/>
-      <rect x={PL} y={PT+cH*.3}   width={cW} height={cH*.3} fill="rgba(234,179,8,.04)"/>
-      <rect x={PL} y={PT+cH*.6}   width={cW} height={cH*.4} fill="rgba(239,68,68,.04)"/>
-
-      {withData.map((p,i) => {
-        const hist = p.computed.history;
-        const pts  = hist.map(h => ({ x: xOf(allDates.indexOf(h.date)), y: yOf(h.healthIndex??0) }));
-        if (pts.length < 2) return null;
-
-        const linePath = pts.reduce((acc, pt, j) => {
-          if (j===0) return `M${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
-          const prev = pts[j-1], cpx = (prev.x+pt.x)/2;
-          return `${acc} C${cpx.toFixed(1)},${prev.y.toFixed(1)} ${cpx.toFixed(1)},${pt.y.toFixed(1)} ${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
-        }, '');
-        const last = pts[pts.length-1];
-        const areaPath = `${linePath} L${last.x.toFixed(1)},${PT+cH} L${pts[0].x.toFixed(1)},${PT+cH} Z`;
-
-        return (
-          <g key={p.id}>
-            <path d={areaPath} fill={`url(#hg${i})`}/>
-            <path d={linePath} fill="none" stroke={p.color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-            {pts.map((pt,j) => <circle key={j} cx={pt.x} cy={pt.y} r="4" fill={p.color} stroke="var(--bg-card)" strokeWidth="2"/>)}
-            {/* Plot name label at end of line */}
-            <rect x={last.x+8} y={last.y-10} width={Math.min(68, (p.name||'').length*6.5+8)} height={18} rx="9" fill={p.color} fillOpacity=".15"/>
-            <text x={last.x+16} y={last.y+3} fontSize="10" fill={p.color} fontFamily="Inter" fontWeight="700">{p.name || p.id}</text>
-          </g>
-        );
-      })}
-
-      {/* X-axis labels */}
-      {allDates.length > 0 && <>
-        <text x={xOf(0)} y={H-2} textAnchor="start" fontSize="9" fill="var(--txt3)" fontFamily="Inter">
-          {new Date(allDates[0]).toLocaleDateString('en-US',{month:'short',day:'numeric'})}
-        </text>
-        <text x={xOf(allDates.length-1)} y={H-2} textAnchor="end" fontSize="9" fill="var(--txt3)" fontFamily="Inter">Today</text>
-      </>}
-    </svg>
   );
 }
 
@@ -405,12 +355,7 @@ export default function Analytics({ active, fd }) {
             </Section>
           )}
 
-          {/* 4 — Health Score History */}
-          <Section title="Health Score History" sub="0–100 score derived from NDVI and LAI (leaf density) — saved each time the AI runs. Each line is one plot." delay={4}>
-            <HealthChart selectedPlots={selectedPlots}/>
-          </Section>
-
-          {/* 5 — Water Balance */}
+          {/* 4 — Water Balance */}
           <Section title="Water Balance" sub="Soil moisture from NASA satellite data · Evaporation calculated using the Hargreaves formula · Balance = today's rainfall minus evaporation" delay={5}>
             <div style={{ display:'flex', flexWrap:'wrap', gap:14 }}>
               {selectedPlots.map(p => <WaterCard key={p.id} plot={{ ...p, color: p.color }}/>)}
