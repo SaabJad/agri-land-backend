@@ -30,13 +30,18 @@ async def list_notifications(farm_id: int, db: AsyncSession = Depends(get_db)):
     notifications = []
     now = datetime.now(timezone.utc)
 
-    for plot in farm.plots or []:
+    # Build a sequential "Plot 1 / Plot 2 …" label for each plot — the identifier stored
+    # in the DB is the auto-generated "P-<timestamp>" string which is meaningless to farmers.
+    sorted_plots = sorted(farm.plots or [], key=lambda p: p.id)
+    plot_seq = {p.id: i + 1 for i, p in enumerate(sorted_plots)}
+
+    for plot in sorted_plots:
         metadata = plot.plot_metadata or {}
         ai_data = metadata.get("ai") or {}
         growth = ai_data.get("growth") or {}
         weather = ai_data.get("weather") or {}
         schedule = ai_data.get("irrigationSchedule") or {}
-        plot_name = plot.plot_identifier or plot.external_plot_id or f"Plot {plot.id}"
+        plot_name = f"Plot {plot_seq[plot.id]}"
 
         if schedule.get("needsIrrigation"):
             notifications.append({
@@ -77,14 +82,17 @@ async def list_notifications(farm_id: int, db: AsyncSession = Depends(get_db)):
             .limit(3)
         )
         for session in diag_result.scalars().all():
-            prediction = session.final_prediction or session.initial_prediction
-            if not prediction:
+            raw = session.final_prediction or session.initial_prediction
+            if not raw:
                 continue
+            # Clean up raw prediction strings like "symptom:Potassium_Deficiency" into
+            # "Potassium Deficiency" — strip the "symptom:" prefix and convert underscores.
+            cleaned = raw.replace("symptom:", "").replace("_", " ").strip().title()
             notifications.append({
                 "id": f"diagnosis-{session.id}",
                 "type": "diagnosis",
-                "title": f"Diagnosis result — {plot_name}",
-                "detail": f"{prediction}",
+                "title": f"{cleaned} — {plot_name}",
+                "detail": f"Active treatment needed for {cleaned}. Check your chatbot diagnosis for the full recommendation.",
                 "urgency": "medium",
                 "timestamp": (session.created_at or now).isoformat(),
             })
