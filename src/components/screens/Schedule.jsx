@@ -1,402 +1,340 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
-/* ── Constants ─────────────────────────────────────────────────────── */
-const PLOT_COLORS  = ['#00E676','#2196F3','#FF9800','#E91E63','#9C27B0'];
-const GDD_THRESHOLDS = [125, 200, 450, 700, 950, 1250, 1400];
+const PLOT_COLORS = ['#00E676','#2196F3','#FF9800','#E91E63','#9C27B0'];
+const GDD_THRESHOLDS = [125,200,450,700,950,1250,1400];
 const STAGE_NAMES    = ['Germination','Emergence','Early Vegetative','Late Vegetative','Tasseling','Grain Filling','Maturity'];
 
-const EV = {
-  irrigation:    { icon:'💧', bg:'rgba(59,130,246,.15)',  border:'rgba(59,130,246,.4)',  text:'#60A5FA', label:'Irrigation'    },
-  harvest:       { icon:'🌾', bg:'rgba(245,158,11,.15)', border:'rgba(245,158,11,.4)',  text:'#FCD34D', label:'Harvest'       },
-  stage:         { icon:'🌱', bg:'rgba(16,185,129,.15)', border:'rgba(16,185,129,.4)',  text:'#34D399', label:'Stage change'  },
-  treatment:     { icon:'💊', bg:'rgba(239,68,68,.15)',  border:'rgba(239,68,68,.4)',   text:'#F87171', label:'Treatment'     },
-  fertilization: { icon:'🌿', bg:'rgba(139,92,246,.15)', border:'rgba(139,92,246,.4)', text:'#A78BFA', label:'Fertilization' },
+const EV_CFG = {
+  irrigation:    { icon:'💧', color:'#60A5FA', label:'Irrigation'    },
+  harvest:       { icon:'🌾', color:'#FCD34D', label:'Harvest'       },
+  stage:         { icon:'🌱', color:'#34D399', label:'Stage change'  },
+  treatment:     { icon:'💊', color:'#F87171', label:'Treatment'     },
+  fertilization: { icon:'🌿', color:'#A78BFA', label:'Fertilization' },
 };
 
-/* ── Date helpers ───────────────────────────────────────────────────── */
-function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
-function sameDay(a, b) { return a.toDateString() === b.toDateString(); }
-function fmtDay(d) { return d.toLocaleDateString('en-US',{ weekday:'short', month:'short', day:'numeric' }); }
-function fmtShort(d) { return d.toLocaleDateString('en-US',{ month:'short', day:'numeric' }); }
+// ── helpers ──────────────────────────────────────────────────────────
+function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate()+n); return r; }
+function sameDay(a,b)  { return a.toDateString()===b.toDateString(); }
 
-/* ── Compute all real events for a plot ────────────────────────────── */
 function computeEvents(plot, today) {
-  const events = [];
-  const a = plot.computed?.agronomy    || {};
-  const g = plot.computed?.growth      || {};
-  const h = plot.computed?.harvest     || {};
-  const w = plot.computed?.weather     || {};
-  const f = plot.computed?.fertilizationSchedule || {};
-  const ir= plot.computed?.irrigationSchedule    || {};
-  const tp= plot.computed?.treatmentPlan         || null;
-  const plotName = plot.name || plot.id;
+  const events=[], a=plot.computed?.agronomy||{}, g=plot.computed?.growth||{},
+        h=plot.computed?.harvest||{}, w=plot.computed?.weather||{},
+        f=plot.computed?.fertilizationSchedule||{}, ir=plot.computed?.irrigationSchedule||{},
+        tp=plot.computed?.treatmentPlan||null, name=plot.name||plot.id;
 
-  /* 1 ── Irrigation forecast
-     Daily moisture drop ≈ (ET − rainfall) / 120 × 100  (AVAILABLE_WATER_CAPACITY_MM = 120)
-     Days until soil reaches 40% critical threshold → next irrigation date.
-     If irrigationSchedule already says needsIrrigation=true → due today. */
-  const soilPct  = a.soilMoisture != null ? a.soilMoisture * 100 : null;
-  const et       = a.evapotranspiration ?? 3;
-  const rain     = w.rainfall ?? 0;
-  const dailyDrop = Math.max(0, (et - rain) / 120 * 100);
-
+  // Irrigation
+  const sm=a.soilMoisture!=null?a.soilMoisture*100:null, et=a.evapotranspiration??3, rain=w.rainfall??0;
+  const drop=Math.max(0,(et-rain)/120*100);
   if (ir.needsIrrigation) {
-    events.push({
-      id: `irr-${plot.id}-today`, type:'irrigation', date: new Date(today),
-      title: `Irrigate ${plotName}`,
-      detail: ir.reason || `Soil moisture is low. Apply ${ir.recommendedMm ?? 20} mm.`,
-      action: 'Log irrigation', plotId: plot.id, plotName, urgency: ir.urgency,
-    });
-  } else if (soilPct != null && dailyDrop > 0) {
-    const daysLeft = Math.round(Math.max(1, (soilPct - 40) / dailyDrop));
-    if (daysLeft <= 21) {
-      events.push({
-        id: `irr-${plot.id}-${daysLeft}`, type:'irrigation', date: addDays(today, daysLeft),
-        title: `Irrigate ${plotName}`,
-        detail: `Soil moisture projected to drop to ~40% in ${daysLeft} day${daysLeft===1?'':'s'} at current evaporation rate.`,
-        action: 'Log when done', plotId: plot.id, plotName, urgency: daysLeft <= 2 ? 'high' : 'medium',
-      });
-    }
+    events.push({ id:`irr-${plot.id}`, type:'irrigation', date:new Date(today), plotId:plot.id, plotName:name, urgency:'high',
+      title:`Irrigate ${name}`, detail:ir.reason||(ir.recommendedMm?`Apply ${ir.recommendedMm} mm`:'Soil moisture low'), action:'Log done' });
+  } else if (sm!=null&&drop>0) {
+    const d=Math.round(Math.max(1,(sm-40)/drop));
+    if (d<=21) events.push({ id:`irr-${plot.id}-${d}`, type:'irrigation', date:addDays(today,d), plotId:plot.id, plotName:name, urgency:d<=2?'high':'medium',
+      title:`Irrigate ${name}`, detail:`Soil projected to reach 40% in ~${d} day${d===1?'':'s'} at current evaporation rate` });
   }
 
-  /* 2 ── Harvest date — direct from computed harvest */
+  // Harvest
   if (h.estimatedHarvestDate) {
-    const harvestDate = new Date(h.estimatedHarvestDate);
-    events.push({
-      id: `harvest-${plot.id}`, type:'harvest', date: harvestDate,
-      title: `Harvest ${plotName}`,
-      detail: `${h.daysRemaining != null ? `${h.daysRemaining} days away — ` : ''}${(h.maturityProgressPct??0).toFixed(0)}% mature. Prepare harvest equipment.`,
-      plotId: plot.id, plotName,
-    });
-    // Also add a 7-day prep reminder before harvest
-    const prepDate = addDays(harvestDate, -7);
-    if (prepDate >= today) {
-      events.push({
-        id: `harvest-prep-${plot.id}`, type:'harvest', date: prepDate,
-        title: `Prepare harvest — ${plotName}`,
-        detail: 'Harvest in 1 week. Arrange labour, storage, and equipment.',
-        plotId: plot.id, plotName,
-      });
-    }
+    const hd=new Date(h.estimatedHarvestDate);
+    events.push({ id:`harv-${plot.id}`, type:'harvest', date:hd, plotId:plot.id, plotName:name,
+      title:`Harvest ${name}`, detail:`${h.daysRemaining!=null?h.daysRemaining+'d away · ':''}${(h.maturityProgressPct??0).toFixed(0)}% mature` });
+    const prep=addDays(hd,-7);
+    if (prep>=today) events.push({ id:`harv-prep-${plot.id}`, type:'harvest', date:prep, plotId:plot.id, plotName:name,
+      title:`Prepare harvest — ${name}`, detail:'Harvest in 1 week. Arrange labour, storage and equipment.' });
   }
 
-  /* 3 ── Stage transition — GDD remaining ÷ today's daily GDD rate */
-  const stageIdx = g.stageIndex ?? -1;
-  if (stageIdx >= 0 && stageIdx < GDD_THRESHOLDS.length - 1) {
-    const nextGdd     = GDD_THRESHOLDS[stageIdx + 1];
-    const currentGdd  = a.cumulativeGdd ?? 0;
-    const dailyGdd    = Math.max(0.5, a.gdd ?? 8); // today's GDD accumulation
-    const gddLeft     = nextGdd - currentGdd;
-    const daysToNext  = gddLeft > 0 ? Math.round(gddLeft / dailyGdd) : 0;
-    if (daysToNext >= 0 && daysToNext <= 60) {
-      const nextStage = STAGE_NAMES[stageIdx + 1];
-      events.push({
-        id: `stage-${plot.id}`, type:'stage', date: addDays(today, daysToNext),
-        title: `${plotName} enters ${nextStage}`,
-        detail: `GDD accumulation forecast: ${gddLeft.toFixed(0)} more heat units needed at current rate (~${dailyGdd.toFixed(1)}/day).`,
-        plotId: plot.id, plotName,
-      });
-    }
+  // Stage transition
+  const si=g.stageIndex??-1;
+  if (si>=0&&si<GDD_THRESHOLDS.length-1) {
+    const left=GDD_THRESHOLDS[si+1]-(a.cumulativeGdd??0), dailyGdd=Math.max(0.5,a.gdd??8);
+    const days=left>0?Math.round(left/dailyGdd):0;
+    if (days>=0&&days<=60) events.push({ id:`stage-${plot.id}`, type:'stage', date:addDays(today,days), plotId:plot.id, plotName:name,
+      title:`${name} → ${STAGE_NAMES[si+1]}`, detail:`${left.toFixed(0)} heat units remaining at ~${dailyGdd.toFixed(1)}/day` });
   }
 
-  /* 4 ── Treatment reminder — from chatbot diagnosis */
-  if (tp?.title && !plot._treatmentDone) {
-    events.push({
-      id: `treatment-${plot.id}`, type:'treatment', date: new Date(today),
-      title: `Treatment: ${tp.title} — ${plotName}`,
-      detail: (tp.actions || tp.treatment || []).slice(0,2).join(' · ') || 'See chatbot diagnosis for details.',
-      action: 'Mark done', plotId: plot.id, plotName, dismissible: true,
-    });
-  }
+  // Treatment
+  if (tp?.title) events.push({ id:`treat-${plot.id}`, type:'treatment', date:new Date(today), plotId:plot.id, plotName:name,
+    title:`${tp.title} — ${name}`, detail:(tp.actions||tp.treatment||[]).slice(0,2).join(' · ')||'See chatbot for details', dismissible:true });
 
-  /* 5 ── Fertilization */
+  // Fertilization
   if (f.needsFertilization) {
-    const urgOffset = f.urgency === 'high' ? 0 : f.urgency === 'medium' ? 4 : 10;
-    events.push({
-      id: `fert-${plot.id}`, type:'fertilization', date: addDays(today, urgOffset),
-      title: `Fertilize ${plotName}`,
-      detail: f.recommendedAction || f.reason || 'Apply nitrogen fertilizer.',
-      plotId: plot.id, plotName, urgency: f.urgency,
-    });
+    const offset=f.urgency==='high'?0:f.urgency==='medium'?4:10;
+    events.push({ id:`fert-${plot.id}`, type:'fertilization', date:addDays(today,offset), plotId:plot.id, plotName:name, urgency:f.urgency,
+      title:`Fertilize ${name}`, detail:f.recommendedAction||f.reason||'Apply nitrogen fertilizer' });
   }
-
   return events;
 }
 
-/* ── Task card ──────────────────────────────────────────────────────── */
-function TaskCard({ event, plotColor, onDismiss, onLog }) {
-  const style = EV[event.type] || EV.treatment;
+// ── mini month calendar ───────────────────────────────────────────────
+function MiniCalendar({ year, month, today, selected, events, onSelect, onMonthChange }) {
+  const firstDay = new Date(year, month, 1);
+  const lastDay  = new Date(year, month+1, 0).getDate();
+  // Monday-first offset
+  const startDow = ((firstDay.getDay()+6)%7);
+  const cells = Array.from({length: startDow + lastDay}, (_,i) => i < startDow ? null : i - startDow + 1);
+  const DAYS = ['Mo','Tu','We','Th','Fr','Sa','Su'];
+  const monthName = firstDay.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+
+  function eventTypesOnDay(day) {
+    const d = new Date(year,month,day);
+    return [...new Set(events.filter(e=>sameDay(e.date,d)).map(e=>e.type))];
+  }
+
   return (
-    <div style={{ display:'flex', gap:14, padding:'14px 16px', borderRadius:'var(--r-md)', background:style.bg, border:`1px solid ${style.border}`, alignItems:'flex-start' }}>
-      <div style={{ fontSize:22, lineHeight:1, paddingTop:2, flexShrink:0 }}>{style.icon}</div>
-      <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4, flexWrap:'wrap' }}>
-          <span style={{ fontWeight:700, fontSize:13, color:'var(--txt)' }}>{event.title}</span>
-          {event.urgency === 'high' && (
-            <span style={{ fontSize:10, padding:'2px 7px', borderRadius:99, background:'rgba(239,68,68,.2)', color:'#F87171', fontWeight:700 }}>Urgent</span>
-          )}
-        </div>
-        <div style={{ fontSize:12, color:'var(--txt2)', lineHeight:1.5 }}>{event.detail}</div>
+    <div>
+      {/* Month nav */}
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14}}>
+        <button onClick={()=>onMonthChange(-1)} style={{background:'none',border:'none',color:'var(--txt2)',cursor:'pointer',fontSize:18,lineHeight:1,padding:'2px 6px'}}>‹</button>
+        <span style={{fontWeight:700,fontSize:13,color:'var(--txt)'}}>{monthName}</span>
+        <button onClick={()=>onMonthChange(1)} style={{background:'none',border:'none',color:'var(--txt2)',cursor:'pointer',fontSize:18,lineHeight:1,padding:'2px 6px'}}>›</button>
       </div>
-      <div style={{ display:'flex', flexDirection:'column', gap:6, flexShrink:0 }}>
-        {event.action && event.dismissible && onDismiss && (
-          <button onClick={() => onDismiss(event.id)} style={{ padding:'5px 12px', borderRadius:99, fontSize:11, fontWeight:700, border:`1px solid ${style.border}`, background:'transparent', color:style.text, cursor:'pointer', whiteSpace:'nowrap' }}>
-            ✓ Done
-          </button>
-        )}
-        {event.action && !event.dismissible && onLog && (
-          <button onClick={() => onLog(event)} style={{ padding:'5px 12px', borderRadius:99, fontSize:11, fontWeight:700, border:`1px solid ${style.border}`, background:'transparent', color:style.text, cursor:'pointer', whiteSpace:'nowrap' }}>
-            {event.action}
-          </button>
+      {/* Day-of-week headers */}
+      <div style={{display:'grid',gridTemplateColumns:'repeat(7,1fr)',gap:2,marginBottom:4}}>
+        {DAYS.map(d=><div key={d} style={{textAlign:'center',fontSize:9.5,color:'var(--txt3)',fontWeight:700,padding:'2px 0'}}>{d}</div>)}
+      </div>
+      {/* Date grid */}
+      <div style={{display:'grid',gridTemplateColumns:'repeat(7,1fr)',gap:2}}>
+        {cells.map((day,i) => {
+          if (!day) return <div key={i}/>;
+          const d = new Date(year,month,day);
+          const isToday    = sameDay(d,today);
+          const isSel      = selected && sameDay(d,selected);
+          const types      = eventTypesOnDay(day);
+          return (
+            <div key={day} onClick={()=>onSelect(isSel?null:d)}
+              style={{textAlign:'center',cursor:'pointer',padding:'4px 2px',borderRadius:'var(--r-sm)',
+                background: isSel?'var(--g-500)':isToday?'var(--bg-sunken)':'transparent',
+                border: isSel?'none':isToday?'1.5px solid var(--g-500)':'1.5px solid transparent',
+                transition:'all .12s'}}>
+              <div style={{fontSize:11.5,fontWeight:isToday||isSel?800:400,color:isSel?'#fff':isToday?'var(--g-500)':'var(--txt2)',lineHeight:1.2}}>{day}</div>
+              <div style={{display:'flex',justifyContent:'center',gap:2,marginTop:2,minHeight:5}}>
+                {types.slice(0,3).map(t=><div key={t} style={{width:4,height:4,borderRadius:'50%',background:EV_CFG[t]?.color||'var(--g-500)'}}/>)}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── task card ──────────────────────────────────────────────────────────
+function Card({ ev, plotColor, onDismiss }) {
+  const cfg = EV_CFG[ev.type]||EV_CFG.treatment;
+  return (
+    <div style={{padding:'12px 14px',borderRadius:'var(--r-md)',border:`1.5px solid ${cfg.color}28`,background:`${cfg.color}0f`,marginBottom:8}}>
+      <div style={{display:'flex',gap:10,alignItems:'flex-start'}}>
+        <span style={{fontSize:18,flexShrink:0,lineHeight:1,paddingTop:1}}>{cfg.icon}</span>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{display:'flex',alignItems:'center',gap:7,flexWrap:'wrap',marginBottom:3}}>
+            {plotColor&&<div style={{width:7,height:7,borderRadius:'50%',background:plotColor,flexShrink:0}}/>}
+            <span style={{fontSize:12.5,fontWeight:700,color:'var(--txt)'}}>{ev.title}</span>
+            {ev.urgency==='high'&&<span style={{fontSize:9.5,padding:'1px 6px',borderRadius:99,background:'rgba(239,68,68,.2)',color:'#F87171',fontWeight:700}}>Urgent</span>}
+          </div>
+          <div style={{fontSize:11.5,color:'var(--txt3)',lineHeight:1.5}}>{ev.detail}</div>
+        </div>
+        {ev.dismissible&&onDismiss&&(
+          <button onClick={()=>onDismiss(ev.id)} style={{flexShrink:0,padding:'4px 10px',borderRadius:99,fontSize:11,fontWeight:700,border:`1px solid ${cfg.color}60`,background:'transparent',color:cfg.color,cursor:'pointer',whiteSpace:'nowrap'}}>✓ Done</button>
         )}
       </div>
     </div>
   );
 }
 
-/* ── Main component ─────────────────────────────────────────────────── */
+// ── section header ─────────────────────────────────────────────────────
+function SectionHead({ label, count, color }) {
+  return (
+    <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:10}}>
+      <div style={{width:3,height:16,borderRadius:2,background:color,flexShrink:0}}/>
+      <span style={{fontSize:11,fontWeight:800,textTransform:'uppercase',letterSpacing:'.08em',color:'var(--txt2)'}}>{label}</span>
+      {count>0&&<span style={{fontSize:10,padding:'1px 7px',borderRadius:99,background:'var(--bg-sunken)',color:'var(--txt3)',fontWeight:700}}>{count}</span>}
+    </div>
+  );
+}
+
+// ── main ──────────────────────────────────────────────────────────────
 export default function Schedule({ active, fd }) {
-  const [weekOffset,   setWeekOffset]   = useState(0);   // 0 = current week
-  const [selectedDay,  setSelectedDay]  = useState(null); // Date | null
-  const [dismissed,    setDismissed]    = useState(() => {
-    try { return new Set(JSON.parse(localStorage.getItem('agriland_schedule_done') || '[]')); }
-    catch { return new Set(); }
+  const today = useMemo(()=>{ const d=new Date(); d.setHours(0,0,0,0); return d; },[]);
+  const [monthOffset, setMonthOffset] = useState(0);
+  const [selected,    setSelected   ] = useState(null); // Date | null
+  const [dismissed,   setDismissed  ] = useState(()=>{
+    try { return new Set(JSON.parse(localStorage.getItem('agriland_sched_done')||'[]')); } catch { return new Set(); }
   });
 
-  const today = useMemo(() => {
-    const d = new Date(); d.setHours(0,0,0,0); return d;
-  }, []);
+  const calYear  = new Date(today.getFullYear(), today.getMonth()+monthOffset, 1).getFullYear();
+  const calMonth = new Date(today.getFullYear(), today.getMonth()+monthOffset, 1).getMonth();
 
-  // Week start (Monday of the target week)
-  const weekStart = useMemo(() => {
-    const d = new Date(today);
-    const dow = d.getDay();
-    d.setDate(d.getDate() - (dow === 0 ? 6 : dow - 1) + weekOffset * 7);
-    return d;
-  }, [today, weekOffset]);
+  const computedPlots = fd?.computed?.computed?.plots||[];
+  const allPlots = useMemo(()=>(fd?.plots||[]).map((p,i)=>({
+    ...p, computed:computedPlots.find(c=>c.plotId===p.id)||null, color:PLOT_COLORS[i%PLOT_COLORS.length]
+  })),[fd,computedPlots]);
 
-  const weekDays = useMemo(() => Array.from({length:7}, (_,i) => addDays(weekStart,i)), [weekStart]);
-
-  // Build enriched plots
-  const computedPlots = fd?.computed?.computed?.plots || [];
-  const allPlots = useMemo(() => (fd?.plots || []).map((p, i) => ({
-    ...p,
-    computed: computedPlots.find(c => c.plotId === p.id) || null,
-    color: PLOT_COLORS[i % PLOT_COLORS.length],
-  })), [fd, computedPlots]);
-
-  // Compute all events (next 90 days) with dismissed treatments filtered
-  const allEvents = useMemo(() => {
-    return allPlots.flatMap(plot => {
-      const events = computeEvents(plot, today);
-      return events.filter(ev => !dismissed.has(ev.id));
-    });
-  }, [allPlots, today, dismissed]);
-
-  // Reset selected day when week changes
-  useEffect(() => { setSelectedDay(null); }, [weekOffset]);
-
-  const focusDay = selectedDay ?? today;
-
-  // Events on the focused day
-  const dayEvents = useMemo(() =>
-    allEvents.filter(ev => sameDay(ev.date, focusDay))
-  , [allEvents, focusDay]);
-
-  // Events per weekday per plot (for the timeline grid)
-  function eventsOnDay(plotId, date) {
-    return allEvents.filter(ev => ev.plotId === plotId && sameDay(ev.date, date));
-  }
-
-  // Upcoming events beyond today (next 30 days, sorted)
-  const upcoming = useMemo(() =>
-    allEvents
-      .filter(ev => ev.date > addDays(today, 1))
-      .sort((a,b) => a.date - b.date)
-      .slice(0, 15)
-  , [allEvents, today]);
+  const allEvents = useMemo(()=>
+    allPlots.flatMap(p=>computeEvents(p,today).filter(e=>!dismissed.has(e.id)))
+  ,[allPlots,today,dismissed]);
 
   function dismiss(id) {
-    const next = new Set(dismissed).add(id);
-    setDismissed(next);
-    try { localStorage.setItem('agriland_schedule_done', JSON.stringify([...next])); } catch {}
+    const n=new Set(dismissed).add(id); setDismissed(n);
+    try { localStorage.setItem('agriland_sched_done',JSON.stringify([...n])); } catch {}
   }
 
-  const monthLabel = weekStart.toLocaleDateString('en-US',{month:'long', year:'numeric'});
+  const focusDay = selected??today;
+
+  // Group events
+  const todayEvs   = allEvents.filter(e=>sameDay(e.date,focusDay));
+  const weekEnd    = addDays(focusDay,7);
+  const weekEvs    = allEvents.filter(e=>e.date>focusDay&&e.date<=weekEnd).sort((a,b)=>a.date-b.date);
+  const upcomingEvs= allEvents.filter(e=>e.date>weekEnd).sort((a,b)=>a.date-b.date).slice(0,12);
+
+  const colStyle = { display:'flex',flexDirection:'column',height:'100%',overflow:'hidden' };
+  const scrollStyle = { flex:1,overflowY:'auto',paddingRight:2 };
+
+  if (!active || active!=='sched') return <div id="scr-sched" className="scr"/>;
 
   return (
-    <div id="scr-sched" className={`scr${active === 'sched' ? ' on' : ''}`}>
-      <div className="pg">
-
-        {/* Header */}
-        <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:20, flexWrap:'wrap', gap:12 }}>
+    <div id="scr-sched" className="scr on" style={{height:'100vh',overflow:'hidden'}}>
+      {/* Fixed header */}
+      <div style={{padding:'20px 30px 12px',borderBottom:'1px solid var(--border)',background:'var(--bg-base)'}}>
+        <div style={{display:'flex',alignItems:'center',gap:16,flexWrap:'wrap'}}>
           <div>
             <div className="dg">Farm Calendar</div>
-            <div className="dt">Schedule</div>
-            <div style={{ fontSize:12.5, color:'var(--txt3)', marginTop:4 }}>
-              All events are computed from real NASA weather data + your plot conditions — nothing is made up.
-            </div>
+            <div className="dt" style={{lineHeight:1.1}}>Schedule</div>
           </div>
           {/* Legend */}
-          <div style={{ display:'flex', gap:12, flexWrap:'wrap', alignItems:'center' }}>
-            {Object.entries(EV).map(([k,v]) => (
-              <div key={k} style={{ display:'flex', alignItems:'center', gap:5, fontSize:11.5, color:'var(--txt3)' }}>
-                <span>{v.icon}</span>{v.label}
+          <div style={{display:'flex',gap:12,marginLeft:'auto',flexWrap:'wrap'}}>
+            {Object.entries(EV_CFG).map(([k,v])=>(
+              <div key={k} style={{display:'flex',alignItems:'center',gap:5,fontSize:11,color:'var(--txt3)'}}>
+                <div style={{width:8,height:8,borderRadius:'50%',background:v.color}}/>{v.label}
               </div>
             ))}
           </div>
         </div>
+      </div>
 
-        {allPlots.length === 0 ? (
-          <div style={{ textAlign:'center', padding:'60px 20px', color:'var(--txt3)' }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>📅</div>
-            <div style={{ fontSize:15, fontWeight:700, color:'var(--txt2)', marginBottom:8 }}>No plots yet</div>
-            <div style={{ fontSize:13 }}>Add a plot from My Plots to generate your farm schedule.</div>
-          </div>
-        ) : (<>
+      {allPlots.length===0 ? (
+        <div style={{textAlign:'center',padding:'80px 20px',color:'var(--txt3)'}}>
+          <div style={{fontSize:48,marginBottom:16}}>📅</div>
+          <div style={{fontSize:16,fontWeight:700,color:'var(--txt2)',marginBottom:8}}>No plots yet</div>
+          <div style={{fontSize:13}}>Add a plot from My Plots to generate your schedule.</div>
+        </div>
+      ) : (
+        /* 3-column grid, fixed height */
+        <div style={{display:'grid',gridTemplateColumns:'240px 1fr 1fr',gap:0,height:'calc(100vh - 88px)',overflow:'hidden'}}>
 
-          {/* ── Week navigator ──────────────────────────────────────── */}
-          <div className="cc" style={{ marginBottom:16 }}>
-            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:16 }}>
-              <button onClick={() => setWeekOffset(w => w-1)} style={{ padding:'6px 14px', borderRadius:'var(--r-sm)', border:'1px solid var(--border)', background:'var(--bg-sunken)', color:'var(--txt2)', fontSize:12, fontWeight:600, cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg> Prev
-              </button>
-              <div style={{ textAlign:'center' }}>
-                <div style={{ fontWeight:700, fontSize:15, color:'var(--txt)' }}>{monthLabel}</div>
-                <div style={{ fontSize:11.5, color:'var(--txt3)', marginTop:2 }}>
-                  {fmtShort(weekStart)} — {fmtShort(addDays(weekStart,6))}
-                </div>
-              </div>
-              <button onClick={() => setWeekOffset(w => w+1)} style={{ padding:'6px 14px', borderRadius:'var(--r-sm)', border:'1px solid var(--border)', background:'var(--bg-sunken)', color:'var(--txt2)', fontSize:12, fontWeight:600, cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
-                Next <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-            </div>
-
-            {/* Day pills */}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(7,1fr)', gap:6, marginBottom:16 }}>
-              {weekDays.map(day => {
-                const isToday    = sameDay(day, today);
-                const isSelected = sameDay(day, focusDay);
-                const evCount    = allEvents.filter(ev => sameDay(ev.date, day)).length;
+          {/* COL 1 — Calendar */}
+          <div style={{...colStyle,borderRight:'1px solid var(--border)',padding:'20px 16px',background:'var(--bg-base)'}}>
+            <MiniCalendar year={calYear} month={calMonth} today={today} selected={focusDay}
+              events={allEvents} onSelect={setSelected}
+              onMonthChange={n=>setMonthOffset(o=>o+n)}/>
+            {/* Plot legend */}
+            <div style={{marginTop:20,paddingTop:16,borderTop:'1px solid var(--border)'}}>
+              <div style={{fontSize:10,fontWeight:700,textTransform:'uppercase',letterSpacing:'.07em',color:'var(--txt3)',marginBottom:10}}>Plots</div>
+              {allPlots.map(p=>{
+                const g=p.computed?.growth||{}, h=p.computed?.harvest||{};
                 return (
-                  <div key={day} onClick={() => setSelectedDay(sameDay(day, focusDay) ? null : day)}
-                    style={{ textAlign:'center', padding:'10px 6px', borderRadius:'var(--r-md)', cursor:'pointer', border: isSelected ? '2px solid var(--g-500)' : '2px solid transparent', background: isSelected ? 'var(--g-50)' : isToday ? 'var(--bg-sunken)' : 'transparent', transition:'all .15s' }}>
-                    <div style={{ fontSize:10, color:'var(--txt3)', fontWeight:600, textTransform:'uppercase', letterSpacing:'.05em', marginBottom:4 }}>
-                      {day.toLocaleDateString('en-US',{weekday:'short'})}
-                    </div>
-                    <div style={{ fontSize:18, fontWeight: isToday||isSelected ? 800 : 500, color: isToday ? 'var(--g-500)' : isSelected ? 'var(--g-600)' : 'var(--txt)', lineHeight:1, marginBottom:5 }}>
-                      {day.getDate()}
-                    </div>
-                    {/* Event dots */}
-                    <div style={{ display:'flex', justifyContent:'center', gap:3, minHeight:8 }}>
-                      {evCount > 0 && allEvents.filter(ev => sameDay(ev.date, day)).slice(0,4).map((ev,i) => (
-                        <div key={i} style={{ width:6, height:6, borderRadius:'50%', background: EV[ev.type]?.text || 'var(--g-500)', flexShrink:0 }}/>
-                      ))}
+                  <div key={p.id} style={{display:'flex',alignItems:'center',gap:8,marginBottom:8}}>
+                    <div style={{width:8,height:8,borderRadius:'50%',background:p.color,flexShrink:0}}/>
+                    <div style={{flex:1,minWidth:0}}>
+                      <div style={{fontSize:12,fontWeight:600,color:'var(--txt)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{p.name||p.id}</div>
+                      {g.stage&&<div style={{fontSize:10,color:'var(--txt3)'}}>{g.stage}{h.daysRemaining!=null?` · ${h.daysRemaining}d to harvest`:''}</div>}
                     </div>
                   </div>
                 );
               })}
             </div>
+            {selected&&!sameDay(selected,today)&&(
+              <button onClick={()=>setSelected(null)} style={{marginTop:12,width:'100%',padding:'7px',borderRadius:'var(--r-sm)',border:'1px solid var(--border)',background:'var(--bg-sunken)',color:'var(--txt3)',fontSize:11,cursor:'pointer',fontWeight:600}}>
+                ↩ Back to today
+              </button>
+            )}
+          </div>
 
-            {/* Per-plot timeline row */}
-            <div style={{ borderTop:'1px solid var(--border)', paddingTop:14 }}>
-              <div style={{ fontSize:11, color:'var(--txt3)', fontWeight:600, textTransform:'uppercase', letterSpacing:'.05em', marginBottom:10 }}>Plot Timeline</div>
-              {allPlots.map(plot => (
-                <div key={plot.id} style={{ display:'grid', gridTemplateColumns:'90px repeat(7,1fr)', gap:6, marginBottom:8, alignItems:'center' }}>
-                  <div style={{ display:'flex', alignItems:'center', gap:6, overflow:'hidden' }}>
-                    <div style={{ width:8, height:8, borderRadius:'50%', background:plot.color, flexShrink:0 }}/>
-                    <span style={{ fontSize:11.5, fontWeight:600, color:'var(--txt2)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{plot.name||plot.id}</span>
-                  </div>
-                  {weekDays.map(day => {
-                    const evs = eventsOnDay(plot.id, day);
-                    const isSelected = sameDay(day, focusDay);
+          {/* COL 2 — Today + This Week */}
+          <div style={{...colStyle,borderRight:'1px solid var(--border)',padding:'20px 18px',background:'var(--bg-base)'}}>
+            <div style={{fontSize:13,fontWeight:700,color:'var(--txt)',marginBottom:16}}>
+              {sameDay(focusDay,today) ? 'Today' : focusDay.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}
+            </div>
+            <div style={scrollStyle}>
+              {/* Urgent */}
+              {todayEvs.filter(e=>e.urgency==='high'||e.type==='treatment').length>0&&(
+                <div style={{marginBottom:18}}>
+                  <SectionHead label="Action required" count={todayEvs.filter(e=>e.urgency==='high'||e.type==='treatment').length} color="#EF4444"/>
+                  {todayEvs.filter(e=>e.urgency==='high'||e.type==='treatment').map(e=>(
+                    <Card key={e.id} ev={e} plotColor={allPlots.find(p=>p.id===e.plotId)?.color} onDismiss={dismiss}/>
+                  ))}
+                </div>
+              )}
+              {/* Other today events */}
+              {todayEvs.filter(e=>e.urgency!=='high'&&e.type!=='treatment').length>0&&(
+                <div style={{marginBottom:18}}>
+                  <SectionHead label="Today" count={todayEvs.filter(e=>e.urgency!=='high'&&e.type!=='treatment').length} color="#60A5FA"/>
+                  {todayEvs.filter(e=>e.urgency!=='high'&&e.type!=='treatment').map(e=>(
+                    <Card key={e.id} ev={e} plotColor={allPlots.find(p=>p.id===e.plotId)?.color} onDismiss={dismiss}/>
+                  ))}
+                </div>
+              )}
+              {todayEvs.length===0&&(
+                <div style={{textAlign:'center',padding:'32px 0',color:'var(--txt3)',fontSize:13}}>
+                  <div style={{fontSize:28,marginBottom:8}}>✅</div>Nothing scheduled for this day.
+                </div>
+              )}
+              {/* This week */}
+              {weekEvs.length>0&&(
+                <div>
+                  <SectionHead label="This week" count={weekEvs.length} color="#F59E0B"/>
+                  {weekEvs.map(e=>{
+                    const cfg=EV_CFG[e.type]||EV_CFG.treatment;
                     return (
-                      <div key={day} onClick={() => setSelectedDay(sameDay(day,focusDay)?null:day)}
-                        style={{ height:32, borderRadius:'var(--r-sm)', background: isSelected ? 'var(--bg-sunken)' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center', gap:3, cursor:'pointer', border: isSelected?'1px solid var(--border)':'1px solid transparent' }}>
-                        {evs.map((ev,i) => (
-                          <div key={i} title={ev.title} style={{ width:9, height:9, borderRadius:'50%', background: EV[ev.type]?.text || plot.color, flexShrink:0 }}/>
-                        ))}
-                        {evs.length === 0 && sameDay(day,today) && (
-                          <div style={{ width:4, height:4, borderRadius:'50%', background:'var(--border)' }}/>
-                        )}
+                      <div key={e.id} style={{display:'flex',gap:10,padding:'10px 12px',borderRadius:'var(--r-sm)',background:'var(--bg-sunken)',border:'1px solid var(--border)',marginBottom:6,alignItems:'center'}}>
+                        <span style={{fontSize:16,flexShrink:0}}>{cfg.icon}</span>
+                        <div style={{flex:1,minWidth:0}}>
+                          <div style={{fontSize:12,fontWeight:600,color:'var(--txt)'}}>{e.title}</div>
+                          <div style={{fontSize:10.5,color:'var(--txt3)'}}>
+                            {e.date.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}
+                          </div>
+                        </div>
+                        <div style={{width:7,height:7,borderRadius:'50%',background:allPlots.find(p=>p.id===e.plotId)?.color||'var(--border)',flexShrink:0}}/>
                       </div>
                     );
                   })}
                 </div>
-              ))}
+              )}
             </div>
           </div>
 
-          {/* ── Tasks for selected day ──────────────────────────────── */}
-          <div className="cc" style={{ marginBottom:16 }}>
-            <div className="ch" style={{ marginBottom:16 }}>
-              <div>
-                <div className="ct">
-                  {sameDay(focusDay, today) ? 'Tasks Due Today' : `Tasks for ${fmtDay(focusDay)}`}
-                </div>
-                <div className="cst">
-                  {dayEvents.length === 0 ? 'No tasks scheduled' : `${dayEvents.length} task${dayEvents.length>1?'s':''} — click another day on the calendar above to change`}
-                </div>
-              </div>
-            </div>
-            {dayEvents.length === 0 ? (
-              <div style={{ padding:'24px 0', textAlign:'center', color:'var(--txt3)', fontSize:13 }}>
-                <div style={{ fontSize:28, marginBottom:8 }}>✅</div>
-                Nothing scheduled for this day.
-              </div>
-            ) : (
-              <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
-                {dayEvents.map(ev => (
-                  <TaskCard key={ev.id} event={ev}
-                    plotColor={allPlots.find(p => p.id === ev.plotId)?.color}
-                    onDismiss={dismiss}
-                    onLog={() => {}}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* ── Upcoming ────────────────────────────────────────────── */}
-          <div className="cc">
-            <div className="ct" style={{ marginBottom:14 }}>Upcoming Events — Next 30 Days</div>
-            {upcoming.length === 0 ? (
-              <div style={{ color:'var(--txt3)', fontSize:13 }}>No upcoming events computed yet — check back after your plots have AI data.</div>
-            ) : (
-              <div style={{ display:'flex', flexDirection:'column', gap:0 }}>
-                {upcoming.map((ev, i) => {
-                  const style = EV[ev.type] || EV.treatment;
-                  const plotColor = allPlots.find(p => p.id === ev.plotId)?.color;
-                  const showDate = i === 0 || !sameDay(ev.date, upcoming[i-1].date);
+          {/* COL 3 — Upcoming */}
+          <div style={{...colStyle,padding:'20px 18px',background:'var(--bg-base)'}}>
+            <div style={{fontSize:13,fontWeight:700,color:'var(--txt)',marginBottom:16}}>Upcoming — Next 30 Days</div>
+            <div style={scrollStyle}>
+              {upcomingEvs.length===0?(
+                <div style={{textAlign:'center',padding:'32px 0',color:'var(--txt3)',fontSize:13}}>No upcoming events.</div>
+              ):(()=>{
+                let lastDate='';
+                return upcomingEvs.map(e=>{
+                  const cfg=EV_CFG[e.type]||EV_CFG.treatment;
+                  const dateStr=e.date.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+                  const showDate=dateStr!==lastDate; if(showDate) lastDate=dateStr;
                   return (
-                    <div key={ev.id}>
-                      {showDate && (
-                        <div style={{ fontSize:11, fontWeight:700, color:'var(--txt3)', textTransform:'uppercase', letterSpacing:'.05em', padding:'12px 0 6px' }}>
-                          {fmtDay(ev.date)}
+                    <div key={e.id}>
+                      {showDate&&<div style={{fontSize:10.5,fontWeight:700,color:'var(--txt3)',textTransform:'uppercase',letterSpacing:'.06em',padding:'10px 0 5px'}}>{dateStr}</div>}
+                      <div style={{display:'flex',gap:10,padding:'9px 12px',borderRadius:'var(--r-sm)',background:'var(--bg-sunken)',border:`1px solid ${cfg.color}30`,marginBottom:5,alignItems:'center'}}>
+                        <span style={{fontSize:15,flexShrink:0}}>{cfg.icon}</span>
+                        <div style={{flex:1,minWidth:0}}>
+                          <div style={{fontSize:12,fontWeight:600,color:'var(--txt)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{e.title}</div>
+                          <div style={{fontSize:10.5,color:'var(--txt3)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{e.detail}</div>
                         </div>
-                      )}
-                      <div style={{ display:'flex', gap:12, padding:'10px 0', borderBottom:'1px solid var(--border)', alignItems:'center' }}>
-                        <div style={{ fontSize:18, lineHeight:1, flexShrink:0 }}>{style.icon}</div>
-                        <div style={{ flex:1, minWidth:0 }}>
-                          <div style={{ display:'flex', alignItems:'center', gap:7 }}>
-                            {plotColor && <div style={{ width:8, height:8, borderRadius:'50%', background:plotColor, flexShrink:0 }}/>}
-                            <span style={{ fontSize:13, fontWeight:600, color:'var(--txt)' }}>{ev.title}</span>
-                          </div>
-                          <div style={{ fontSize:11.5, color:'var(--txt3)', marginTop:2 }}>{ev.detail}</div>
-                        </div>
-                        <span style={{ fontSize:11, padding:'3px 9px', borderRadius:99, background:style.bg, color:style.text, border:`1px solid ${style.border}`, fontWeight:600, whiteSpace:'nowrap', flexShrink:0 }}>
-                          {style.label}
-                        </span>
+                        <div style={{width:7,height:7,borderRadius:'50%',background:allPlots.find(p=>p.id===e.plotId)?.color||'var(--border)',flexShrink:0}}/>
                       </div>
                     </div>
                   );
-                })}
-              </div>
-            )}
+                });
+              })()}
+            </div>
           </div>
 
-        </>)}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
