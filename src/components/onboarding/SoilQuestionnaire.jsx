@@ -28,8 +28,11 @@ function OptionVisual({ opt }) {
 }
 
 function OptionGrid({ options, value, onPick, columns }) {
+  // Use flex-wrap + justify-content:center so options are always centered in the
+  // container regardless of count, instead of stretching to fill the full width.
+  const itemWidth = columns ? `calc(${100 / columns}% - ${10 * (columns - 1) / columns}px)` : '140px';
   return (
-    <div className="sgrid" style={columns ? { gridTemplateColumns: `repeat(${columns}, 1fr)` } : undefined}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginBottom: 22 }}>
       {options.map(opt => (
         <div
           key={opt.value}
@@ -37,6 +40,7 @@ function OptionGrid({ options, value, onPick, columns }) {
           onClick={() => onPick(opt.value)}
           tabIndex={0}
           role="button"
+          style={{ flex: `0 0 ${itemWidth}`, minWidth: 110, boxSizing: 'border-box' }}
         >
           <OptionVisual opt={opt} />
           <div className="scl">{opt.label}</div>

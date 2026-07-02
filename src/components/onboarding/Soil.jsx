@@ -79,9 +79,24 @@ export default function Soil({ active, soil, setSoil, onBack, onSave, onDiscard 
           <button className="btnp" onClick={handleSave}><svg className="ic ic-sm"><use href="#i-check" /></svg> Save Plot</button>
         </div>
 
-        {/* Discard — removes this in-progress plot and restarts from Location step */}
-        <div style={{ textAlign: 'center', marginTop: 12 }}>
-          <button onClick={onDiscard} style={{ background: 'none', border: 'none', color: 'var(--red-400)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>
+        {/* Discard — styled as a clear danger action, visually separate from Save */}
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 20 }}>
+          <button
+            onClick={onDiscard}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 7,
+              padding: '9px 20px', borderRadius: 'var(--r-lg)',
+              border: '1.5px solid rgba(239,68,68,.35)',
+              background: 'rgba(239,68,68,.07)',
+              color: 'var(--red-400)', fontSize: 13, fontWeight: 600,
+              cursor: 'pointer', transition: 'all .15s',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(239,68,68,.15)'; e.currentTarget.style.borderColor = 'rgba(239,68,68,.6)'; }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'rgba(239,68,68,.07)'; e.currentTarget.style.borderColor = 'rgba(239,68,68,.35)'; }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+            </svg>
             Discard this plot
           </button>
         </div>
