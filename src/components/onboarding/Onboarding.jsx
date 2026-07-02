@@ -219,22 +219,37 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
     const resolvedName = registeredName || user.full_name || name;
     setName(resolvedName);
     setStep('checking');
-    loadExistingFarm(resolvedName).then(loaded => {
-      if (!loaded) {
-        if (registeredName) {
-          // Fresh registration: go to step 1 (Welcome) so they set a farm name
-          setStep(1);
-        } else {
-          // Returning sign-in with no farm yet — auto-set a farm name from their
-          // account name and skip directly to step 2 (Plot Location). This avoids
-          // showing "Welcome to AgriLand — fill in your name" to someone who already
-          // has an account; they just need to add their first plot.
+
+    if (registeredName) {
+      // ── REGISTRATION ────────────────────────────────────────────────────────
+      // Fresh account: check if a farm somehow already exists (edge case),
+      // otherwise start the wizard from step 1 to collect farm name + first plot.
+      loadExistingFarm(resolvedName).then(loaded => {
+        if (!loaded) setStep(1);
+      });
+    } else {
+      // ── SIGN-IN ─────────────────────────────────────────────────────────────
+      // A returning user ALWAYS goes to the dashboard — never the wizard.
+      // If they have a farm: load it. If not (farm deleted, DB wiped, save failed):
+      // open the dashboard with an empty fd and let them add a plot from "My Plots".
+      // This is the permanent rule: sign-in → dashboard, period.
+      loadExistingFarm(resolvedName).then(loaded => {
+        if (!loaded) {
           const firstName = resolvedName.split(' ')[0] || 'My';
-          setFarmName(`${firstName}'s Farm`);
-          setStep(2);
+          onLaunch({
+            name: resolvedName,
+            farm: `${firstName}'s Farm`,
+            userId: Session.userId,
+            farmId: null,
+            plots: [],
+            crop: 'Corn',
+            stage: 'Unknown',
+            locationLabel: null,
+            computed: null,
+          }, false);
         }
-      }
-    });
+      });
+    }
   }
 
   /* Transforms a locally-collected plot into the exact PlotSchema shape /unity/farms/ expects.
