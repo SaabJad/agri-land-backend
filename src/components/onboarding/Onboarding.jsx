@@ -84,7 +84,19 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
 
   // s2 fields (current plot being configured) — resuming a session with already-collected plots
   // carries the last one's location forward too, same as addAnotherPlot() does mid-session.
+  // If the user clicked "Edit" on an existing plot, resumeData.editingPlot contains it.
+  // Pre-fill all wizard fields from that plot so editing feels seamless.
+  const ep = resumeData?.editingPlot || null;
+
   const [plotFields, setPlotFields] = useState(() => {
+    if (ep) {
+      return {
+        pln: ep.name || '', lat: ep.lat ?? '', lon: ep.lon ?? '',
+        country: ep.country || '', region: ep.region || '',
+        district: ep.district || '', addressLabel: ep.addressLabel || '',
+        pw: String(ep.widthM || 200), ph: String(ep.heightM || 150),
+      };
+    }
     const lastPlot = resumeData?.plots?.[resumeData.plots.length - 1];
     return defaultPlotFields(resumeData?.plots?.length || 0, lastPlot && {
       lat: lastPlot.lat, lon: lastPlot.lon,
@@ -94,24 +106,29 @@ export default function Onboarding({ onLaunch, showApiStatus, resumeData }) {
   });
 
   // s3 fields
-  const [crop, setCrop] = useState('Corn');
-  // ~60 days before today, computed dynamically rather than a fixed date — a hardcoded default
-  // (e.g. "2025-04-10") silently turns into a 400+ day-old "planting date" the longer the app
-  // exists, pushing the growth model into MATURITY with a wildly out-of-range cumulative GDD and
-  // a degenerate/invisible plant scale in Unity instead of a normal-looking, mid-season crop.
+  const [crop, setCrop] = useState(ep?.crop || 'Corn');
   const [plantDate, setPlantDate] = useState(() => {
+    if (ep?.plantingDate) return ep.plantingDate;
     const d = new Date();
     d.setDate(d.getDate() - 60);
     return d.toISOString().split('T')[0];
   });
 
   // s4 fields
-  const [plantHeightCategory, setPlantHeightCategory] = useState('Medium');
-  const [cropGreennessLevel, setCropGreennessLevel] = useState('Moderate');
-  const [leafCanopyDensity, setLeafCanopyDensity] = useState('Average');
+  const [plantHeightCategory, setPlantHeightCategory] = useState(ep?.plantHeightCategory || 'Medium');
+  const [cropGreennessLevel, setCropGreennessLevel] = useState(ep?.cropGreennessLevel || 'Moderate');
+  const [leafCanopyDensity, setLeafCanopyDensity] = useState(ep?.leafCanopyDensity || 'Average');
 
-  // s5 fields
-  const [soil, setSoil] = useState({ stype: 'Sandy loam', sph: '6.8', som: '3.2' });
+  // s5 fields — pre-fill from editing plot if available
+  const [soil, setSoil] = useState(ep ? {
+    stype: ep.soilType || 'Sandy loam',
+    sph: String(ep.soilPH || '6.8'),
+    som: String(ep.organicMatter || '3.2'),
+    drainage: ep.soilDrainage || '',
+    irrigationMethod: ep.irrigationMethod || '',
+    irrigationFrequency: ep.irrigationFrequency || '',
+    lastIrrigationDate: ep.lastIrrigationDate || '',
+  } : { stype: 'Sandy loam', sph: '6.8', som: '3.2' });
 
   // overrides detected during step 4, applied when the plot is finally collected in finishPlot()
   const [pendingOverrides, setPendingOverrides] = useState({});

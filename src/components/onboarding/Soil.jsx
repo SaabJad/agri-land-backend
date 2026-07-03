@@ -49,12 +49,14 @@ export default function Soil({ active, soil, setSoil, onBack, onSave, onDiscard 
             </select>
           </div>
           <div className="fg">
-            <label className="flbl">Last Irrigation Date <span style={{ fontSize:11, color:'var(--txt3)' }}>(helps predict your next irrigation cycle)</span></label>
+            <label className="flbl">Last Irrigation Date</label>
+            <div style={{ fontSize:11, color:'var(--txt3)', marginBottom:5 }}>Helps predict your next irrigation cycle</div>
             <input className="fin" type="date" max={new Date().toISOString().split('T')[0]}
               value={soil.lastIrrigationDate || ''} onChange={set('lastIrrigationDate')} />
           </div>
           <div className="fg">
             <label className="flbl">Irrigation Frequency</label>
+            <div style={{ fontSize:11, color:'var(--txt3)', marginBottom:5 }}>How often you normally irrigate</div>
             <select className="fin" value={soil.irrigationFrequency || ''} onChange={set('irrigationFrequency')}>
               <option value="">Select frequency…</option>
               <option value="daily">Daily</option>

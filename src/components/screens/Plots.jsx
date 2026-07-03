@@ -126,7 +126,26 @@ function FieldThumb({ stageCode }) {
   );
 }
 
-function PlotCard({ plot, index, farmId, onDelete, onRename }) {
+const API = 'https://agri-land-backend-production.up.railway.app/api/v1';
+
+// Edit icon SVG
+const EditIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+  </svg>
+);
+
+// Trash icon SVG
+const TrashIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+    <path d="M10 11v6"/><path d="M14 11v6"/>
+    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+  </svg>
+);
+
+function PlotCard({ plot, index, farmId, onDelete, onEdit }) {
   const computed = plot.computed;
   const growth = computed?.growth || {};
   const agronomy = computed?.agronomy || {};
@@ -134,70 +153,38 @@ function PlotCard({ plot, index, farmId, onDelete, onRename }) {
   const moisture = agronomy.soilMoisture != null ? Math.round(agronomy.soilMoisture * 100) : null;
   const stage = growth.stage || 'Pending';
   const hasData = !!computed;
-
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [renaming, setRenaming] = useState(false);
-  const [newName, setNewName] = useState(plot.name || `Plot ${index + 1}`);
   const [busy, setBusy] = useState(false);
 
   async function handleDelete() {
     if (!window.confirm(`Delete "${plot.name || `Plot ${index + 1}`}"? This cannot be undone.`)) return;
-    if (!plot.dbPlotId || !farmId) return;
+    if (!plot.dbPlotId || !farmId) { onDelete(plot.id); return; }
     setBusy(true);
     try {
-      await fetch(`${window.__AGRILAND_API__ || 'https://agri-land-backend-production.up.railway.app/api/v1'}/unity/farms/${farmId}/plots/${plot.dbPlotId}`, { method: 'DELETE' });
+      await fetch(`${API}/unity/farms/${farmId}/plots/${plot.dbPlotId}`, { method: 'DELETE' });
       onDelete(plot.id);
-    } catch (_) { alert('Could not delete plot — try again.'); }
-    finally { setBusy(false); setMenuOpen(false); }
-  }
-
-  async function handleRename(e) {
-    e.preventDefault();
-    if (!plot.dbPlotId || !farmId || !newName.trim()) return;
-    setBusy(true);
-    try {
-      await fetch(`${window.__AGRILAND_API__ || 'https://agri-land-backend-production.up.railway.app/api/v1'}/unity/farms/${farmId}/plots/${plot.dbPlotId}/rename`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newName.trim() }),
-      });
-      onRename(plot.id, newName.trim());
-    } catch (_) { alert('Could not rename plot — try again.'); }
-    finally { setBusy(false); setRenaming(false); setMenuOpen(false); }
+    } catch (_) { alert('Could not delete — try again.'); }
+    finally { setBusy(false); }
   }
 
   return (
-    <div className={`pcard au delay-${(index % 4) + 1}`} style={{ position:'relative' }}>
+    <div className={`pcard au delay-${(index % 4) + 1}`}>
       <div className="pthumb" style={{ background: 'var(--bg-sunken)', padding: 0 }}>
         <FieldThumb stageCode={growth.stageCode} />
         <div className="phbar"><div className="phf" style={{ width: health != null ? `${health}%` : '0%' }}></div></div>
       </div>
       <div className="pbody">
-        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:8 }}>
-          {renaming ? (
-            <form onSubmit={handleRename} style={{ display:'flex', gap:6, flex:1 }}>
-              <input className="fin" style={{ flex:1, fontSize:13, padding:'4px 8px' }} value={newName}
-                onChange={e => setNewName(e.target.value)} autoFocus disabled={busy} />
-              <button type="submit" className="btns" style={{ padding:'4px 10px', fontSize:12 }} disabled={busy}>Save</button>
-              <button type="button" className="btns" style={{ padding:'4px 10px', fontSize:12 }} onClick={() => setRenaming(false)}>✕</button>
-            </form>
-          ) : (
-            <div className="pn">{plot.name || `Plot ${index + 1}`}</div>
-          )}
-          {/* ⋮ menu */}
-          <div style={{ position:'relative', flexShrink:0 }}>
-            <button onClick={() => setMenuOpen(o => !o)} style={{ background:'none', border:'none', color:'var(--txt3)', cursor:'pointer', fontSize:18, lineHeight:1, padding:'2px 6px' }} title="Plot options">⋮</button>
-            {menuOpen && (
-              <div style={{ position:'absolute', right:0, top:'100%', zIndex:99, background:'var(--bg-elev)', border:'1px solid var(--border)', borderRadius:'var(--r-md)', boxShadow:'var(--sh-3)', minWidth:130, overflow:'hidden' }}>
-                <button onClick={() => { setRenaming(true); setNewName(plot.name || `Plot ${index + 1}`); setMenuOpen(false); }}
-                  style={{ display:'flex', alignItems:'center', gap:8, width:'100%', padding:'9px 14px', background:'none', border:'none', cursor:'pointer', fontSize:13, color:'var(--txt)', textAlign:'left' }}>
-                  ✏️ Rename
-                </button>
-                <button onClick={handleDelete} disabled={busy}
-                  style={{ display:'flex', alignItems:'center', gap:8, width:'100%', padding:'9px 14px', background:'none', border:'none', cursor:'pointer', fontSize:13, color:'var(--red-400)', textAlign:'left' }}>
-                  🗑 Delete
-                </button>
-              </div>
-            )}
+        <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', gap:6 }}>
+          <div className="pn" style={{ flex:1, minWidth:0 }}>{plot.name || `Plot ${index + 1}`}</div>
+          {/* Direct edit + delete icon buttons */}
+          <div style={{ display:'flex', gap:4, flexShrink:0 }}>
+            <button onClick={() => onEdit(plot)} title="Edit this plot"
+              style={{ display:'flex', alignItems:'center', justifyContent:'center', width:28, height:28, borderRadius:'var(--r-sm)', border:'1px solid var(--border)', background:'var(--bg-sunken)', color:'var(--txt3)', cursor:'pointer' }}>
+              <EditIcon />
+            </button>
+            <button onClick={handleDelete} disabled={busy} title="Delete this plot"
+              style={{ display:'flex', alignItems:'center', justifyContent:'center', width:28, height:28, borderRadius:'var(--r-sm)', border:'1px solid rgba(239,68,68,.35)', background:'rgba(239,68,68,.08)', color:'var(--red-400)', cursor:'pointer' }}>
+              <TrashIcon />
+            </button>
           </div>
         </div>
         <div className="pty">{plot.crop || 'Corn'} · {(plot.widthM && plot.heightM) ? `${((plot.widthM * plot.heightM) / 10000).toFixed(1)} ha` : '—'}</div>
@@ -212,7 +199,7 @@ function PlotCard({ plot, index, farmId, onDelete, onRename }) {
   );
 }
 
-export default function Plots({ active, fd, onOpenAddPlot }) {
+export default function Plots({ active, fd, onOpenAddPlot, onEditPlot }) {
   const { setFd } = useFarmData();
   const Session = useSession();
 
@@ -258,7 +245,7 @@ export default function Plots({ active, fd, onOpenAddPlot }) {
             {plots.map((p, i) => (
           <PlotCard key={p.id || i} plot={p} index={i} farmId={Session.farmId}
             onDelete={(plotId) => setFd(prev => prev ? { ...prev, plots: prev.plots.filter(pl => pl.id !== plotId) } : prev)}
-            onRename={(plotId, name) => setFd(prev => prev ? { ...prev, plots: prev.plots.map(pl => pl.id === plotId ? {...pl, name} : pl) } : prev)}
+            onEdit={(plot) => onEditPlot?.(plot)}
           />
         ))}
             <button className="addp" onClick={onOpenAddPlot}>

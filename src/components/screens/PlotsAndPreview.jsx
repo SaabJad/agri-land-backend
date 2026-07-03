@@ -7,7 +7,7 @@ import LiveFarmView from './LiveFarmView.jsx';
    at the top level) so LiveFarmView's Unity <iframe> never remounts when switching tabs — its own
    loadedRef guard only cares whether its `active` prop equals 'live' at least once, not about what
    the rest of the app calls this section. */
-export default function PlotsAndPreview({ active, fd, onOpenAddPlot, userId, farmId, onNav, onInnerTabChange }) {
+export default function PlotsAndPreview({ active, fd, onOpenAddPlot, onEditPlot, userId, farmId, onNav, onInnerTabChange }) {
   const [innerTab, setInnerTab] = useState('plots');
   const [unityFullscreen, setUnityFullscreen] = useState(false);
   const isActive = active === 'plotsLive';
@@ -34,7 +34,7 @@ export default function PlotsAndPreview({ active, fd, onOpenAddPlot, userId, far
         </div>
       )}
 
-      <Plots active={isActive && innerTab === 'plots' ? 'plots' : 'inactive'} fd={fd} onOpenAddPlot={onOpenAddPlot} />
+      <Plots active={isActive && innerTab === 'plots' ? 'plots' : 'inactive'} fd={fd} onOpenAddPlot={onOpenAddPlot} onEditPlot={onEditPlot} />
       <LiveFarmView
         active={isActive && innerTab === 'preview' ? 'live' : 'inactive'}
         userId={userId} farmId={farmId} onNav={onNav}

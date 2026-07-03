@@ -13,9 +13,9 @@ import { useSession } from '../../state/SessionContext.jsx';
    by the `scr`/`scr on` className (mirroring today's CSS), never by conditional rendering. This
    is required so LiveFarmView's <iframe> never unmounts when switching tabs — otherwise the
    ~140MB Unity build would reload from scratch every time the user revisits that tab. */
-export default function Shell({ fd, setupSkipped, onResumeSetup, showApiStatus }) {
+export default function Shell({ fd, setupSkipped, onResumeSetup, onEditPlot, initialTab = 'dash', showApiStatus }) {
   const Session = useSession();
-  const [active, setActive] = useState('dash');
+  const [active, setActive] = useState(initialTab);
   const [notifOpen, setNotifOpen] = useState(false);
   const [plotsLiveInnerTab, setPlotsLiveInnerTab] = useState('plots');
 
@@ -90,6 +90,7 @@ export default function Shell({ fd, setupSkipped, onResumeSetup, showApiStatus }
           active={active}
           fd={fd}
           onOpenAddPlot={onResumeSetup}
+          onEditPlot={onEditPlot}
           userId={Session.userId}
           farmId={Session.farmId}
           onNav={nav}

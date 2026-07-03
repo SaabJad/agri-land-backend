@@ -37,6 +37,7 @@ function AppInner() {
   const { fd, setFd } = useFarmData();
   const [setupSkipped, setSetupSkipped] = useState(false);
   const [resumeData, setResumeData] = useState(null);
+  const [returnTab, setReturnTab] = useState('dash'); // which tab to show after wizard completes
   const [apiStatus, setApiStatus] = useState(null);
   const toastTimerRef = useRef(null);
   // One-way flip — once a visitor clicks through the landing hero, it never reappears for the
@@ -75,10 +76,19 @@ function AppInner() {
   }
 
   function handleResumeSetup() {
-    // Re-enter the onboarding flow to add more plots (mirrors resumeSetup() in onboarding.js,
-    // which re-shows #ob-wrap and jumps straight into addAnotherPlot() without losing the
-    // farmer's name/farm/plots collected so far).
+    setReturnTab('plotsLive'); // after Add Plot, return to My Plots
     setResumeData(fd);
+    setSetupSkipped(false);
+    setFd(null);
+  }
+
+  // Edit an existing plot: pre-fill the wizard with this plot's data, delete old plot on completion
+  function handleEditPlot(plot) {
+    setReturnTab('plotsLive');
+    // Remove the plot being edited from the local list — it will be re-added as a new entry
+    // once the farmer saves the updated data through the wizard.
+    const fdWithoutPlot = fd ? { ...fd, plots: (fd.plots || []).filter(p => p.id !== plot.id) } : fd;
+    setResumeData({ ...fdWithoutPlot, editingPlot: plot });
     setSetupSkipped(false);
     setFd(null);
   }
@@ -88,7 +98,7 @@ function AppInner() {
       <Leaves />
       <IconSprite />
       {fd ? (
-        <Shell fd={fd} setupSkipped={setupSkipped} onResumeSetup={handleResumeSetup} showApiStatus={showApiStatus} />
+        <Shell fd={fd} setupSkipped={setupSkipped} onResumeSetup={handleResumeSetup} onEditPlot={handleEditPlot} initialTab={returnTab} showApiStatus={showApiStatus} />
       ) : showLanding ? (
         <Landing onEnter={() => setShowLanding(false)} />
       ) : (
