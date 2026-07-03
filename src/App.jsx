@@ -8,6 +8,7 @@ import Landing from './components/landing/Landing.jsx';
 import { SessionProvider, useSession } from './state/SessionContext.jsx';
 import { FarmDataProvider, useFarmData } from './state/FarmDataContext.jsx';
 import { ThemeProvider } from './state/ThemeContext.jsx';
+import { GoogleOAuthProvider } from '@react-oauth/google';
 
 // Temporary, isolated entry point for reviewing the new design system before it touches any
 // real page — completely bypasses onboarding/session/farm state. Remove once the redesign is
@@ -140,12 +141,14 @@ export default function App() {
   }
 
   return (
-    <ThemeProvider>
-      <SessionProvider>
-        <FarmDataProvider>
-          <AppInner />
-        </FarmDataProvider>
-      </SessionProvider>
-    </ThemeProvider>
+    <GoogleOAuthProvider clientId="814942142858-2q49acdrq66cv5h8spj93likgikuuluu.apps.googleusercontent.com">
+      <ThemeProvider>
+        <SessionProvider>
+          <FarmDataProvider>
+            <AppInner />
+          </FarmDataProvider>
+        </SessionProvider>
+      </ThemeProvider>
+    </GoogleOAuthProvider>
   );
 }

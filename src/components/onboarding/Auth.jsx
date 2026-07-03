@@ -3,6 +3,7 @@ import { Users, HEALTH_BASE } from '../../api/api.js';
 import { useSession } from '../../state/SessionContext.jsx';
 import Logo from '../Logo.jsx';
 import { COUNTRY_CODES, DEFAULT_COUNTRY_CODE } from '../../utils/countryCodes.js';
+import { useGoogleLogin } from '@react-oauth/google';
 
 /* Auth screen (s0) — login/register tabs, server-status indicator, demo-mode button.
    Ported from onboarding.js's authTab/doLogin/doRegister/enterDemoMode/isBackendUp logic. */
@@ -18,6 +19,34 @@ function isNetworkError(e) {
 
 export default function Auth({ onAuthed, showApiStatus }) {
   const Session = useSession();
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleErr, setGoogleErr] = useState('');
+
+  const handleGoogleLogin = useGoogleLogin({
+    onSuccess: async (tokenResponse) => {
+      setGoogleBusy(true);
+      setGoogleErr('');
+      try {
+        // Exchange the access token for an ID token via Google userinfo
+        const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${tokenResponse.access_token}` },
+        });
+        const info = await infoRes.json();
+        const user = await Users.googleAuth(tokenResponse.access_token);
+        // Use the actual name from Google profile
+        const resolvedName = info.name || user.full_name || 'Farmer';
+        Session.clear();
+        Session.userId = user.id;
+        Session.save();
+        onAuthed(user, null); // null = sign-in (not fresh registration)
+      } catch (err) {
+        setGoogleErr('Google sign-in failed — please try again.');
+      } finally {
+        setGoogleBusy(false);
+      }
+    },
+    onError: () => setGoogleErr('Google sign-in was cancelled or failed.'),
+  });
   const [tab, setTab] = useState('login');
   const [serverStatus, setServerStatus] = useState('pending'); // 'ok' | 'err' | 'pending'
 
@@ -123,6 +152,36 @@ export default function Auth({ onAuthed, showApiStatus }) {
       <h1 className="stitle" style={{ textAlign: 'center' }}>AgriLand</h1>
       <p className="ssub" style={{ textAlign: 'center' }}>AI-powered smart farming intelligence. Sign in or create your account to get started.</p>
 
+
+      {/* Google Sign-In */}
+      <button
+        onClick={() => handleGoogleLogin()}
+        disabled={googleBusy}
+        style={{
+          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          gap: 12, padding: '12px 20px', borderRadius: 'var(--r-lg)',
+          border: '1.5px solid var(--border)', background: 'var(--bg-elev)',
+          color: 'var(--txt)', fontSize: 14, fontWeight: 600, cursor: 'pointer',
+          marginBottom: 16, transition: 'border-color .15s',
+        }}
+      >
+        {/* Google G icon */}
+        <svg width="18" height="18" viewBox="0 0 48 48">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        {googleBusy ? 'Connecting…' : 'Continue with Google'}
+      </button>
+      {googleErr && <div className="auth-err" style={{ marginBottom: 8 }}>{googleErr}</div>}
+
+      {/* Divider */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+        <div style={{ flex: 1, height: 1, background: 'var(--border)' }}/>
+        <span style={{ fontSize: 11.5, color: 'var(--txt3)', fontWeight: 600 }}>or</span>
+        <div style={{ flex: 1, height: 1, background: 'var(--border)' }}/>
+      </div>
 
       <div style={{ display: 'flex', background: 'var(--bg-sunken)', borderRadius: 'var(--r-md)', padding: 4, marginBottom: 24, gap: 4 }}>
         <button id="tabLogin" className={`auth-tab${tab === 'login' ? ' on' : ''}`} onClick={() => setTab('login')}>Sign In</button>

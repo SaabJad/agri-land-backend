@@ -73,6 +73,14 @@ export const Users = {
     });
   },
 
+  /** POST /users/auth/google — sign in or register with a Google ID token */
+  async googleAuth(token) {
+    return apiJSON('/users/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
+  },
+
   /** GET /users/{id} */
   async get(userId) {
     return apiJSON(`/users/${userId}`);
