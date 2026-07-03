@@ -258,8 +258,8 @@ export default function Landing({ onEnter }) {
         <section className="landing-hero">
           <div className="landing-eyebrow" data-reveal>From seed to harvest</div>
           <h1 className="landing-h1" data-reveal>
-            Precision agriculture,{' '}
-            <span className="landing-glow-text">grown around your field</span>.
+            Know your field.<br />
+            <span className="landing-glow-text">Grow with confidence.</span>
           </h1>
           <p className="landing-lede" data-reveal>
             AgriLand connects real NASA weather, your on-the-ground observations, and a live 3D
