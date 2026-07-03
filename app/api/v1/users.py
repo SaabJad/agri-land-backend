@@ -205,11 +205,13 @@ async def google_auth(
     )
     user = result.scalar_one_or_none()
 
-    if not user:
+    is_new = user is None
+
+    if is_new:
         user = User(
             email=email,
             full_name=full_name,
-            hashed_password="",   # no password for Google users
+            hashed_password="",   # will be set after the password step
             is_active=True,
             accessibility_settings={},
         )
@@ -217,7 +219,21 @@ async def google_auth(
         await db.commit()
         await db.refresh(user)
 
-    return user
+    # Return user data plus a flag so the frontend knows whether to show
+    # the "set your password" step
+    user_data = {
+        "id": user.id,
+        "email": user.email,
+        "full_name": user.full_name,
+        "phone_number": user.phone_number,
+        "is_active": user.is_active,
+        "is_superuser": user.is_superuser,
+        "accessibility_settings": user.accessibility_settings,
+        "created_at": user.created_at,
+        "farms": [],
+        "is_new": is_new,
+    }
+    return user_data
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
