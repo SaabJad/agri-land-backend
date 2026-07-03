@@ -45,12 +45,12 @@ function makeStalkGeometry() {
 function makeLeafGeometry() {
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);
-  // Left edge — belly out then taper
-  shape.cubicBezierCurveTo( 0.18, 0.18,  0.20, 0.55,  0.12, 1.10);
-  shape.cubicBezierCurveTo( 0.06, 1.45,  0.01, 1.62,  0.0,  1.72);
+  // Left edge — belly out then taper (Three.js cubic bezier: cp1x, cp1y, cp2x, cp2y, x, y)
+  shape.bezierCurveTo( 0.18, 0.18,  0.20, 0.55,  0.12, 1.10);
+  shape.bezierCurveTo( 0.06, 1.45,  0.01, 1.62,  0.0,  1.72);
   // Right edge (mirror)
-  shape.cubicBezierCurveTo(-0.01, 1.62, -0.06, 1.45, -0.12, 1.10);
-  shape.cubicBezierCurveTo(-0.20, 0.55, -0.18, 0.18,  0.0,  0.0);
+  shape.bezierCurveTo(-0.01, 1.62, -0.06, 1.45, -0.12, 1.10);
+  shape.bezierCurveTo(-0.20, 0.55, -0.18, 0.18,  0.0,  0.0);
 
   const geo = new THREE.ShapeGeometry(shape, 10);
 
