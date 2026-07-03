@@ -134,7 +134,11 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
   const [pendingOverrides, setPendingOverrides] = useState({});
 
   // collected plots across the wizard (mirrors plotsArr) — preserved across a resumeSetup() re-entry
-  const [plotsArr, setPlotsArr] = useState(resumeData?.plots || []);
+  // When editing an existing plot, exclude it from plotsArr so it isn't treated as a
+  // pre-existing plot and doesn't appear as a duplicate when the edited version is saved.
+  const [plotsArr, setPlotsArr] = useState(
+    (resumeData?.plots || []).filter(p => !ep || p.id !== ep.id)
+  );
   const [plotSavedSummary, setPlotSavedSummary] = useState('');
   const [setupSkipped, setSetupSkipped] = useState(false);
 

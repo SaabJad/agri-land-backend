@@ -31,7 +31,10 @@ export default function Location({ active, plot, setPlot, onBack, onContinue, ba
         <div className="fg"><label className="flbl">Height (m)</label><input className="fin" id="ph" type="number" value={plot.ph} onChange={set('ph')} /></div>
       </div>
       <div className="brow">
-        <button className="btns" onClick={onBack}><svg className="ic ic-sm"><use href="#i-arrow-left" /></svg> {backLabel || 'Back'}</button>
+        <button className="btns" onClick={onBack}
+          style={backLabel ? { flex:1, justifyContent:'center', padding:'12px 20px', fontWeight:700 } : {}}>
+          <svg className="ic ic-sm"><use href="#i-arrow-left" /></svg> {backLabel || 'Back'}
+        </button>
         <button className="btnp" onClick={onContinue} disabled={!hasLocation} title={hasLocation ? '' : 'Pick a location on the map first'}>
           Continue <svg className="ic ic-sm"><use href="#i-arrow-right" /></svg>
         </button>

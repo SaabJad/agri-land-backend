@@ -82,11 +82,12 @@ function AppInner() {
     setFd(null);
   }
 
-  // Edit an existing plot: pre-fill the wizard with this plot's data, delete old plot on completion
+  // Edit an existing plot: pre-fill the wizard with this plot's data.
+  // Keep the ORIGINAL fd (with the plot still in it) so that cancelling the edit
+  // restores the plot correctly. The wizard filters it out of plotsArr internally.
   function handleEditPlot(plot) {
     setReturnTab('plotsLive');
-    const fdWithoutPlot = fd ? { ...fd, plots: (fd.plots || []).filter(p => p.id !== plot.id) } : fd;
-    setResumeData({ ...fdWithoutPlot, editingPlot: plot });
+    setResumeData({ ...fd, editingPlot: plot });
     setSetupSkipped(false);
     setFd(null);
   }
