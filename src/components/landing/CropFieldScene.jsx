@@ -52,45 +52,45 @@ function makeStalkGeometry() {
 // so the leaf has inherent 3D curvature rather than being a flat plane rotated
 // into a droop. This gives the characteristic "banana arch" silhouette.
 function makeLeafGeometry() {
-  const L = 2.0;   // blade length
-  const W = 0.12;  // half-width at widest point (narrow = realistic)
+  const L = 2.1;   // blade length
+  const W = 0.185; // half-width — wider so leaves are clearly visible from any angle
 
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);
-  // Right edge: widens quickly in the lower third, tapers to fine tip
-  shape.bezierCurveTo( W*1.1, L*0.08,  W,     L*0.32,  W*0.72, L*0.55);
-  shape.bezierCurveTo( W*0.4, L*0.78,  W*0.1, L*0.92,  0,      L);
+  // Right edge: widens quickly, peaks at lower-third, tapers to sharp tip
+  shape.bezierCurveTo( W*1.2, L*0.06,  W*1.05, L*0.28,  W*0.78, L*0.52);
+  shape.bezierCurveTo( W*0.45, L*0.76, W*0.12,  L*0.91,  0,      L);
   // Left edge (mirror)
-  shape.bezierCurveTo(-W*0.1, L*0.92, -W*0.4, L*0.78, -W*0.72, L*0.55);
-  shape.bezierCurveTo(-W,     L*0.32, -W*1.1, L*0.08,  0,      0);
+  shape.bezierCurveTo(-W*0.12, L*0.91,-W*0.45,  L*0.76, -W*0.78, L*0.52);
+  shape.bezierCurveTo(-W*1.05, L*0.28,-W*1.2,   L*0.06,  0,      0);
 
-  const geo = new THREE.ShapeGeometry(shape, 14);
+  const geo = new THREE.ShapeGeometry(shape, 16);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
 
-  const midribDark  = new THREE.Color(0x1b5c28);  // dark midrib
-  const bladeMid    = new THREE.Color(0x2e8c40);  // healthy blade
-  const bladeLight  = new THREE.Color(0x3da054);  // highlights near tip
+  // Agricultural greens: brighter and more saturated than before so they read
+  // clearly in any lighting condition
+  const midribDark  = new THREE.Color(0x1e6630);  // midrib — dark rich green
+  const bladeGreen  = new THREE.Color(0x38a850);  // main blade — bright field green
+  const bladeTip    = new THREE.Color(0x4bbf62);  // tip — slightly lighter
   const c = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
     const x  = pos.getX(i);
-    const yN = THREE.MathUtils.clamp(pos.getY(i) / L, 0, 1); // 0=base 1=tip
+    const yN = THREE.MathUtils.clamp(pos.getY(i) / L, 0, 1);
 
-    // Sine arch: leaf bows outward peaking at ~30% then droops back — "banana curve"
-    const arch = 0.22 * Math.sin(yN * Math.PI * 0.75);
+    // Pronounced sine arch — the classic corn leaf "banana curve" baked into Z
+    const arch = 0.28 * Math.sin(yN * Math.PI * 0.72);
 
-    // Midrib channel: deepest at base, flattens toward tip
+    // Prominent midrib channel — visible fold along the centreline
     const distEdge = Math.abs(x) / W;
-    const midrib   = -0.10 * (1 - distEdge * distEdge) * (1 - yN * 0.55);
+    const midrib   = -0.12 * (1 - distEdge * distEdge) * (1 - yN * 0.5);
 
     pos.setZ(i, arch + midrib);
 
-    // Vertex colour: dark along midrib, brighter on blade face, lighter near tip
-    const midribness = 1 - distEdge;
-    const t = yN * 0.5 + (1 - midribness) * 0.5;
-    c.copy(midribDark).lerp(bladeMid, t * 0.7);
-    c.lerp(bladeLight, yN * 0.35);
+    // Vertex colour: dark midrib → bright blade → lighter tip
+    c.copy(midribDark).lerp(bladeGreen, Math.pow(distEdge, 0.6) * 0.85 + yN * 0.25);
+    c.lerp(bladeTip, yN * 0.4);
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
   }
 
@@ -218,12 +218,14 @@ function CropInstances() {
         <meshStandardMaterial vertexColors roughness={0.68} metalness={0.05} />
       </instancedMesh>
 
-      {/* Leaf blades — waxy corn surface */}
+      {/* Leaf blades — waxy corn surface with small emissive so they read in any lighting */}
       <instancedMesh ref={leafRef} args={[leafGeo, undefined, COUNT * N_LEAVES]}>
         <meshStandardMaterial
           vertexColors
-          roughness={0.38}       // waxy surface = lower roughness
-          metalness={0.08}       // subtle highlight
+          roughness={0.35}
+          metalness={0.08}
+          emissive="#1a5028"
+          emissiveIntensity={0.18}
           side={THREE.DoubleSide}
         />
       </instancedMesh>
@@ -300,7 +302,8 @@ function SceneInner({ progressRef }) {
       fillLightRef.current.intensity = intensity * 0.18;
     }
     if (ambientRef.current) {
-      ambientRef.current.intensity = THREE.MathUtils.lerp(0.12, 0.45, p);
+      // Minimum 0.28 so the field is always visible, even before the user scrolls
+      ambientRef.current.intensity = THREE.MathUtils.lerp(0.28, 0.52, p);
     }
     if (scene.fog) scene.fog.color.copy(liveSky);
 
@@ -321,7 +324,8 @@ function SceneInner({ progressRef }) {
 
 /* ── Canvas wrapper ──────────────────────────────────────────────── */
 const CropFieldScene = forwardRef(function CropFieldScene(_props, ref) {
-  const progressRef = useRef(0.22);
+  // Start at 0.45 — just past dawn, field is already softly lit and clearly visible
+  const progressRef = useRef(0.45);
 
   useImperativeHandle(ref, () => ({
     setProgress(p) { progressRef.current = p; },
