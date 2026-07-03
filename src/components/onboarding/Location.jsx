@@ -3,7 +3,7 @@ import LocationMap from './LocationMap.jsx';
 /* Step 2 (s2) — plot location: name + map-picked lat/lon + width/height. Terrain removed (was
    never sent to the backend). Lat/lon are no longer typed manually — most farmers don't know their
    exact coordinates — they're filled dynamically from wherever the farmer pins/searches on the map. */
-export default function Location({ active, plot, setPlot, onBack, onContinue }) {
+export default function Location({ active, plot, setPlot, onBack, onContinue, backLabel }) {
   if (!active) return null;
   const set = (key) => (e) => setPlot(prev => ({ ...prev, [key]: e.target.value }));
   const setLatLng = ({ lat, lng }) => setPlot(prev => ({ ...prev, lat, lon: lng }));
@@ -31,7 +31,7 @@ export default function Location({ active, plot, setPlot, onBack, onContinue }) 
         <div className="fg"><label className="flbl">Height (m)</label><input className="fin" id="ph" type="number" value={plot.ph} onChange={set('ph')} /></div>
       </div>
       <div className="brow">
-        <button className="btns" onClick={onBack}><svg className="ic ic-sm"><use href="#i-arrow-left" /></svg> Back</button>
+        <button className="btns" onClick={onBack}><svg className="ic ic-sm"><use href="#i-arrow-left" /></svg> {backLabel || 'Back'}</button>
         <button className="btnp" onClick={onContinue} disabled={!hasLocation} title={hasLocation ? '' : 'Pick a location on the map first'}>
           Continue <svg className="ic ic-sm"><use href="#i-arrow-right" /></svg>
         </button>

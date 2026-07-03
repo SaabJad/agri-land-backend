@@ -555,22 +555,6 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
 
   return (
     <div id="ob-wrap">
-      {/* "Back to My Plots" — shown when the wizard was opened from the Plots page (Add or Edit).
-          Clicking it cancels the wizard and restores the previous dashboard state. */}
-      {onCancel && step !== 'auth' && step !== 'checking' && step !== 'loading' && (
-        <div style={{ position:'fixed', top:14, left:14, zIndex:9999 }}>
-          <button onClick={onCancel} style={{
-            display:'flex', alignItems:'center', gap:8, padding:'8px 16px',
-            borderRadius:'var(--r-lg)', border:'1px solid var(--border)',
-            background:'var(--bg-elev)', color:'var(--txt2)',
-            fontSize:13, fontWeight:600, cursor:'pointer',
-            boxShadow:'var(--sh-2)',
-          }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
-            Back to My Plots
-          </button>
-        </div>
-      )}
       <div className="obc" id="ob-inner">
         {step === 'auth' && <Auth onAuthed={authed} showApiStatus={showApiStatus} />}
         {step === 'checking' && (
@@ -595,7 +579,8 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
         <Location
           active={step === 2}
           plot={plotFields} setPlot={setPlotFields}
-          onBack={() => setStep(1)}
+          onBack={isResuming && onCancel ? onCancel : () => setStep(1)}
+          backLabel={isResuming && onCancel ? 'My Plots' : undefined}
           onContinue={() => setStep(3)}
         />
         <Crop
