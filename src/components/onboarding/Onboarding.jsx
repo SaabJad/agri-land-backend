@@ -578,6 +578,11 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
         Session.plotIds = (response.plots || []).map(p => p.id);
         Session.save();
 
+        // CRITICAL: builtFd.farmId was captured as null (Session.farmId was null when builtFd
+        // was created in launch()). Update it now so handleLaunch gets the real farmId and
+        // can post /dev/farm-context before Shell renders, preventing the black screen.
+        builtFd.farmId = response.farm_id;
+
         // Attach each plot's real DB id back onto plotsArr (and therefore builtFd.plots, since
         // it's the same array reference) — needed for any feature that calls a /plots/{id}/...
         // endpoint later (e.g. logging an irrigation event from the Analytics page).
