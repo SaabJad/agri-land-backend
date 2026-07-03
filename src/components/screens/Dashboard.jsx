@@ -30,7 +30,7 @@ function relTime(iso) {
 /* Export farm data as Excel (.xls) — HTML-table format that Excel opens natively,
    no external library required. Column headers styled bold. */
 function exportFarmExcel(fd) {
-  const plots = fd?.plots || [];
+  const plots = Array.isArray(fd?.plots) ? fd.plots : [];
   const computed = fd?.computed?.computed?.plots || [];
 
   const headers = ['Plot Name','Crop','Width (m)','Height (m)','Area (ha)','Planting Date',
@@ -185,7 +185,7 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
   // Populate metrics from computed data
   useEffect(() => {
     const plots = fd?.computed?.computed?.plots || [];
-    const allPlots = fd?.plots || [];
+    const allPlots = Array.isArray(fd?.plots) ? fd.plots : [];
     const primary = plots.find(p => p.growth?.stageCode) || plots[0];
 
     if (primary) {
@@ -226,7 +226,7 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
 
   // Background poll until all plots have computed data
   useEffect(() => {
-    const plotIds = (fd?.plots || []).map(p => p.id).filter(Boolean);
+    const plotIds = (Array.isArray(fd?.plots) ? fd.plots : []).map(p => p.id).filter(Boolean);
     const cps = fd?.computed?.computed?.plots || [];
     const allReady = plotIds.length > 0 && plotIds.every(pid =>
       cps.some(cp => cp.plotId === pid && cp.growth?.stageCode));

@@ -203,8 +203,8 @@ export default function Plots({ active, fd, onOpenAddPlot, onEditPlot }) {
   const { setFd } = useFarmData();
   const Session = useSession();
 
-  const computedPlots = fd?.computed?.computed?.plots || [];
-  const plots = (fd?.plots || []).map(p => ({
+  const computedPlots = Array.isArray(fd?.computed?.computed?.plots) ? fd.computed.computed.plots : [];
+  const plots = (Array.isArray(fd?.plots) ? fd.plots : []).map(p => ({
     ...p,
     computed: computedPlots.find(c => c.plotId === p.id) || null,
   }));

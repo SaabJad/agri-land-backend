@@ -236,8 +236,8 @@ function WaterCard({ plot }) {
 export default function Analytics({ active, fd }) {
   const [selectedIds, setSelectedIds] = useState(null);
 
-  const computedPlots = fd?.computed?.computed?.plots || [];
-  const allPlots = (fd?.plots || []).map((p,i) => ({
+  const computedPlots = Array.isArray(fd?.computed?.computed?.plots) ? fd.computed.computed.plots : [];
+  const allPlots = (Array.isArray(fd?.plots) ? fd.plots : []).map((p,i) => ({
     ...p,
     computed: computedPlots.find(c => c.plotId === p.id) || null,
     color: PLOT_COLORS[i % PLOT_COLORS.length],

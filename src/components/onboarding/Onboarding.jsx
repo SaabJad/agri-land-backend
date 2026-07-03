@@ -505,7 +505,7 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
         // correct /unity/farms/{id}/plots endpoint scoped to the already-existing farm.
         // Use builtFd.plots (the synchronously-built list), NOT the plotsArr closure
         // variable which may still hold the pre-saveAndReturn value due to async state.
-        const allPlots = builtFd.plots;
+        const allPlots = Array.isArray(builtFd.plots) ? builtFd.plots : [];
         const newPlots = allPlots.filter(p => p.dbPlotId == null);
         for (const plot of newPlots) {
           const plotIndex = allPlots.indexOf(plot);
@@ -606,7 +606,9 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
 
   function launch(overridePlots) {
     // overridePlots is passed by saveAndReturn() to avoid reading stale React state
-    const activePlots = overridePlots || plotsArr;
+    const activePlots = Array.isArray(overridePlots) ? overridePlots
+                      : Array.isArray(plotsArr)     ? plotsArr
+                      : [];
     const builtFd = {
       name: name || 'Ahmad',
       farm: farmName || 'Green Valley Farm',

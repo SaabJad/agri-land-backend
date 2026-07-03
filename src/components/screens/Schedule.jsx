@@ -186,8 +186,8 @@ export default function Schedule({ active, fd }) {
   const calYear  = new Date(today.getFullYear(), today.getMonth()+monthOffset, 1).getFullYear();
   const calMonth = new Date(today.getFullYear(), today.getMonth()+monthOffset, 1).getMonth();
 
-  const computedPlots = fd?.computed?.computed?.plots||[];
-  const allPlots = useMemo(()=>(fd?.plots||[]).map((p,i)=>({
+  const computedPlots = Array.isArray(fd?.computed?.computed?.plots) ? fd.computed.computed.plots : [];
+  const allPlots = useMemo(()=>(Array.isArray(fd?.plots) ? fd.plots : []).map((p,i)=>({
     ...p, computed:computedPlots.find(c=>c.plotId===p.id)||null, color:PLOT_COLORS[i%PLOT_COLORS.length]
   })),[fd,computedPlots]);
 
