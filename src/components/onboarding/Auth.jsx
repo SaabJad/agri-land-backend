@@ -33,12 +33,13 @@ export default function Auth({ onAuthed, showApiStatus }) {
         });
         const info = await infoRes.json();
         const user = await Users.googleAuth(tokenResponse.access_token);
-        // Use the actual name from Google profile
         const resolvedName = info.name || user.full_name || 'Farmer';
         Session.clear();
         Session.userId = user.id;
         Session.save();
-        onAuthed(user, null); // null = sign-in (not fresh registration)
+        // Pass the name — loadExistingFarm will decide: existing farm → dashboard,
+        // no farm yet → wizard (same path as normal registration, no password needed)
+        onAuthed({ ...user, full_name: resolvedName });
       } catch (err) {
         setGoogleErr('Google sign-in failed — please try again.');
       } finally {

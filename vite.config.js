@@ -42,5 +42,15 @@ export default defineConfig({
       }
     }
   ],
-  server: { open: true },
+  server: {
+    open: true,
+    headers: {
+      // Google OAuth popup uses window.opener to post the auth result back.
+      // Vite's default COOP: same-origin blocks that communication entirely.
+      // same-origin-allow-popups lets the popup talk back while still isolating
+      // cross-origin frames — the right setting for OAuth popup flows.
+      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+      'Cross-Origin-Embedder-Policy': 'unsafe-none',
+    },
+  },
 });
