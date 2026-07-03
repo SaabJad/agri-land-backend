@@ -35,9 +35,10 @@ class UserResponse(UserBase):
     accessibility_settings: Dict
     created_at: datetime
     farms: List[FarmSummary] = []
-    is_new: Optional[bool] = None          # set by /auth/google
-    needs_password: Optional[bool] = None  # set by /auth/google — hashed_password is empty
-    has_farms: Optional[bool] = None       # set by /auth/google — user already has farms
+    is_new: Optional[bool] = None                  # set by /auth/google
+    needs_password: Optional[bool] = None          # set by /auth/google — hashed_password is empty
+    has_farms: Optional[bool] = None               # set by /auth/google — user already has farms
+    requires_verification: Optional[bool] = None   # set on signup — email OTP not yet confirmed
 
     class Config:
         from_attributes = True

@@ -47,6 +47,12 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: Optional[str] = None  # From .env
     GEMINI_MODEL: str = "gemini-3.5-flash"  # Gemini model name
     ELEVENLABS_API_KEY: Optional[str] = None  # From .env
+
+    # Email (SMTP) — for verification emails
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: Optional[str] = None   # Gmail address
+    SMTP_PASSWORD: Optional[str] = None  # Gmail App Password
     LLM_HISTORY_LIMIT: int = 10  # Number of prior messages to inject into LLM context
 
     @field_validator("DEBUG", mode="before")

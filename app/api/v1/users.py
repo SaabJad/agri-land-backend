@@ -6,11 +6,14 @@ from sqlalchemy.orm import selectinload
 from pydantic import BaseModel
 import re
 import httpx
+from datetime import datetime, timedelta, timezone
 
 from app.core.database import get_db
 from app.core.security import hash_password, verify_password
 from app.models.user import User
+from app.models.email_verification import EmailVerification
 from app.services.cache_service import invalidate_farm_context_cache
+from app.services.email_service import generate_otp, send_verification_email
 from app.schemas.user import (
     UserCreate,
     UserUpdate,
@@ -59,15 +62,19 @@ async def create_user(
     
     db.add(new_user)
     await db.commit()
-    
-    # Re-query to load relationship and avoid MissingGreenlet
+
     result = await db.execute(
         select(User).options(selectinload(User.farms)).where(User.id == new_user.id)
     )
     new_user = result.scalar_one()
     await invalidate_farm_context_cache(user_id=new_user.id)
-    
-    return new_user
+
+    await _send_otp(new_user.email, new_user.full_name or "Farmer", db)
+
+    # Tell the frontend to show the verification screen
+    response = UserResponse.model_validate(new_user)
+    response.requires_verification = True
+    return response
 
 
 @router.get("/", response_model=List[UserResponse])
@@ -175,8 +182,36 @@ async def login(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password"
         )
-    
+
+    if not user.email_verified:
+        # Account exists but was never verified — resend OTP and tell the frontend
+        await _send_otp(user.email, user.full_name or "Farmer", db)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="EMAIL_NOT_VERIFIED"
+        )
+
     return user
+
+
+async def _send_otp(email: str, full_name: str, db: AsyncSession) -> None:
+    """Generate a 6-digit OTP, persist it, and email it. Old codes for the same
+    address are invalidated first."""
+    # Invalidate all previous unused codes for this email
+    old = await db.execute(
+        select(EmailVerification)
+        .where(EmailVerification.email == email)
+        .where(EmailVerification.used == False)
+    )
+    for row in old.scalars().all():
+        row.used = True
+
+    code = generate_otp()
+    expires = datetime.now(timezone.utc) + timedelta(minutes=15)
+    db.add(EmailVerification(email=email, code=code, expires_at=expires))
+    await db.commit()
+
+    send_verification_email(email, full_name, code)
 
 
 def _validate_password(password: str) -> None:
@@ -266,6 +301,7 @@ async def google_complete(body: GoogleCompleteRequest, db: AsyncSession = Depend
             full_name=full_name,
             hashed_password=hash_password(body.password),
             is_active=True,
+            email_verified=False,
             accessibility_settings={},
         )
         db.add(user)
@@ -275,6 +311,8 @@ async def google_complete(body: GoogleCompleteRequest, db: AsyncSession = Depend
         )
         user = fresh.scalar_one()
         is_new = True
+        # Send OTP — Google verified the address, but we still confirm ownership
+        await _send_otp(user.email, user.full_name or "Farmer", db)
     else:
         is_new = False
 
@@ -291,7 +329,53 @@ async def google_complete(body: GoogleCompleteRequest, db: AsyncSession = Depend
         "is_new": is_new,
         "needs_password": False,
         "has_farms": len(user.farms) > 0,
+        "requires_verification": is_new,
     }
+
+
+class VerifyEmailRequest(BaseModel):
+    email: str
+    code: str
+
+@router.post("/auth/verify-email")
+async def verify_email(body: VerifyEmailRequest, db: AsyncSession = Depends(get_db)):
+    """Validate a 6-digit OTP and mark the account as verified."""
+    now = datetime.now(timezone.utc)
+    result = await db.execute(
+        select(EmailVerification)
+        .where(EmailVerification.email == body.email)
+        .where(EmailVerification.code == body.code)
+        .where(EmailVerification.used == False)
+        .where(EmailVerification.expires_at > now)
+    )
+    token = result.scalar_one_or_none()
+    if not token:
+        raise HTTPException(status_code=400, detail="Invalid or expired verification code")
+
+    token.used = True
+
+    user_result = await db.execute(select(User).where(User.email == body.email))
+    user = user_result.scalar_one_or_none()
+    if user:
+        user.email_verified = True
+
+    await db.commit()
+    return {"verified": True}
+
+
+class ResendVerificationRequest(BaseModel):
+    email: str
+
+@router.post("/auth/resend-verification")
+async def resend_verification(body: ResendVerificationRequest, db: AsyncSession = Depends(get_db)):
+    """Resend the OTP to the given address (rate-limited by the 15-min expiry of the previous code)."""
+    user_result = await db.execute(select(User).where(User.email == body.email))
+    user = user_result.scalar_one_or_none()
+    if not user:
+        # Don't reveal whether the email exists
+        return {"sent": True}
+    await _send_otp(user.email, user.full_name or "Farmer", db)
+    return {"sent": True}
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

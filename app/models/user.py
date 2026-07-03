@@ -19,6 +19,7 @@ class User(Base):
 
     is_active = Column(Boolean, default=True, nullable=False)
     is_superuser = Column(Boolean, default=False, nullable=False)
+    email_verified = Column(Boolean, default=False, nullable=False, server_default='false')
 
     full_name = Column(String(255), nullable=True)
     phone_number = Column(String(50), nullable=True)
