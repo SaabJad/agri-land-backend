@@ -119,24 +119,46 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
   const [cropGreennessLevel, setCropGreennessLevel] = useState(ep?.cropGreennessLevel || 'Moderate');
   const [leafCanopyDensity, setLeafCanopyDensity] = useState(ep?.leafCanopyDensity || 'Average');
 
+  // Derive questionnaire answers from stored soil chemistry when the original
+  // tile selections were not saved (plots created before this field existed).
+  const _deriveColor = (ph) => {
+    const v = parseFloat(ph) || 6.8;
+    if (v >= 6.5) return 'dark';
+    if (v >= 6.0) return 'medium';
+    if (v >= 5.5) return 'light';
+    if (v >= 5.0) return 'reddish';
+    return 'pale';
+  };
+  const _deriveTexture = (soilType) => {
+    const t = (soilType || '').toLowerCase();
+    if (t.includes('sandy')) return 'gritty';
+    if (t.includes('clay') || t.includes('silt')) return 'sticky';
+    return 'smooth';
+  };
+  const _deriveCompost = (om) => {
+    const v = parseFloat(om) || 3.2;
+    if (v >= 4) return 'regular';
+    if (v >= 2) return 'occasional';
+    return 'rare';
+  };
+
   // s5 fields — pre-fill from editing plot if available
   const [soil, setSoil] = useState(ep ? {
     stype: ep.soilType || 'Sandy loam',
     sph: String(ep.soilPH || '6.8'),
     som: String(ep.organicMatter || '3.2'),
-    drainage: ep.soilDrainage || '',
-    // Raw questionnaire answers — stored in collectCurrentPlot so they round-trip on edit
-    color: ep.soilColor || '',
-    texture: ep.soilTexture || '',
-    compostHistory: ep.soilCompostHistory || '',
+    drainage: ep.soilDrainage || 'moderate',
+    // Use stored answers if available; fall back to values derived from soil chemistry
+    // so tiles always show something selected rather than all being blank.
+    color:         ep.soilColor        || _deriveColor(ep.soilPH),
+    texture:       ep.soilTexture      || _deriveTexture(ep.soilType),
+    compostHistory:ep.soilCompostHistory || _deriveCompost(ep.organicMatter),
     fertilization: { nitrogenLevel: ep.nitrogenLevel || '' },
-    irrigationMethod: ep.irrigationMethod || '',
-    irrigationFrequency: ep.irrigationFrequency || '',
-    lastIrrigationDate: ep.lastIrrigationDate || '',
+    irrigationMethod:   ep.irrigationMethod   || '',
+    irrigationFrequency:ep.irrigationFrequency || '',
+    lastIrrigationDate: ep.lastIrrigationDate  || '',
   } : {
     stype: 'Sandy loam', sph: '6.8', som: '3.2',
-    // Sensible defaults so the questionnaire tiles aren't blank on first visit.
-    // The farmer can change these — they're just starting selections, not locked.
     color: 'medium', texture: 'smooth', drainage: 'moderate', compostHistory: 'occasional',
   });
 
