@@ -163,6 +163,12 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
   } : {
     stype: 'Sandy loam', sph: '6.8', som: '3.2',
     color: 'medium', texture: 'smooth', drainage: 'moderate', compostHistory: 'occasional',
+    // Default irrigation + nitrogen so the farmer sees pre-filled sensible values
+    // and can change them rather than leaving everything blank.
+    irrigationMethod: 'drip',
+    irrigationFrequency: 'every2-3',
+    lastIrrigationDate: (() => { const d = new Date(); d.setDate(d.getDate() - 2); return d.toISOString().split('T')[0]; })(),
+    fertilization: { nitrogenLevel: 'medium' },
   });
 
   // overrides detected during step 4, applied when the plot is finally collected in finishPlot()

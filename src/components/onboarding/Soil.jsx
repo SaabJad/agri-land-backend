@@ -15,6 +15,18 @@ export default function Soil({ active, soil, setSoil, onBack, onSave, onDiscard,
       setErr('Please answer all four soil questions above before saving.');
       return;
     }
+    if (!soil.irrigationMethod) {
+      setErr('Please select an Irrigation Method before saving.');
+      return;
+    }
+    if (!soil.irrigationFrequency) {
+      setErr('Please select an Irrigation Frequency before saving.');
+      return;
+    }
+    if (!soil?.fertilization?.nitrogenLevel) {
+      setErr('Please select a Nitrogen Level before saving.');
+      return;
+    }
     setErr('');
     onSave();
   }
