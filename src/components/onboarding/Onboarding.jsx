@@ -376,14 +376,21 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
   }
 
   // "Save & Return" — used by the Update button on each step when editing.
-  // Collects current wizard state (using ep fallbacks for unvisited steps) and
-  // immediately launches without going through Review, returning to My Plots.
+  // BUG NOTE: React state (setPlotsArr) is async — calling launch() immediately after
+  // would read the old plotsArr value (before the update), so builtFd.plots would be
+  // missing the new plot. Fix: build the final list synchronously and pass it to launch().
   function saveAndReturn() {
     const plot = collectCurrentPlot(pendingOverrides);
-    // If ep.dbPlotId exists the plot already had a backend entry — the new plot object
-    // will replace it (same dbPlotId means submitFarmAndWait identifies it for the backend).
-    setPlotsArr(prev => [...prev, plot]);
-    launch();
+    // Force dbPlotId=null so submitFarmAndWait treats it as a new plot and calls addPlot().
+    // The old backend entry (ep.dbPlotId) is deleted after the new one is created.
+    const oldDbPlotId = plot.dbPlotId; // ep.dbPlotId was copied in by collectCurrentPlot
+    plot.dbPlotId = null;
+    plot._oldDbPlotId = oldDbPlotId; // stash so submitFarmAndWait can delete the old backend entry
+
+    // Build updated list synchronously — don't rely on setPlotsArr's async state update.
+    const finalPlots = [...plotsArr, plot];
+    setPlotsArr(finalPlots); // keep state consistent
+    launch(finalPlots);      // pass directly to avoid reading stale plotsArr
   }
 
   function addAnotherPlot() {
@@ -449,15 +456,27 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
         // and leaving the new plot disconnected from the farmer's real DB record.
         // Instead: only submit the NEW plots (dbPlotId === null) via addPlot, which uses the
         // correct /unity/farms/{id}/plots endpoint scoped to the already-existing farm.
-        const newPlots = plotsArr.filter(p => p.dbPlotId == null);
+        // Use builtFd.plots (the synchronously-built list), NOT the plotsArr closure
+        // variable which may still hold the pre-saveAndReturn value due to async state.
+        const allPlots = builtFd.plots;
+        const newPlots = allPlots.filter(p => p.dbPlotId == null);
         for (const plot of newPlots) {
-          const plotIndex = plotsArr.indexOf(plot);
-          const payload = toUnityPlotPayload(plot, plotIndex, plotsArr);
+          const plotIndex = allPlots.indexOf(plot);
+          const payload = toUnityPlotPayload(plot, plotIndex, allPlots);
           const res = await Unity.addPlot(existingFarmId, payload);
           const dbId = res?.plot?.id ?? null;
-          // Attach DB id back onto the plot object (same reference that builtFd.plots points to).
           plot.dbPlotId = dbId;
           if (dbId != null) Session.plotIds = [...(Session.plotIds || []), dbId];
+
+          // If this plot replaced an edited one, delete the old backend entry now that
+          // the new one is saved — prevents the old plot from lingering in the DB.
+          if (plot._oldDbPlotId) {
+            try {
+              await fetch(`https://agri-land-backend-production.up.railway.app/api/v1/unity/farms/${existingFarmId}/plots/${plot._oldDbPlotId}`, { method: 'DELETE' });
+              Session.plotIds = (Session.plotIds || []).filter(id => id !== plot._oldDbPlotId);
+            } catch (_) {}
+            delete plot._oldDbPlotId;
+          }
         }
         Session.save();
 
@@ -533,16 +552,18 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
     onLaunch(builtFd, setupSkipped);
   }
 
-  function launch() {
+  function launch(overridePlots) {
+    // overridePlots is passed by saveAndReturn() to avoid reading stale React state
+    const activePlots = overridePlots || plotsArr;
     const builtFd = {
       name: name || 'Ahmad',
       farm: farmName || 'Green Valley Farm',
       userId: Session.userId,
       farmId: Session.farmId,
-      plots: plotsArr,
-      crop: plotsArr.length ? plotsArr[0].crop : crop,
-      stage: plotsArr.length ? plotsArr[0].stage : 'Unknown',
-      locationLabel: [plotsArr[0]?.district, plotsArr[0]?.country].filter(Boolean).join(', ') || null,
+      plots: activePlots,
+      crop: activePlots.length ? activePlots[0].crop : crop,
+      stage: activePlots.length ? activePlots[0].stage : 'Unknown',
+      locationLabel: [activePlots[0]?.district, activePlots[0]?.country].filter(Boolean).join(', ') || null,
     };
     setFd(builtFd);
     setStep('loading');
