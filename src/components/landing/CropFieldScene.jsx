@@ -181,29 +181,35 @@ function CropInstances() {
 
   return (
     <>
+      {/* Soil ground plane — dark earth, extends far back */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.04, -ROWS * ROW_SPACING / 2]}>
+        <planeGeometry args={[COLS * COL_SPACING + 8, ROWS * ROW_SPACING + 12]} />
+        <meshStandardMaterial color="#0d1a0a" roughness={0.95} metalness={0} />
+      </mesh>
+
       {/* Stalks — vertex-coloured gradient */}
       <instancedMesh ref={stalkRef} args={[stalkGeo, undefined, COUNT]}>
-        <meshStandardMaterial vertexColors roughness={0.72} metalness={0.02} />
+        <meshStandardMaterial vertexColors roughness={0.70} metalness={0.03} />
       </instancedMesh>
 
       {/* Leaves — vertex-coloured, visible both sides */}
       <instancedMesh ref={leafRef} args={[leafGeo, undefined, COUNT * LEAVES_PER_STALK]}>
         <meshStandardMaterial
           vertexColors
-          roughness={0.48}
-          metalness={0.05}
+          roughness={0.45}
+          metalness={0.06}
           side={THREE.DoubleSide}
         />
       </instancedMesh>
 
       {/* Tassel main spikes — golden-yellow */}
       <instancedMesh ref={tslMain} args={[tasselGeo, undefined, COUNT]}>
-        <meshStandardMaterial color="#c8a832" roughness={0.65} emissive="#7a5800" emissiveIntensity={0.22} />
+        <meshStandardMaterial color="#c8a832" roughness={0.62} emissive="#7a5800" emissiveIntensity={0.28} />
       </instancedMesh>
 
       {/* Tassel branches — same golden tone, slightly lighter */}
       <instancedMesh ref={tslBranch} args={[tasselGeo, undefined, COUNT * 4]}>
-        <meshStandardMaterial color="#d4b03a" roughness={0.62} emissive="#7a5800" emissiveIntensity={0.18} />
+        <meshStandardMaterial color="#d4b03a" roughness={0.60} emissive="#7a5800" emissiveIntensity={0.22} />
       </instancedMesh>
     </>
   );
@@ -225,7 +231,7 @@ function SceneInner({ progressRef }) {
 
   useMemo(() => {
     scene.background = liveSkyColor;
-    scene.fog = new THREE.Fog(SCENE_COLOR.nightSky, 16, 48);
+    scene.fog = new THREE.FogExp2(SCENE_COLOR.nightSky, 0.038);
   }, [scene, liveSkyColor]);
 
   useFrame(() => {
@@ -271,7 +277,8 @@ function SceneInner({ progressRef }) {
 }
 
 const CropFieldScene = forwardRef(function CropFieldScene(_props, ref) {
-  const progressRef = useRef(0);
+  // Start at 0.22 so the first view is pre-dawn (softly lit) rather than pure night
+  const progressRef = useRef(0.22);
 
   useImperativeHandle(ref, () => ({
     setProgress(p) { progressRef.current = p; },
