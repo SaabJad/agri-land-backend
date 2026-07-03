@@ -120,6 +120,14 @@ export const Farms = {
     return apiJSON(`/farms/${farmId}`);
   },
 
+  /** PUT /farms/{farmId} — update name/location/dimensions/default soil. */
+  async update(farmId, updates) {
+    return apiJSON(`/farms/${farmId}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    });
+  },
+
   /** GET /farms/ */
   async list() {
     return apiJSON('/farms/');

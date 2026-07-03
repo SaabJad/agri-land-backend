@@ -65,7 +65,7 @@ async function searchPlace(query) {
    resolved lat/lon is reported upward via onPick. Free OpenStreetMap tiles + Nominatim geocoding —
    no API key needed. Nominatim's usage policy caps free use to ~1 req/sec, so search is debounced
    and reverse geocoding only fires once a pin placement settles, not on every drag frame. */
-export default function LocationMap({ lat, lon, onPick, onAddressResolved, initialQuery }) {
+export default function LocationMap({ lat, lon, onPick, onAddressResolved, initialQuery, label = 'Plot Location' }) {
   // Seed from the already-resolved address label (e.g. carried forward from the previous plot) so
   // the box is filled immediately on render, not after a ~1-2s Nominatim round-trip.
   const [query, setQuery] = useState(initialQuery || '');
@@ -132,7 +132,7 @@ export default function LocationMap({ lat, lon, onPick, onAddressResolved, initi
 
   return (
     <div className="fg">
-      <label className="flbl">Plot Location</label>
+      <label className="flbl">{label}</label>
       <div style={{ position: 'relative', marginBottom: 8 }}>
         <input
           className="fin"

@@ -5,7 +5,7 @@ import Shell from './components/layout/Shell.jsx';
 import ApiStatusToast from './components/ApiStatusToast.jsx';
 import DesignSystemPreview from './components/screens/DesignSystemPreview.jsx';
 import Landing from './components/landing/Landing.jsx';
-import { SessionProvider } from './state/SessionContext.jsx';
+import { SessionProvider, useSession } from './state/SessionContext.jsx';
 import { FarmDataProvider, useFarmData } from './state/FarmDataContext.jsx';
 import { ThemeProvider } from './state/ThemeContext.jsx';
 
@@ -34,6 +34,7 @@ function Leaves() {
 }
 
 function AppInner() {
+  const Session = useSession();
   const { fd, setFd } = useFarmData();
   const [setupSkipped, setSetupSkipped] = useState(false);
   const [resumeData, setResumeData] = useState(null);
@@ -82,6 +83,13 @@ function AppInner() {
     setFd(null);
   }
 
+  function handleLogout() {
+    Session.clear();
+    setResumeData(null);
+    setSetupSkipped(false);
+    setFd(null);
+  }
+
   // Edit an existing plot: pre-fill the wizard with this plot's data.
   // Keep the ORIGINAL fd (with the plot still in it) so that cancelling the edit
   // restores the plot correctly. The wizard filters it out of plotsArr internally.
@@ -106,7 +114,7 @@ function AppInner() {
       <Leaves />
       <IconSprite />
       {fd ? (
-        <Shell fd={fd} setupSkipped={setupSkipped} onResumeSetup={handleResumeSetup} onEditPlot={handleEditPlot} initialTab={returnTab} showApiStatus={showApiStatus} />
+        <Shell fd={fd} setupSkipped={setupSkipped} onResumeSetup={handleResumeSetup} onEditPlot={handleEditPlot} initialTab={returnTab} showApiStatus={showApiStatus} onLogout={handleLogout} />
       ) : showLanding ? (
         <Landing onEnter={() => setShowLanding(false)} />
       ) : (

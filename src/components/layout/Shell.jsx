@@ -13,7 +13,7 @@ import { useSession } from '../../state/SessionContext.jsx';
    by the `scr`/`scr on` className (mirroring today's CSS), never by conditional rendering. This
    is required so LiveFarmView's <iframe> never unmounts when switching tabs — otherwise the
    ~140MB Unity build would reload from scratch every time the user revisits that tab. */
-export default function Shell({ fd, setupSkipped, onResumeSetup, onEditPlot, initialTab = 'dash', showApiStatus }) {
+export default function Shell({ fd, setupSkipped, onResumeSetup, onEditPlot, initialTab = 'dash', showApiStatus, onLogout }) {
   const Session = useSession();
   const [active, setActive] = useState(initialTab);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -67,7 +67,7 @@ export default function Shell({ fd, setupSkipped, onResumeSetup, onEditPlot, ini
     return () => document.removeEventListener('click', onClick);
   }, []);
 
-  const avatarInitials = ((fd?.name || 'A')[0] || 'A').toUpperCase() + 'H';
+  const avatarInitials = (fd?.name || 'A').trim().slice(0, 2).toUpperCase();
 
   // Sidebar hides for an immersive fullscreen feel only when the merged Plots+Preview section is
   // active AND its inner tab is actually the 3D preview (not when it's showing plot cards).
@@ -75,7 +75,7 @@ export default function Shell({ fd, setupSkipped, onResumeSetup, onEditPlot, ini
 
   return (
     <div id="shell">
-      {!hideSidebar && <Sidebar active={active} onNav={nav} avatarInitials={avatarInitials} />}
+      {!hideSidebar && <Sidebar active={active} onNav={nav} avatarInitials={avatarInitials} onLogout={onLogout} />}
       <main id="main">
         <Dashboard
           active={active}
