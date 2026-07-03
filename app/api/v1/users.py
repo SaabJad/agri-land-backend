@@ -133,9 +133,11 @@ async def update_user(
     
     # Update only provided fields
     update_data = user_data.model_dump(exclude_unset=True)
+    if 'password' in update_data:
+        user.hashed_password = hash_password(update_data.pop('password'))
     for field, value in update_data.items():
         setattr(user, field, value)
-    
+
     await db.commit()
     await db.refresh(user)
     await invalidate_farm_context_cache(user_id=user.id)

@@ -24,6 +24,7 @@ class UserUpdate(BaseModel):
     full_name: Optional[str] = None
     phone_number: Optional[str] = None
     accessibility_settings: Optional[Dict] = None
+    password: Optional[str] = Field(None, min_length=8)
 
 
 class UserResponse(UserBase):
@@ -33,10 +34,11 @@ class UserResponse(UserBase):
     is_superuser: bool
     accessibility_settings: Dict
     created_at: datetime
-    farms: List[FarmSummary] = []  # List of farms owned by the user
-    
+    farms: List[FarmSummary] = []
+    is_new: Optional[bool] = None  # set by /auth/google only
+
     class Config:
-        from_attributes = True  # Enable ORM mode for SQLAlchemy models
+        from_attributes = True
 
 
 class UserLogin(BaseModel):
