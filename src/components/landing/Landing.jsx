@@ -20,9 +20,18 @@ function supportsWebGL() {
 }
 
 const FEATURES = [
-  { title: 'AI Growth-Stage Prediction', body: 'A trained model reads real plot conditions and tells you exactly where each crop is in its lifecycle — not a guess, not a calendar default.' },
-  { title: 'Real Weather, Real GDD', body: 'Live NASA POWER climate data feeds every irrigation and harvest estimate, recomputed as conditions change.' },
-  { title: 'Your Farm, Rendered Live', body: 'A real-time 3D twin of your actual plots — walk the rows, simulate weather, preview how growth unfolds over time.' },
+  {
+    title: 'Predictions Built from Your Reality',
+    body: 'Your soil answers, canopy observations, and planting date — combined with real NASA satellite weather — feed a model that pinpoints exactly where each crop stands in its lifecycle. No calendars. No assumptions.',
+  },
+  {
+    title: 'Walk Your Farm in 3D. Simulate Before It Happens.',
+    body: 'A live 3D twin of your actual plots. Trigger a storm, a heat wave, or a week of drought and watch your harvest forecast shift in real time — before conditions arrive.',
+  },
+  {
+    title: 'A Field Expert, Always On Call',
+    body: 'Photograph a leaf. Describe what you see. The agent identifies the pest or disease, proposes a specific treatment plan, and follows up if the problem persists.',
+  },
 ];
 
 /* The pre-auth landing experience. A fixed-position WebGL crop field sits behind a taller
@@ -109,11 +118,12 @@ export default function Landing({ onEnter }) {
         <section className="landing-hero">
           <div className="landing-eyebrow" data-reveal>From seed to harvest</div>
           <h1 className="landing-h1" data-reveal>
-            Farming, <span className="landing-glow-text">guided by AI</span>.
+            Your fields, <span className="landing-glow-text">finally understood</span>.
           </h1>
           <p className="landing-lede" data-reveal>
-            AgriLand fuses real climate data, a trained growth-stage model, and a live 3D twin of
-            your fields into one view of what your crops are actually doing — and what to do next.
+            AgriLand connects real NASA weather, your on-the-ground observations, and a live 3D
+            twin of your plots — so you always know what your crop is doing, what's threatening it,
+            and exactly what to do next.
           </p>
           <div data-reveal>
             <MagneticButton onClick={onEnter} className="landing-cta">

@@ -123,18 +123,6 @@ export default function Auth({ onAuthed, showApiStatus }) {
       <h1 className="stitle" style={{ textAlign: 'center' }}>AgriLand</h1>
       <p className="ssub" style={{ textAlign: 'center' }}>AI-powered smart farming intelligence. Sign in or create your account to get started.</p>
 
-      <div id="serverStatus" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--txt3)', marginBottom: 16, padding: '10px 14px', background: 'var(--bg-sunken)', borderRadius: 'var(--r-sm)' }}>
-        <span id="serverDot" style={{
-          width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
-          background: serverStatus === 'ok' ? 'var(--g-500)' : serverStatus === 'err' ? 'var(--red-500)' : 'var(--gold-400)',
-          animation: serverStatus === 'err' ? 'none' : 'pulseSoft 2s ease infinite',
-        }}></span>
-        <span id="serverMsg" dangerouslySetInnerHTML={{
-          __html: serverStatus === 'ok' ? 'Backend online ✓'
-            : serverStatus === 'err' ? 'Backend offline &mdash; use Demo Mode or try again shortly'
-            : 'Checking backend status…',
-        }} />
-      </div>
 
       <div style={{ display: 'flex', background: 'var(--bg-sunken)', borderRadius: 'var(--r-md)', padding: 4, marginBottom: 24, gap: 4 }}>
         <button id="tabLogin" className={`auth-tab${tab === 'login' ? ' on' : ''}`} onClick={() => setTab('login')}>Sign In</button>
