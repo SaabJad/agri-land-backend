@@ -2,14 +2,16 @@ import { useState } from 'react';
 import SoilQuestionnaire from './SoilQuestionnaire.jsx';
 
 /* Step 5 (s5) — soil & irrigation. All fields stacked vertically, content centered. */
-export default function Soil({ active, soil, setSoil, onBack, onSave, onDiscard, onSaveChanges }) {
+export default function Soil({ active, soil, setSoil, onBack, onSave, onDiscard, onSaveChanges, isEditing }) {
   const [err, setErr] = useState('');
   if (!active) return null;
 
   const set = (key) => (e) => setSoil(prev => ({ ...prev, [key]: e.target.value }));
 
   function handleSave() {
-    if (!soil.color || !soil.texture || !soil.drainage || !soil.compostHistory) {
+    // Skip questionnaire validation when editing — answers may not be stored for plots
+    // created before this field was introduced, blocking the farmer from saving updates.
+    if (!isEditing && (!soil.color || !soil.texture || !soil.drainage || !soil.compostHistory)) {
       setErr('Please answer all four soil questions above before saving.');
       return;
     }

@@ -133,7 +133,12 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
     irrigationMethod: ep.irrigationMethod || '',
     irrigationFrequency: ep.irrigationFrequency || '',
     lastIrrigationDate: ep.lastIrrigationDate || '',
-  } : { stype: 'Sandy loam', sph: '6.8', som: '3.2' });
+  } : {
+    stype: 'Sandy loam', sph: '6.8', som: '3.2',
+    // Sensible defaults so the questionnaire tiles aren't blank on first visit.
+    // The farmer can change these — they're just starting selections, not locked.
+    color: 'medium', texture: 'smooth', drainage: 'moderate', compostHistory: 'occasional',
+  });
 
   // overrides detected during step 4, applied when the plot is finally collected in finishPlot()
   const [pendingOverrides, setPendingOverrides] = useState({});
@@ -164,6 +169,7 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
   // produce identical plot objects for downstream screens.
   function normalizeUnityPlot(rawPlot, index, farm, dbPlotsByStringId) {
     const loc = farm?.location || {};
+    const irr = rawPlot.crop?.irrigation || {};
     return {
       id: rawPlot.plotId,
       dbPlotId: dbPlotsByStringId.get(rawPlot.plotId) ?? null,
@@ -177,7 +183,20 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
       region: loc.region || '',
       district: loc.district || '',
       plantingDate: rawPlot.crop?.plantingDate || '',
+      plantHeightCategory: rawPlot.crop?.plantHeightCategory || '',
+      cropGreennessLevel: rawPlot.crop?.cropGreennessLevel || '',
+      leafCanopyDensity: rawPlot.crop?.leafCanopyDensity || '',
       soilType: rawPlot.soil?.type || '',
+      soilDrainage: rawPlot.soil?.state === 'WET' ? 'slow' : rawPlot.soil?.state === 'DRY' ? 'fast' : 'moderate',
+      // Irrigation fields — stored in crop_details.irrigation by toUnityPlotPayload
+      irrigationMethod: irr.method || '',
+      irrigationFrequency: irr.frequency || '',
+      lastIrrigationDate: irr.lastIrrigationDate || '',
+      // Questionnaire fields — stored in crop_details since the recent fix
+      soilColor: rawPlot.crop?.soilColor || '',
+      soilTexture: rawPlot.crop?.soilTexture || '',
+      soilCompostHistory: rawPlot.crop?.soilCompostHistory || '',
+      nitrogenLevel: rawPlot.crop?.nitrogenLevel || '',
     };
   }
 
@@ -297,13 +316,16 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
       cropGreennessLevel: plot.cropGreennessLevel,
       leafCanopyDensity: plot.leafCanopyDensity,
       spacing: { rowSpacingCm: 75, plantSpacingCm: 20 },
-      // Irrigation metadata — used by Unity's WhatIfStressHeuristic to calculate
-      // "days since last irrigation" and generate schedule-aware recommendations.
+      // Irrigation + soil questionnaire metadata — stored so they round-trip on edit
       irrigation: {
         method: plot.irrigationMethod || '',
         frequency: plot.irrigationFrequency || '',
         lastIrrigationDate: plot.lastIrrigationDate || '',
       },
+      soilColor: plot.soilColor || '',
+      soilTexture: plot.soilTexture || '',
+      soilCompostHistory: plot.soilCompostHistory || '',
+      nitrogenLevel: plot.nitrogenLevel || '',
       ...plot.overrides,
     };
     return {
@@ -657,6 +679,7 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
           onSave={finishPlot}
           onDiscard={() => setStep(2)}
           onSaveChanges={ep ? saveAndReturn : null}
+          isEditing={!!ep}
         />
         <Review
           active={step === 6}
