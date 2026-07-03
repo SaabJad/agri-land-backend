@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   SOIL_COLOR_OPTIONS, SOIL_TEXTURE_OPTIONS, SOIL_DRAINAGE_OPTIONS, COMPOST_OPTIONS,
   estimateSoilFromQuestionnaire,
@@ -60,6 +60,18 @@ export default function SoilQuestionnaire({ soil, setSoil }) {
   const [texture, setTexture] = useState(soil.texture || null);
   const [drainage, setDrainage] = useState(soil.drainage || null);
   const [compostHistory, setCompostHistory] = useState(soil.compostHistory || null);
+
+  // When returning to this step with a previously-filled soil (e.g., adding a second plot),
+  // the Soil component uses `if (!active) return null` which keeps the component in the tree
+  // but renders nothing — state is preserved. useEffect ensures local state is always in sync
+  // with the parent soil prop so the visual tiles show the correct carry-forward selections.
+  useEffect(() => {
+    if (soil.color     && soil.color     !== color)         setColor(soil.color);
+    if (soil.texture   && soil.texture   !== texture)       setTexture(soil.texture);
+    if (soil.drainage  && soil.drainage  !== drainage)      setDrainage(soil.drainage);
+    if (soil.compostHistory && soil.compostHistory !== compostHistory) setCompostHistory(soil.compostHistory);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soil.color, soil.texture, soil.drainage, soil.compostHistory]);
 
   const ready = color && texture && drainage && compostHistory;
   const estimate = ready ? estimateSoilFromQuestionnaire({ color, texture, drainage, compostHistory }) : null;

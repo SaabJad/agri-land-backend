@@ -50,17 +50,27 @@ function AppInner() {
   }
 
   function handleLaunch(builtFd, skipped) {
-    setSetupSkipped(!!skipped);
-    setResumeData(null);
-    setFd(builtFd);
-    // Tell the Vite dev-server middleware which farm to proxy for Unity's farm_structure.json
-    // request. No-op in production (endpoint won't exist there).
+    // IMPORTANT: post farmContext to the Vite middleware BEFORE setting fd.
+    // Setting fd causes a React re-render → LiveFarmView gets a new farmId → Unity iframe
+    // starts loading → immediately requests /unity-build/StreamingAssets/farm_structure.json.
+    // If farmContext isn't set yet, the middleware falls back to the static demo file which
+    // has demo plots — that's why Unity was showing 3 plots when the user only added 1.
+    const doLaunch = () => {
+      setSetupSkipped(!!skipped);
+      setResumeData(null);
+      setFd(builtFd);
+    };
+
     if (builtFd?.farmId && builtFd?.userId) {
       fetch('/dev/farm-context', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ farmId: builtFd.farmId, userId: builtFd.userId }),
-      }).catch(() => {});
+      })
+        .then(doLaunch)
+        .catch(doLaunch); // always launch even if the dev endpoint doesn't exist (production)
+    } else {
+      doLaunch();
     }
   }
 

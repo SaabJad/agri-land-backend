@@ -118,15 +118,15 @@ export default function Diagnostic({
       const lat = parseFloat(plot.lat) || 33.8886;
       const lon = parseFloat(plot.lon) || 35.4955;
       const date = plot.plantDate || new Date().toISOString().split('T')[0];
-      let preview = lastPreviewRef.current;
+      // Always re-fetch with ALL current parameters — plant height/greenness/density affect
+      // confidence even though they don't change the GDD-based stage, and the old cache
+      // condition was preventing re-fetches when only these visual inputs changed.
       const overrides = detectOverrides();
-      if (!preview || Object.keys(overrides).length > 0) {
-        preview = await Preview.growthStage({
-          latitude: lat, longitude: lon, plantingDate: date,
-          plantHeightCategory, cropGreennessLevel, leafCanopyDensity,
-        });
-        lastPreviewRef.current = preview;
-      }
+      const preview = await Preview.growthStage({
+        latitude: lat, longitude: lon, plantingDate: date,
+        plantHeightCategory, cropGreennessLevel, leafCanopyDensity,
+      });
+      lastPreviewRef.current = preview;
       const stageIdx = preview.growth.stageIndex;
       setDiagnosedStage(stageIdx);
       const stageName = preview.growth.stage;
