@@ -215,6 +215,47 @@ async def add_unity_plot(
     }
 
 
+@router.delete("/{farm_id}/plots/{plot_id}", status_code=204)
+async def delete_unity_plot(
+    farm_id: int,
+    plot_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete a single plot from a farm. Returns 204 No Content on success."""
+    result = await db.execute(
+        select(Plot).where(Plot.id == plot_id).where(Plot.farm_id == farm_id)
+    )
+    plot = result.scalar_one_or_none()
+    if not plot:
+        raise HTTPException(status_code=404, detail="Plot not found")
+    await db.delete(plot)
+    await db.commit()
+    await invalidate_farm_context_cache(plot_id=plot_id, farm_id=farm_id)
+
+
+@router.patch("/{farm_id}/plots/{plot_id}/rename", status_code=200)
+async def rename_unity_plot(
+    farm_id: int,
+    plot_id: int,
+    body: dict,
+    db: AsyncSession = Depends(get_db),
+):
+    """Update a plot's display name (stored in plot_metadata)."""
+    result = await db.execute(
+        select(Plot).where(Plot.id == plot_id).where(Plot.farm_id == farm_id)
+    )
+    plot = result.scalar_one_or_none()
+    if not plot:
+        raise HTTPException(status_code=404, detail="Plot not found")
+    meta = dict(plot.plot_metadata or {})
+    meta["displayName"] = body.get("name", "")
+    plot.plot_metadata = meta
+    from sqlalchemy.orm.attributes import flag_modified
+    flag_modified(plot, "plot_metadata")
+    await db.commit()
+    return {"success": True, "plotId": plot_id, "name": meta["displayName"]}
+
+
 @router.get("/{farm_id}")
 async def get_unity_farm_layout(
     farm_id: int,
