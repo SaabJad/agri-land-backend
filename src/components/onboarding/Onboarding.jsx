@@ -156,7 +156,10 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
     fertilization: { nitrogenLevel: ep.nitrogenLevel || 'medium' },
     irrigationMethod:   ep.irrigationMethod    || 'drip',
     irrigationFrequency:ep.irrigationFrequency || 'every2-3',
-    lastIrrigationDate: ep.lastIrrigationDate  || '',
+    lastIrrigationDate: ep.lastIrrigationDate  || (() => {
+      // Default to 2 days ago when no date was stored — aligns with the every-2-3-days default
+      const d = new Date(); d.setDate(d.getDate() - 2); return d.toISOString().split('T')[0];
+    })(),
   } : {
     stype: 'Sandy loam', sph: '6.8', som: '3.2',
     color: 'medium', texture: 'smooth', drainage: 'moderate', compostHistory: 'occasional',
