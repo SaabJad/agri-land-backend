@@ -3,6 +3,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
 from sqlalchemy.orm import selectinload
+from pydantic import BaseModel
+import httpx
 
 from app.core.database import get_db
 from app.core.security import hash_password, verify_password
@@ -168,6 +170,53 @@ async def login(
             detail="Incorrect email or password"
         )
     
+    return user
+
+
+class GoogleAuthRequest(BaseModel):
+    token: str
+
+@router.post("/auth/google", response_model=UserResponse)
+async def google_auth(
+    body: GoogleAuthRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    """Sign in or register with a Google ID token from the frontend."""
+    # Verify the token with Google
+    async with httpx.AsyncClient() as client:
+        resp = await client.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"id_token": body.token}
+        )
+
+    if resp.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid Google token")
+
+    info = resp.json()
+    email = info.get("email")
+    full_name = info.get("name", "")
+
+    if not email:
+        raise HTTPException(status_code=400, detail="Google token missing email")
+
+    # Find existing user or create one
+    result = await db.execute(
+        select(User).options(selectinload(User.farms)).where(User.email == email)
+    )
+    user = result.scalar_one_or_none()
+
+    if not user:
+        user = User(
+            email=email,
+            full_name=full_name,
+            hashed_password="",   # no password for Google users
+            is_active=True,
+            accessibility_settings={},
+        )
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+
     return user
 
 
