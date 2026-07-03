@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from typing import List
+from typing import List, Optional
 from sqlalchemy.orm import selectinload
 from pydantic import BaseModel
 import httpx
@@ -175,58 +175,85 @@ async def login(
     return user
 
 
-class GoogleAuthRequest(BaseModel):
-    token: str
-
-@router.post("/auth/google", response_model=UserResponse)
-async def google_auth(
-    body: GoogleAuthRequest,
-    db: AsyncSession = Depends(get_db)
-):
-    """Sign in or register with a Google ID token from the frontend."""
-    # Verify the access token by calling Google's userinfo endpoint
+async def _verify_google_token(token: str) -> dict:
+    """Call Google userinfo and return the info dict, or raise 401."""
     async with httpx.AsyncClient() as client:
         resp = await client.get(
             "https://www.googleapis.com/oauth2/v3/userinfo",
-            headers={"Authorization": f"Bearer {body.token}"}
+            headers={"Authorization": f"Bearer {token}"}
         )
-
     if resp.status_code != 200:
         raise HTTPException(status_code=401, detail="Invalid Google token")
-
     info = resp.json()
-    email = info.get("email")
+    if not info.get("email"):
+        raise HTTPException(status_code=400, detail="Google token missing email")
+    return info
+
+
+class GoogleCheckRequest(BaseModel):
+    token: str
+
+class GoogleCheckResponse(BaseModel):
+    is_new: bool
+    email: str
+    full_name: str
+
+@router.post("/auth/google/check", response_model=GoogleCheckResponse)
+async def google_check(body: GoogleCheckRequest, db: AsyncSession = Depends(get_db)):
+    """
+    Step 1 of Google sign-in: verify the token and report whether this is a
+    new or returning user.  NO database writes happen here — the account is
+    only created once the user has chosen a password (see /auth/google/complete).
+    """
+    info = await _verify_google_token(body.token)
+    email = info["email"]
+    result = await db.execute(select(User).where(User.email == email))
+    existing = result.scalar_one_or_none()
+    return {"is_new": existing is None, "email": email, "full_name": info.get("name", "")}
+
+
+class GoogleCompleteRequest(BaseModel):
+    token: str
+    password: Optional[str] = None   # required for new users, ignored for returning users
+
+@router.post("/auth/google/complete", response_model=UserResponse)
+async def google_complete(body: GoogleCompleteRequest, db: AsyncSession = Depends(get_db)):
+    """
+    Step 2 of Google sign-in:
+    - New user: validates password strength, creates account with hashed password.
+    - Returning user: signs in directly (no password needed — Google already verified them).
+    """
+    info = await _verify_google_token(body.token)
+    email = info["email"]
     full_name = info.get("name", "")
 
-    if not email:
-        raise HTTPException(status_code=400, detail="Google token missing email")
-
-    # Find existing user or create one
     result = await db.execute(
         select(User).options(selectinload(User.farms)).where(User.email == email)
     )
     user = result.scalar_one_or_none()
 
-    is_new = user is None
-
-    if is_new:
+    if user is None:
+        # New user — password is mandatory
+        if not body.password or len(body.password) < 8:
+            raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
         user = User(
             email=email,
             full_name=full_name,
-            hashed_password="",
+            hashed_password=hash_password(body.password),
             is_active=True,
             accessibility_settings={},
         )
         db.add(user)
         await db.commit()
-        # Re-query with selectinload so user.farms is properly initialised
-        # (db.refresh does NOT load relationships, causing MissingGreenlet on access)
         fresh = await db.execute(
             select(User).options(selectinload(User.farms)).where(User.id == user.id)
         )
         user = fresh.scalar_one()
+        is_new = True
+    else:
+        is_new = False
 
-    user_data = {
+    return {
         "id": user.id,
         "email": user.email,
         "full_name": user.full_name,
@@ -237,10 +264,9 @@ async def google_auth(
         "created_at": user.created_at,
         "farms": [],
         "is_new": is_new,
-        "needs_password": user.hashed_password == "",
+        "needs_password": False,
         "has_farms": len(user.farms) > 0,
     }
-    return user_data
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
