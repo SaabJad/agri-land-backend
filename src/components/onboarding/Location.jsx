@@ -3,7 +3,7 @@ import LocationMap from './LocationMap.jsx';
 /* Step 2 (s2) — plot location: name + map-picked lat/lon + width/height. Terrain removed (was
    never sent to the backend). Lat/lon are no longer typed manually — most farmers don't know their
    exact coordinates — they're filled dynamically from wherever the farmer pins/searches on the map. */
-export default function Location({ active, plot, setPlot, onBack, onContinue, backLabel }) {
+export default function Location({ active, plot, setPlot, onBack, onContinue, backLabel, onSaveChanges }) {
   if (!active) return null;
   const set = (key) => (e) => setPlot(prev => ({ ...prev, [key]: e.target.value }));
   const setLatLng = ({ lat, lng }) => setPlot(prev => ({ ...prev, lat, lon: lng }));
@@ -30,12 +30,20 @@ export default function Location({ active, plot, setPlot, onBack, onContinue, ba
         <div className="fg"><label className="flbl">Width (m)</label><input className="fin" id="pw" type="number" value={plot.pw} onChange={set('pw')} /></div>
         <div className="fg"><label className="flbl">Height (m)</label><input className="fin" id="ph" type="number" value={plot.ph} onChange={set('ph')} /></div>
       </div>
-      <div className="brow">
+      <div className="brow" style={{ gap: 8 }}>
         <button className="btns" onClick={onBack}
-          style={backLabel ? { flex:1, justifyContent:'center', padding:'12px 20px', fontWeight:700 } : {}}>
+          style={backLabel ? { flex:'0 0 auto', padding:'10px 18px', fontWeight:700, fontSize:13, whiteSpace:'nowrap' } : {}}>
           <svg className="ic ic-sm"><use href="#i-arrow-left" /></svg> {backLabel || 'Back'}
         </button>
-        <button className="btnp" onClick={onContinue} disabled={!hasLocation} title={hasLocation ? '' : 'Pick a location on the map first'}>
+        {onSaveChanges && (
+          <button className="btns" onClick={onSaveChanges}
+            style={{ flex:'0 0 auto', padding:'10px 18px', fontSize:13, fontWeight:700, color:'var(--g-500)', borderColor:'var(--g-500)', whiteSpace:'nowrap' }}>
+            ✓ Update
+          </button>
+        )}
+        <button className="btnp" onClick={onContinue} disabled={!hasLocation}
+          style={{ flex:1, padding:'10px 20px' }}
+          title={hasLocation ? '' : 'Pick a location on the map first'}>
           Continue <svg className="ic ic-sm"><use href="#i-arrow-right" /></svg>
         </button>
       </div>

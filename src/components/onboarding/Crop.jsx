@@ -12,7 +12,7 @@ const CROPS = [
   { icon: 'i-leaf', label: 'Olive', sci: 'Olea europaea', value: 'Olive', enabled: false },
 ];
 
-export default function Crop({ active, crop, setCrop, plantDate, setPlantDate, onBack, onContinue }) {
+export default function Crop({ active, crop, setCrop, plantDate, setPlantDate, onBack, onContinue, onSaveChanges }) {
   if (!active) return null;
   const today = new Date().toISOString().split('T')[0];
   const isPlanned = plantDate && plantDate > today;
@@ -59,9 +59,12 @@ export default function Crop({ active, crop, setCrop, plantDate, setPlantDate, o
           )}
         </div>
       </div>
-      <div className="brow">
+      <div className="brow" style={{ gap:8 }}>
         <button className="btns" onClick={onBack}><svg className="ic ic-sm"><use href="#i-arrow-left" /></svg> Back</button>
-        <button className="btnp" onClick={onContinue}>Continue <svg className="ic ic-sm"><use href="#i-arrow-right" /></svg></button>
+        {onSaveChanges && (
+          <button className="btns" onClick={onSaveChanges} style={{ fontSize:13, fontWeight:700, color:'var(--g-500)', borderColor:'var(--g-500)', whiteSpace:'nowrap' }}>✓ Update</button>
+        )}
+        <button className="btnp" onClick={onContinue} style={{ flex:1 }}>Continue <svg className="ic ic-sm"><use href="#i-arrow-right" /></svg></button>
       </div>
     </div>
   );

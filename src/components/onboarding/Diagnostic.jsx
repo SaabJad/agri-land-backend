@@ -53,7 +53,7 @@ const FIELD_TO_OVERRIDE = {
 export default function Diagnostic({
   active, plot, plantHeightCategory, setPlantHeightCategory,
   cropGreennessLevel, setCropGreennessLevel, leafCanopyDensity, setLeafCanopyDensity,
-  onBack, onContinue, showApiStatus,
+  onBack, onContinue, showApiStatus, editingHasData, onSaveChanges,
 }) {
   const { lastPreviewRef, previewBaselineRef, setDiagnosedStage } = useFarmData();
 
@@ -62,7 +62,9 @@ export default function Diagnostic({
   });
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState(null);
-  const [canContinue, setCanContinue] = useState(false);
+  // When editing an existing plot that already has a diagnosed stage, Continue is enabled
+  // by default — no need to re-run the diagnostic just to proceed.
+  const [canContinue, setCanContinue] = useState(!!editingHasData);
 
   const loadedForRef = useRef(null);
   const plotKey = `${plot.lat}|${plot.lon}|${plot.plantDate}`;
@@ -289,6 +291,9 @@ export default function Diagnostic({
           <button className="btns" onClick={onBack} style={{ width:'auto', padding:'12px 24px' }}>
             <svg className="ic ic-sm"><use href="#i-arrow-left" /></svg> Back
           </button>
+          {onSaveChanges && (
+            <button className="btns" onClick={onSaveChanges} style={{ fontSize:13, fontWeight:700, color:'var(--g-500)', borderColor:'var(--g-500)', whiteSpace:'nowrap', padding:'12px 20px' }}>✓ Update</button>
+          )}
           <button className="btnp" onClick={() => onContinue(detectOverrides())} disabled={!canContinue}
             style={{ width:'auto', minWidth:160, padding:'12px 32px' }}>
             Continue <svg className="ic ic-sm"><use href="#i-arrow-right" /></svg>

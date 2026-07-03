@@ -125,6 +125,11 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
     sph: String(ep.soilPH || '6.8'),
     som: String(ep.organicMatter || '3.2'),
     drainage: ep.soilDrainage || '',
+    // Raw questionnaire answers — stored in collectCurrentPlot so they round-trip on edit
+    color: ep.soilColor || '',
+    texture: ep.soilTexture || '',
+    compostHistory: ep.soilCompostHistory || '',
+    fertilization: { nitrogenLevel: ep.nitrogenLevel || '' },
     irrigationMethod: ep.irrigationMethod || '',
     irrigationFrequency: ep.irrigationFrequency || '',
     lastIrrigationDate: ep.lastIrrigationDate || '',
@@ -338,6 +343,11 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
       soilPH: parseFloat(soil.sph) || 6.8,
       organicMatter: parseFloat(soil.som) || 3.0,
       soilDrainage: soil.drainage || 'moderate',
+      // Questionnaire raw answers — stored so they can be pre-filled when editing this plot
+      soilColor: soil.color || '',
+      soilTexture: soil.texture || '',
+      soilCompostHistory: soil.compostHistory || '',
+      nitrogenLevel: soil?.fertilization?.nitrogenLevel || '',
       irrigationMethod: soil.irrigationMethod || '',
       irrigationFrequency: soil.irrigationFrequency || '',
       lastIrrigationDate: soil.lastIrrigationDate || '',
@@ -347,7 +357,7 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
       leafCanopyDensity,
       overrides: overrides || {},
       healthIndex: Math.round(60 + (diagnosedStage !== null ? diagnosedStage * 4 : 10) + Math.random() * 10),
-      dbPlotId: null,
+      dbPlotId: ep?.dbPlotId || null,
     };
     return plot;
   }
@@ -363,6 +373,17 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
     setPlotsArr(prev => [...prev, plot]);
     setPlotSavedSummary(`${plot.name} added — ${plot.crop}, ${((plot.widthM * plot.heightM) / 10000).toFixed(1)} ha, stage: ${plot.stage}.`);
     setStep(6);
+  }
+
+  // "Save & Return" — used by the Update button on each step when editing.
+  // Collects current wizard state (using ep fallbacks for unvisited steps) and
+  // immediately launches without going through Review, returning to My Plots.
+  function saveAndReturn() {
+    const plot = collectCurrentPlot(pendingOverrides);
+    // If ep.dbPlotId exists the plot already had a backend entry — the new plot object
+    // will replace it (same dbPlotId means submitFarmAndWait identifies it for the backend).
+    setPlotsArr(prev => [...prev, plot]);
+    launch();
   }
 
   function addAnotherPlot() {
@@ -586,6 +607,7 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
           onBack={isResuming && onCancel ? onCancel : () => setStep(1)}
           backLabel={isResuming && onCancel ? 'My Plots' : undefined}
           onContinue={() => setStep(3)}
+          onSaveChanges={ep ? saveAndReturn : null}
         />
         <Crop
           active={step === 3}
@@ -593,6 +615,7 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
           plantDate={plantDate} setPlantDate={setPlantDate}
           onBack={() => setStep(2)}
           onContinue={() => setStep(4)}
+          onSaveChanges={ep ? saveAndReturn : null}
         />
         <Diagnostic
           active={step === 4}
@@ -603,6 +626,8 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
           onBack={() => setStep(3)}
           onContinue={handleDiagnosticContinue}
           showApiStatus={showApiStatus}
+          editingHasData={!!ep}
+          onSaveChanges={ep ? saveAndReturn : null}
         />
         <Soil
           active={step === 5}
@@ -610,6 +635,7 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
           onBack={() => setStep(4)}
           onSave={finishPlot}
           onDiscard={() => setStep(2)}
+          onSaveChanges={ep ? saveAndReturn : null}
         />
         <Review
           active={step === 6}

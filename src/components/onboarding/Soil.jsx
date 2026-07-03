@@ -2,7 +2,7 @@ import { useState } from 'react';
 import SoilQuestionnaire from './SoilQuestionnaire.jsx';
 
 /* Step 5 (s5) — soil & irrigation. All fields stacked vertically, content centered. */
-export default function Soil({ active, soil, setSoil, onBack, onSave, onDiscard }) {
+export default function Soil({ active, soil, setSoil, onBack, onSave, onDiscard, onSaveChanges }) {
   const [err, setErr] = useState('');
   if (!active) return null;
 
@@ -81,9 +81,12 @@ export default function Soil({ active, soil, setSoil, onBack, onSave, onDiscard 
           </div>
         )}
 
-        <div className="brow">
+        <div className="brow" style={{ gap:8 }}>
           <button className="btns" onClick={onBack}><svg className="ic ic-sm"><use href="#i-arrow-left" /></svg> Back</button>
-          <button className="btnp" onClick={handleSave}><svg className="ic ic-sm"><use href="#i-check" /></svg> Save Plot</button>
+          {onSaveChanges && (
+            <button className="btns" onClick={onSaveChanges} style={{ fontSize:13, fontWeight:700, color:'var(--g-500)', borderColor:'var(--g-500)', whiteSpace:'nowrap' }}>✓ Update</button>
+          )}
+          <button className="btnp" onClick={handleSave} style={{ flex:1 }}><svg className="ic ic-sm"><use href="#i-check" /></svg> Save Plot</button>
         </div>
 
         {/* Discard — styled as a clear danger action, visually separate from Save */}
