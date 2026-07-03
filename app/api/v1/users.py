@@ -4,6 +4,7 @@ from sqlalchemy import select
 from typing import List, Optional
 from sqlalchemy.orm import selectinload
 from pydantic import BaseModel
+import re
 import httpx
 
 from app.core.database import get_db
@@ -40,6 +41,9 @@ async def create_user(
             detail="Email already registered"
         )
     
+    # Validate password policy
+    _validate_password(user_data.password)
+
     # Create new user
     hashed_pwd = hash_password(user_data.password)
     
@@ -175,6 +179,26 @@ async def login(
     return user
 
 
+def _validate_password(password: str) -> None:
+    """Raise 400 if password doesn't meet policy."""
+    errors = []
+    if len(password) < 8:
+        errors.append("at least 8 characters")
+    if not re.search(r"[A-Z]", password):
+        errors.append("at least 1 uppercase letter")
+    if not re.search(r"[a-z]", password):
+        errors.append("at least 1 lowercase letter")
+    if not re.search(r"[0-9]", password):
+        errors.append("at least 1 number")
+    if not re.search(r"[^A-Za-z0-9]", password):
+        errors.append("at least 1 special character")
+    if errors:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Password must contain: {', '.join(errors)}"
+        )
+
+
 async def _verify_google_token(token: str) -> dict:
     """Call Google userinfo and return the info dict, or raise 401."""
     async with httpx.AsyncClient() as client:
@@ -234,8 +258,9 @@ async def google_complete(body: GoogleCompleteRequest, db: AsyncSession = Depend
 
     if user is None:
         # New user — password is mandatory
-        if not body.password or len(body.password) < 8:
-            raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+        if not body.password:
+            raise HTTPException(status_code=400, detail="Password is required for new accounts")
+        _validate_password(body.password)
         user = User(
             email=email,
             full_name=full_name,
