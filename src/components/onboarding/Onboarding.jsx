@@ -617,7 +617,9 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
       stage: activePlots.length ? activePlots[0].stage : 'Unknown',
       locationLabel: [activePlots[0]?.district, activePlots[0]?.country].filter(Boolean).join(', ') || null,
     };
-    setFd(builtFd);
+    // DO NOT call setFd(builtFd) here — doing so immediately renders Shell before the
+    // farm is saved, causing a black screen. setFd is called properly by handleLaunch()
+    // at the end of submitFarmAndWait() once the backend save is complete.
     setStep('loading');
 
     const visualSteps = [
