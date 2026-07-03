@@ -182,11 +182,11 @@ async def google_auth(
     db: AsyncSession = Depends(get_db)
 ):
     """Sign in or register with a Google ID token from the frontend."""
-    # Verify the token with Google
+    # Verify the access token by calling Google's userinfo endpoint
     async with httpx.AsyncClient() as client:
         resp = await client.get(
-            "https://oauth2.googleapis.com/tokeninfo",
-            params={"id_token": body.token}
+            "https://www.googleapis.com/oauth2/v3/userinfo",
+            headers={"Authorization": f"Bearer {body.token}"}
         )
 
     if resp.status_code != 200:
