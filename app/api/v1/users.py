@@ -213,20 +213,18 @@ async def google_auth(
         user = User(
             email=email,
             full_name=full_name,
-            hashed_password="",   # will be set after the password step
+            hashed_password="",
             is_active=True,
             accessibility_settings={},
         )
         db.add(user)
         await db.commit()
-        await db.refresh(user)
-
-    # Reload farms for existing users (new users have none yet)
-    if not is_new:
-        farms_result = await db.execute(
+        # Re-query with selectinload so user.farms is properly initialised
+        # (db.refresh does NOT load relationships, causing MissingGreenlet on access)
+        fresh = await db.execute(
             select(User).options(selectinload(User.farms)).where(User.id == user.id)
         )
-        user = farms_result.scalar_one()
+        user = fresh.scalar_one()
 
     user_data = {
         "id": user.id,
@@ -239,9 +237,6 @@ async def google_auth(
         "created_at": user.created_at,
         "farms": [],
         "is_new": is_new,
-        # These two flags drive the frontend routing regardless of is_new:
-        # needs_password → show the "set a password" step
-        # has_farms      → skip the onboarding wizard (go straight to dashboard)
         "needs_password": user.hashed_password == "",
         "has_farms": len(user.farms) > 0,
     }
