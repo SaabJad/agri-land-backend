@@ -85,12 +85,21 @@ function AppInner() {
   // Edit an existing plot: pre-fill the wizard with this plot's data, delete old plot on completion
   function handleEditPlot(plot) {
     setReturnTab('plotsLive');
-    // Remove the plot being edited from the local list — it will be re-added as a new entry
-    // once the farmer saves the updated data through the wizard.
     const fdWithoutPlot = fd ? { ...fd, plots: (fd.plots || []).filter(p => p.id !== plot.id) } : fd;
     setResumeData({ ...fdWithoutPlot, editingPlot: plot });
     setSetupSkipped(false);
     setFd(null);
+  }
+
+  // Cancel wizard and return directly to where the user came from (My Plots)
+  function handleCancelWizard() {
+    const savedFd = resumeData;
+    setResumeData(null);
+    // Restore the previous fd (minus the editingPlot marker) so Shell reopens correctly
+    if (savedFd) {
+      const { editingPlot: _removed, ...cleanFd } = savedFd;
+      setFd(cleanFd);
+    }
   }
 
   return (
@@ -104,6 +113,7 @@ function AppInner() {
       ) : (
         <Onboarding
           onLaunch={handleLaunch}
+          onCancel={resumeData ? handleCancelWizard : null}
           showApiStatus={showApiStatus}
           resumeData={resumeData}
         />

@@ -66,7 +66,7 @@ export default function Soil({ active, soil, setSoil, onBack, onSave, onDiscard 
           </div>
           <div className="fg">
             <label className="flbl">Nitrogen Level <span style={{ fontSize: 10, color: 'var(--txt3)' }}>(self-assessed)</span></label>
-            <select className="fin" value={soil.nitrogenLevel || ''} onChange={e => setSoil(prev => ({ ...prev, fertilization: { ...prev.fertilization, nitrogenLevel: e.target.value } }))}>
+            <select className="fin" value={soil?.fertilization?.nitrogenLevel || ''} onChange={e => setSoil(prev => ({ ...prev, fertilization: { ...prev.fertilization, nitrogenLevel: e.target.value } }))}>
               <option value="">Select level…</option>
               <option value="low">Low — soil looks pale / little growth</option>
               <option value="medium">Medium — typical / uncertain</option>
