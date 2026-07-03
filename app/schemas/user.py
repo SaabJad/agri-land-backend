@@ -35,7 +35,9 @@ class UserResponse(UserBase):
     accessibility_settings: Dict
     created_at: datetime
     farms: List[FarmSummary] = []
-    is_new: Optional[bool] = None  # set by /auth/google only
+    is_new: Optional[bool] = None          # set by /auth/google
+    needs_password: Optional[bool] = None  # set by /auth/google — hashed_password is empty
+    has_farms: Optional[bool] = None       # set by /auth/google — user already has farms
 
     class Config:
         from_attributes = True

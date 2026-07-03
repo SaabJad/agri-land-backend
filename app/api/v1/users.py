@@ -221,8 +221,13 @@ async def google_auth(
         await db.commit()
         await db.refresh(user)
 
-    # Return user data plus a flag so the frontend knows whether to show
-    # the "set your password" step
+    # Reload farms for existing users (new users have none yet)
+    if not is_new:
+        farms_result = await db.execute(
+            select(User).options(selectinload(User.farms)).where(User.id == user.id)
+        )
+        user = farms_result.scalar_one()
+
     user_data = {
         "id": user.id,
         "email": user.email,
@@ -234,6 +239,11 @@ async def google_auth(
         "created_at": user.created_at,
         "farms": [],
         "is_new": is_new,
+        # These two flags drive the frontend routing regardless of is_new:
+        # needs_password → show the "set a password" step
+        # has_farms      → skip the onboarding wizard (go straight to dashboard)
+        "needs_password": user.hashed_password == "",
+        "has_farms": len(user.farms) > 0,
     }
     return user_data
 
