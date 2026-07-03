@@ -92,15 +92,13 @@ function AppInner() {
     setFd(null);
   }
 
-  // Cancel wizard and return directly to where the user came from (My Plots)
+  // Cancel wizard and return to My Plots — routes through handleLaunch so the
+  // /dev/farm-context POST fires before Shell renders (same path as normal launch).
   function handleCancelWizard() {
-    const savedFd = resumeData;
+    if (!resumeData) return;
+    const { editingPlot: _removed, ...cleanFd } = resumeData;
     setResumeData(null);
-    // Restore the previous fd (minus the editingPlot marker) so Shell reopens correctly
-    if (savedFd) {
-      const { editingPlot: _removed, ...cleanFd } = savedFd;
-      setFd(cleanFd);
-    }
+    handleLaunch(cleanFd, false);
   }
 
   return (

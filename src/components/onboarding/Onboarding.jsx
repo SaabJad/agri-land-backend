@@ -153,9 +153,9 @@ export default function Onboarding({ onLaunch, onCancel, showApiStatus, resumeDa
     color:         ep.soilColor        || _deriveColor(ep.soilPH),
     texture:       ep.soilTexture      || _deriveTexture(ep.soilType),
     compostHistory:ep.soilCompostHistory || _deriveCompost(ep.organicMatter),
-    fertilization: { nitrogenLevel: ep.nitrogenLevel || '' },
-    irrigationMethod:   ep.irrigationMethod   || '',
-    irrigationFrequency:ep.irrigationFrequency || '',
+    fertilization: { nitrogenLevel: ep.nitrogenLevel || 'medium' },
+    irrigationMethod:   ep.irrigationMethod    || 'drip',
+    irrigationFrequency:ep.irrigationFrequency || 'every2-3',
     lastIrrigationDate: ep.lastIrrigationDate  || '',
   } : {
     stype: 'Sandy loam', sph: '6.8', som: '3.2',
