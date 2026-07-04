@@ -27,10 +27,12 @@ function nextId() { return ++msgIdCounter; }
    answer-matching logic expects regardless of UI language. */
 const OPTION_LABELS_AR = {
   yes: 'نعم', no: 'لا', unknown: 'غير معروف', not_sure: 'غير متأكد',
-  all: 'الكل', some: 'بعض', other: 'أخرى',
+  all: 'الكل', some: 'بعض', other: 'أخرى', both: 'كلاهما',
   fungicide: 'مبيد فطري', insecticide: 'مبيد حشري', fertilizer: 'سماد',
   spray: 'رش', soil: 'تربة', seed: 'بذرة',
   low: 'منخفض', moderate: 'متوسط', high: 'مرتفع',
+  older_or_lower_leaves: 'الأوراق القديمة/السفلية',
+  younger_or_upper_leaves: 'الأوراق الأصغر/العلوية',
 };
 
 function optionLabel(value, lang) {
@@ -630,17 +632,31 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
 
     const diagSession = diagSessionRef.current;
     const language = chatLanguage || 'en';
-    const wantsAudio = responseMode !== 'text'; // default to voice-out unless the farmer chose text
+    const wantsAudio = responseMode !== 'text';
+
+    /* PRIMARY PATH: Use the browser's Speech Recognition transcript (already captured above as
+       capturedCaption) instead of sending audio to the backend for Whisper transcription.
+       This fixes two things at once:
+       1. Lebanese/Arabic dialect accuracy — Google's Speech API (browser) handles it far better
+          than Whisper-tiny, which is all Railway's free-tier RAM budget can fit.
+       2. OOM prevention — Whisper+PyTorch loading on top of the already-resident YOLO model
+          was exceeding the container memory limit and crashing the server on every voice call.
+       FALLBACK: if the browser's Speech Recognition returned nothing (Firefox, network issue,
+       mic too quiet), fall back to sending the audio blob for server-side transcription. */
+    const useCaption = capturedCaption.trim().length > 0;
+
     try {
       if (diagSession) {
-        /* Voice answer during an active diagnosis — must go through the diagnosis-aware
-           endpoint, not the general AI.chatVoice, or the diagnosis context (and the real
-           what-if/advisory reasoning that depends on it) gets lost. "advisory" is an ongoing
-           phase, not a sign to stop using this session. */
-        const r = await Diagnosis.replyVoice({ sessionId: diagSession.sessionId, audioBlob: blob, language, includeAudio: wantsAudio });
+        let r;
+        if (useCaption) {
+          updateUserMsgText(voiceMsgId, capturedCaption);
+          r = await Diagnosis.reply({ sessionId: diagSession.sessionId, content: capturedCaption, language, includeAudio: wantsAudio });
+        } else {
+          r = await Diagnosis.replyVoice({ sessionId: diagSession.sessionId, audioBlob: blob, language, includeAudio: wantsAudio });
+          updateUserMsgText(voiceMsgId, r.transcript);
+        }
         diagSessionRef.current = { ...diagSession, phase: r.phase };
         setTyping(false);
-        updateUserMsgText(voiceMsgId, r.transcript);
         let answer; let suggestedActions = [];
         if (r.phase === 'advisory') {
           answer = r.ai_message?.content || r.diagnosis_summary || 'Diagnosis complete.';
@@ -652,21 +668,30 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
         addBotMsg(answer, suggestedActions, r.ai_audio?.audioUrl || null);
         if (r.ai_audio?.audioUrl) setAiAudioUrl(r.ai_audio.audioUrl);
       } else if (wantsAudio) {
-        /* General voice chat, voice-out preferred (the default). The backend only returns
-           synthesized audio + the transcript here (no separate answer text), so the user's own
-           bubble gets the real transcript and the bot's reply is conveyed via audio playback. */
-        const r = await AI.chatVoiceSpeak({ userId: Session.userId || 1, audioBlob: blob, language });
-        setTyping(false);
-        updateUserMsgText(voiceMsgId, r.transcript);
-        addBotMsg('', [], r.audioUrl || null);
-        if (r.audioUrl) setAiAudioUrl(r.audioUrl);
+        if (useCaption) {
+          updateUserMsgText(voiceMsgId, capturedCaption);
+          const r = await AI.chat({ userId: Session.userId || 1, message: capturedCaption, farmId: Session.farmId || null, plotId: Session.plotIds[0] || null, language });
+          setTyping(false);
+          addBotMsgWithVoice(r.answer || '', r.suggested_actions || []);
+        } else {
+          const r = await AI.chatVoiceSpeak({ userId: Session.userId || 1, audioBlob: blob, language });
+          setTyping(false);
+          updateUserMsgText(voiceMsgId, r.transcript);
+          addBotMsg('', [], r.audioUrl || null);
+          if (r.audioUrl) setAiAudioUrl(r.audioUrl);
+        }
       } else {
-        /* General voice chat, but the farmer asked for text replies — use the text-only
-           endpoint so we get an actual answer to show instead of audio they didn't want. */
-        const r = await AI.chatVoice({ userId: Session.userId || 1, audioBlob: blob, language });
-        setTyping(false);
-        updateUserMsgText(voiceMsgId, r.transcript);
-        addBotMsg(r.answer || '');
+        if (useCaption) {
+          updateUserMsgText(voiceMsgId, capturedCaption);
+          const r = await AI.chat({ userId: Session.userId || 1, message: capturedCaption, farmId: Session.farmId || null, plotId: Session.plotIds[0] || null, language });
+          setTyping(false);
+          addBotMsg(r.answer || '');
+        } else {
+          const r = await AI.chatVoice({ userId: Session.userId || 1, audioBlob: blob, language });
+          setTyping(false);
+          updateUserMsgText(voiceMsgId, r.transcript);
+          addBotMsg(r.answer || '');
+        }
       }
     } catch (e) {
       setTyping(false);
@@ -689,7 +714,16 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
             <div className="cn">AgriLand AI</div>
             <div className="cst2"><span className="sdot"></span>Online · Agronomy specialist</div>
           </div>
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+          <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button
+              className="ib"
+              onClick={() => setChatLanguage(lang => lang === 'ar' ? 'en' : 'ar')}
+              title={chatLanguage === 'ar' ? 'Switch to English' : 'التحويل إلى العربية'}
+              aria-label="Toggle language"
+              style={{ width: 'auto', padding: '0 9px', fontSize: 13, fontWeight: 700 }}
+            >
+              {chatLanguage === 'ar' ? 'EN' : 'ع'}
+            </button>
             <button className="ib" onClick={clearChat} title="Clear" aria-label="Clear chat"><svg className="ic"><use href="#i-trash" /></svg></button>
           </div>
         </div>
