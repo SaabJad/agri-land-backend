@@ -463,6 +463,7 @@ def ensure_metadata(session: DiagnosisSession) -> None:
 
 
 def question_to_payload(question: Dict[str, Any], language: str) -> Dict[str, Any]:
+    language = normalize_language(language)  # guarantee normalized before any lookup
     if "question" in question:
         text = localize_node_question(question, language)
     else:
@@ -684,11 +685,13 @@ def localize_node_question(node: Dict[str, Any], language: str) -> str:
     english_question = node.get("question", "")
     arabic_question = node.get("question_ar")
 
-    if language == "arabic" and arabic_question:
+    # Normalize so "ar" and "arabic" both work — raw frontend codes arrive here sometimes
+    _lang = normalize_language(language)
+    if _lang == "arabic" and arabic_question:
         return arabic_question
-    if language == "both" and arabic_question:
+    if _lang == "both" and arabic_question:
         return f"{english_question}\n{arabic_question}"
-    return localize_question(english_question, language)
+    return localize_question(english_question, _lang)
 
 
 def normalize_language(language: Optional[str]) -> str:

@@ -110,15 +110,17 @@ QUESTION_TRANSLATIONS = {
 
 
 def localize_question(question: str, language: str) -> str:
-    if language == "english":
+    # Accept raw "ar"/"en" codes as well as normalized "arabic"/"english"
+    if language in ("english", "en"):
         return question
+    lookup = "arabic" if language == "ar" else language
 
     translation = QUESTION_TRANSLATIONS.get(question)
 
     if not translation:
         return question
 
-    return translation.get(language, question)
+    return translation.get(lookup, question)
 
 
 def localize_prompt(text: str, language: str) -> str:

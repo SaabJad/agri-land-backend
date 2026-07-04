@@ -18,7 +18,7 @@ from app.schemas.diagnosis import (
     DiagnosisVoiceTurnResponse,
     VoiceArtifactResponse,
 )
-from app.services.chatbot_service import advance_chat_session, initialize_chat_session
+from app.services.chatbot_service import advance_chat_session, initialize_chat_session, normalize_language
 from app.services.cache_service import invalidate_farm_context_cache
 from app.services.stage_plausibility import apply_stage_plausibility
 from app.services.voice_service import (
@@ -357,8 +357,9 @@ async def send_diagnosis_message(
     # now so advance_chat_session returns the next question in the newly chosen language.
     if message.language:
         _cs = session.metadata_json.get("chatbot_state") or {}
-        if _cs.get("language") != message.language:
-            _cs["language"] = message.language
+        _norm = normalize_language(message.language)
+        if _cs.get("language") != _norm:
+            _cs["language"] = _norm
             session.metadata_json["chatbot_state"] = _cs
             flag_modified(session, "metadata_json")
 

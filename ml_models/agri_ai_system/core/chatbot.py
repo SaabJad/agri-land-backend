@@ -43,10 +43,13 @@ def localize_node_question(node: dict, response_language: str) -> str:
     english_question = node.get("question", "")
     arabic_question = node.get("question_ar")
 
-    if response_language == "arabic" and arabic_question:
+    # Accept both "ar" and "arabic" so raw frontend codes never fall through to English
+    _is_arabic = response_language in ("arabic", "ar")
+    if _is_arabic and arabic_question:
         return arabic_question
 
-    if response_language == "both" and arabic_question:
+    _is_both = response_language == "both"
+    if _is_both and arabic_question:
         return f"{english_question}\n{arabic_question}"
 
     return localize_question(english_question, response_language)
