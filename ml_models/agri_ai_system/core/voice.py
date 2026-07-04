@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Optional, Tuple
@@ -183,6 +184,15 @@ class VoiceAssistant:
                 except Exception:
                     pass
 
+    def _clean_for_tts(self, text: str, use_arabic: bool) -> str:
+        # Strip option-hint parentheticals that appear at the end of questions, e.g.
+        # "(yes/no/unknown)" or "(نعم/لا/غير معروف)" — TTS reads them literally as
+        # "open paren yes slash no slash unknown close paren" which sounds terrible.
+        cleaned = re.sub(r"\s*\([^)]*\)\s*", " ", text).strip()
+        # Replace "/" with the spoken word for the language (TTS reads "/" as "slash").
+        cleaned = cleaned.replace("/", " أو " if use_arabic else " or ")
+        return cleaned.strip()
+
     def synthesize_speech_bytes(
         self,
         text: str,
@@ -192,6 +202,8 @@ class VoiceAssistant:
         use_arabic = normalized_hint == "arabic" or (
             normalized_hint == "auto" and self._contains_arabic(text)
         )
+
+        text = self._clean_for_tts(text, use_arabic)
 
         temp_path = None
         mime_type = "audio/mpeg"

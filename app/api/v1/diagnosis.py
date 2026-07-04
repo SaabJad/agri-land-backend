@@ -353,6 +353,15 @@ async def send_diagnosis_message(
             detail="This session does not have an active chatbot flow. Start a new diagnosis with a clearer valid image.",
         )
 
+    # If the request provides a language that differs from the stored session language, update it
+    # now so advance_chat_session returns the next question in the newly chosen language.
+    if message.language:
+        _cs = session.metadata_json.get("chatbot_state") or {}
+        if _cs.get("language") != message.language:
+            _cs["language"] = message.language
+            session.metadata_json["chatbot_state"] = _cs
+            flag_modified(session, "metadata_json")
+
     user_db_message = DiagnosisMessage(
         session_id=session_id,
         role=MessageRole.USER,
