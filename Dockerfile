@@ -37,10 +37,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2
 RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir ultralytics pillow "numpy<2" pyyaml
 
-# Voice transcription (speech-to-text for voice input). faster-whisper is tried first (better
-# accuracy, fully offline); SpeechRecognition + Google's free recognizer is the fallback if
-# faster-whisper's model download/init fails at runtime. See ml_models/agri_ai_system/core/voice.py.
-RUN pip install --no-cache-dir faster-whisper SpeechRecognition
+# Voice transcription — uses SpeechRecognition + Google's free recognizer (HTTP-based, no local
+# model, no RAM overhead). faster-whisper was removed: loading its PyTorch model on top of the
+# already-resident YOLO/ultralytics weights caused consistent OOM crashes on Railway's container.
+# The browser's built-in Speech Recognition (used for live captions) handles Arabic/Lebanese
+# better than Whisper-tiny anyway and is the primary transcription path on the frontend.
+RUN pip install --no-cache-dir SpeechRecognition
 
 # Growth-stage tabular model (rf_v4.pkl is the only one actually loaded — xgboost is not
 # installed since nothing in the code loads xgb_v4.pkl). Pure-Python/wheel packages, no CUDA or

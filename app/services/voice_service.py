@@ -39,7 +39,8 @@ def voice_language_to_transcription_hint(voice_language: VoiceLanguage | str | N
 
 def _missing_transcription_dependencies() -> list[str]:
     missing = []
-    for module_name in ("faster_whisper", "speech_recognition"):
+    # speech_recognition is the required backend; faster_whisper is optional/removed
+    for module_name in ("speech_recognition",):
         try:
             importlib.import_module(module_name)
         except Exception:
@@ -51,9 +52,9 @@ def validate_transcription_setup() -> Optional[str]:
     missing = _missing_transcription_dependencies()
     if missing:
         return (
-            "Voice transcription dependencies are missing: "
+            "Voice transcription dependency missing: "
             + ", ".join(missing)
-            + ". Install at least 'faster-whisper' or 'SpeechRecognition'."
+            + ". Install 'SpeechRecognition'."
         )
     return None
 
