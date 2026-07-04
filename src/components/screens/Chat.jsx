@@ -255,12 +255,14 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
 
     let answer = '';
     let suggestedActions = [];
+    let introAudioUrl = null;
 
     const language = chatLanguage || 'en';
+    const wantsAudio = responseMode !== 'text';
 
     if (plotId) {
       try {
-        const ds = await Diagnosis.start({ plotId, imageFile, diagnosisType, language });
+        const ds = await Diagnosis.start({ plotId, imageFile, diagnosisType, language, includeAudio: wantsAudio });
         diagSessionRef.current = { sessionId: ds.id, plotId, phase: ds.metadata_json?.chatbot_state?.phase || 'questionnaire' };
         const pendingQuestion = ds.metadata_json?.chatbot_state?.pending_question;
         // The backend seeds 2-3 separate AI messages here (detection/diagnosis intro, optional
@@ -274,6 +276,10 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
             ? `تم تحليل الصورة — التوقع الأولي: **${ds.initial_prediction}** (بثقة ${Math.round((ds.initial_confidence || 0) * 100)}%).\n\n${pending}`
             : `Leaf analysed — initial prediction: **${ds.initial_prediction}** (${Math.round((ds.initial_confidence || 0) * 100)}% confidence).\n\n${pending}`;
         suggestedActions = choicesForPendingQuestion(pendingQuestion, language);
+        // Use backend-synthesized audio so Q1 and Q2+ use the exact same TTS path,
+        // eliminating the async race where a separate /text-to-speech call returns
+        // late and overwrites Q2's audio.
+        introAudioUrl = ds.ai_audio?.audioUrl || null;
       } catch (_) {
         const r = await AI.chatImage({ userId, message: txt || 'Analyze this plant', imageFile, farmId, plotId, diagnosisType, language });
         answer = r.answer || r.message || '';
@@ -286,7 +292,7 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
       answer = r.answer || r.message || '';
     }
 
-    return { answer, suggestedActions };
+    return { answer, suggestedActions, introAudioUrl };
   }
 
   /* Fires once the farmer picks "Disease / Symptom" or "Insect / Pest" for a pending photo.
@@ -319,9 +325,17 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
   async function finishImageDiagnosis(file, diagnosisType, txt, plotId, plotName) {
     setTyping(true);
     try {
-      const { answer, suggestedActions } = await runImageDiagnosis(file, diagnosisType, txt, plotId);
+      const { answer, suggestedActions, introAudioUrl } = await runImageDiagnosis(file, diagnosisType, txt, plotId);
       setTyping(false);
-      addBotMsgWithVoice(answer, suggestedActions);
+      if (introAudioUrl) {
+        // Backend already synthesized audio using the same path as Q2+ replies — use it
+        // directly so Q1 and Q2 are guaranteed to use the same voice engine, with no
+        // async race from a separate /text-to-speech call returning late.
+        addBotMsg(answer, suggestedActions, introAudioUrl);
+        setAiAudioUrl(introAudioUrl);
+      } else {
+        addBotMsgWithVoice(answer, suggestedActions);
+      }
       // Log the diagnosis to the activity history so it shows on the Dashboard
       if (Session.farmId) {
         logActivity(Session.farmId, {

@@ -365,15 +365,19 @@ export const Diagnosis = {
   _activeSessions: {}, // plotId → sessionId
 
   /** POST /plots/{plotId}/diagnosis — start with leaf image */
-  async start({ plotId, imageFile, diagnosisType = 'symptom', language = 'en' }) {
+  async start({ plotId, imageFile, diagnosisType = 'symptom', language = 'en', includeAudio = false }) {
     const form = new FormData();
     form.append('image', imageFile);
     form.append('diagnosis_type', diagnosisType);
     form.append('language', language);
+    form.append('include_ai_audio', String(includeAudio));
 
     const res = await fetch(API_BASE + `/plots/${plotId}/diagnosis`, { method: 'POST', body: form });
     if (!res.ok) throw new Error(await multipartErrorMessage(res, 'Diagnosis start error'));
     const data = await res.json();
+    if (data.ai_audio?.base64_audio) {
+      data.ai_audio.audioUrl = `data:${data.ai_audio.mime_type};base64,${data.ai_audio.base64_audio}`;
+    }
     Diagnosis._activeSessions[plotId] = data.id;
     return data;
   },
