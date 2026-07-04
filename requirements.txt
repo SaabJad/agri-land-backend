@@ -21,14 +21,14 @@ email-validator==2.1.0
 # Environment
 python-dotenv==1.0.0
 
-# Excel parsing 
+# Excel parsing
 pandas==2.1.4
 openpyxl==3.1.2
 
-# HTTP Client 
+# HTTP Client
 httpx==0.26.0
 
-# Redis 
+# Redis
 redis==5.0.1
 
 # ML libraries are in requirements-ml.txt
@@ -51,20 +51,20 @@ pytest-asyncio==0.23.3
 black==23.12.1
 flake8==7.0.0
 
-# Azure Speech 
+# Azure Speech
 # azure-cognitiveservices-speech==1.34.0
 
-# ML 
+# ML
 # scikit-learn==1.4.0
 # xgboost==2.0.3
 # shap==0.44.0
 # joblib==1.3.2
 
 # LLM Providers
-# app/services/llm_provider.py imports `from google import genai` (the newer unified SDK,
-# package name "google-genai") — not google-generativeai, which exposes a different
-# `google.generativeai` namespace and isn't imported anywhere in this codebase.
 google-genai
 
 # Text-to-Speech (required by POST /ai/chat/voice/audio/speak)
-gTTS>=2.5.0resend
+gTTS>=2.5.0
+
+# Email
+sendgrid

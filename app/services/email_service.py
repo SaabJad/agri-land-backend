@@ -1,7 +1,5 @@
 import random
 import logging
-from sendgrid import SendGridAPIClient
-from sendgrid.helpers.mail import Mail
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -59,6 +57,8 @@ def send_verification_email(to_email: str, full_name: str, code: str) -> bool:
         return False
 
     try:
+        from sendgrid import SendGridAPIClient
+        from sendgrid.helpers.mail import Mail
         message = Mail(
             from_email=settings.SENDGRID_FROM_EMAIL,
             to_emails=to_email,
