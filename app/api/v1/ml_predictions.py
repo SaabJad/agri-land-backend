@@ -20,14 +20,10 @@ from app.services.agronomy_features import (
     parse_planting_date,
     soil_moisture_pct,
 )
-from app.services.ai_computation import _fallback_stage_from_days
-from ml_models.serving.growth_stage_predictor import STAGE_NAMES, get_growth_stage_predictor, to_stage_code
 
 import random
 
 router = APIRouter(prefix="/ml", tags=["ML Predictions"])
-
-STAGE_INDEX_BY_NAME = {name: idx for idx, name in STAGE_NAMES.items()}
 
 
 class GrowthStagePreviewRequest(BaseModel):
@@ -48,6 +44,10 @@ async def preview_growth_stage(request: GrowthStagePreviewRequest):
     Real preview: fetches live NASA POWER weather, computes real GDD, runs the real growth-stage
     model — but performs no database access at all, so it works before a farm/plot exists.
     """
+    from app.services.ai_computation import _fallback_stage_from_days
+    from ml_models.serving.growth_stage_predictor import STAGE_NAMES, get_growth_stage_predictor, to_stage_code
+    STAGE_INDEX_BY_NAME = {name: idx for idx, name in STAGE_NAMES.items()}
+
     planting_date = parse_planting_date(request.planting_date)
 
     days_since_planting = 0

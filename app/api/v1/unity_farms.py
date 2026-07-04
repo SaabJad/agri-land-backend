@@ -9,7 +9,6 @@ from app.core.database import get_db
 from app.models import Farm, Plot, User
 from app.schemas.unity import FarmCreateRequest, PlotSchema, WeatherSimulationRequest
 from app.services.agronomy_features import project_multi_day_weather
-from app.services.ai_computation import compute_plot_ai_data
 from app.services.cache_service import invalidate_farm_context_cache
 from app.services.farm_identifier_service import ensure_farm_identifier
 from app.services.unity_payload_service import (
@@ -103,6 +102,7 @@ async def create_unity_farm(
 
     # 3. Trigger AI Computation in Background for each Plot
     for p_data in plot_response_data:
+        from app.services.ai_computation import compute_plot_ai_data
         background_tasks.add_task(compute_plot_ai_data, p_data["id"])
 
     # 4. Return Unity-ready response
@@ -205,6 +205,7 @@ async def add_unity_plot(
     await db.commit()
     await invalidate_farm_context_cache(user_id=user_id, farm_id=farm.id)
 
+    from app.services.ai_computation import compute_plot_ai_data
     background_tasks.add_task(compute_plot_ai_data, plot_id)
 
     return {
@@ -357,6 +358,7 @@ async def simulate_farm_weather(
     # must be awaited (not a BackgroundTasks fire-and-forget like plot creation uses) - the
     # response needs the freshly recomputed numbers, not a fire-and-forget commitment to update
     # them eventually.
+    from app.services.ai_computation import compute_plot_ai_data
     for plot_id in plot_ids:
         await compute_plot_ai_data(plot_id)
 
