@@ -277,7 +277,9 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
       } catch (_) {
         const r = await AI.chatImage({ userId, message: txt || 'Analyze this plant', imageFile, farmId, plotId, diagnosisType, language });
         answer = r.answer || r.message || '';
-        if (r.requires_image) answer += '\n\nPlease upload a clearer photo for better analysis.';
+        if (r.requires_image) answer += language === 'ar'
+          ? '\n\n📸 يُرجى رفع صورة أوضح للحصول على تشخيص أدق.'
+          : '\n\n📸 Please upload a clearer photo for better analysis.';
       }
     } else {
       const r = await AI.chatImage({ userId, message: txt || 'Analyze this plant', imageFile, farmId, plotId, diagnosisType, language });
