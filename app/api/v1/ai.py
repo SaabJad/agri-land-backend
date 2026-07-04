@@ -322,20 +322,44 @@ async def text_to_speech(
     text: str = Form(...),
     language: VoiceLanguage = Form(default=VoiceLanguage.EN),
 ):
-    try:
-        from gtts import gTTS
-    except ImportError:
-        raise HTTPException(
-            status_code=503,
-            detail="Text-to-speech is unavailable: gTTS is not installed.",
-        )
-
     clean_text = strip_markdown(text)
-    gtts_lang = _GTTS_LANG_MAP.get(language, "en")
-    audio_buffer = io.BytesIO()
-    tts = gTTS(text=clean_text, lang=gtts_lang)
-    tts.write_to_fp(audio_buffer)
-    audio_buffer.seek(0)
+    edge_tts_voice = _EDGE_TTS_VOICE_MAP.get(language, "en-US-JennyNeural")
+
+    audio_buffer = None
+    temp_path = None
+
+    # Try edge-tts first (same neural voice as diagnosis replies for consistency)
+    try:
+        import edge_tts
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tmp:
+            temp_path = tmp.name
+        await edge_tts.Communicate(text=clean_text, voice=edge_tts_voice).save(temp_path)
+        with open(temp_path, "rb") as f:
+            audio_buffer = io.BytesIO(f.read())
+        audio_buffer.seek(0)
+    except Exception as e:
+        logger.warning(f"edge-tts failed in text-to-speech, falling back to gTTS: {e}")
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+            except Exception:
+                pass
+
+    # Fallback to gTTS if edge-tts is unavailable or failed
+    if audio_buffer is None:
+        try:
+            from gtts import gTTS
+        except ImportError:
+            raise HTTPException(
+                status_code=503,
+                detail="Text-to-speech is unavailable: neither edge-tts nor gTTS is installed.",
+            )
+        gtts_lang = _GTTS_LANG_MAP.get(language, "en")
+        audio_buffer = io.BytesIO()
+        tts = gTTS(text=clean_text, lang=gtts_lang)
+        tts.write_to_fp(audio_buffer)
+        audio_buffer.seek(0)
 
     return StreamingResponse(audio_buffer, media_type="audio/mpeg")
 
