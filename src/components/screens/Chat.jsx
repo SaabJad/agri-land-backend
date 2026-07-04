@@ -714,16 +714,7 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
             <div className="cn">AgriLand AI</div>
             <div className="cst2"><span className="sdot"></span>Online · Agronomy specialist</div>
           </div>
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button
-              className="ib"
-              onClick={() => setChatLanguage(lang => lang === 'ar' ? 'en' : 'ar')}
-              title={chatLanguage === 'ar' ? 'Switch to English' : 'التحويل إلى العربية'}
-              aria-label="Toggle language"
-              style={{ width: 'auto', padding: '0 9px', fontSize: 13, fontWeight: 700 }}
-            >
-              {chatLanguage === 'ar' ? 'EN' : 'ع'}
-            </button>
+          <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
             <button className="ib" onClick={clearChat} title="Clear" aria-label="Clear chat"><svg className="ic"><use href="#i-trash" /></svg></button>
           </div>
         </div>
