@@ -67,4 +67,4 @@ flake8==7.0.0
 google-genai
 
 # Text-to-Speech (required by POST /ai/chat/voice/audio/speak)
-gTTS>=2.5.0
+gTTS>=2.5.0resend

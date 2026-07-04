@@ -1,8 +1,6 @@
-import smtplib
 import random
 import logging
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
+import resend
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -55,37 +53,20 @@ def _build_html(full_name: str, code: str) -> str:
 
 
 def send_verification_email(to_email: str, full_name: str, code: str) -> bool:
-    """
-    Send the OTP to `to_email`. Returns True on success.
-    If SMTP is not configured, logs the code at WARNING level (dev fallback).
-    """
-    if not settings.SMTP_USER or not settings.SMTP_PASSWORD:
-        logger.warning(
-            f"[EMAIL] SMTP not configured — verification code for {to_email}: {code}"
-        )
+    if not settings.RESEND_API_KEY:
+        logger.warning(f"[EMAIL] RESEND_API_KEY not set — OTP for {to_email}: {code}")
         return False
 
     try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = f"{code} is your AgriLand verification code"
-        msg["From"] = f"AgriLand <{settings.SMTP_USER}>"
-        msg["To"] = to_email
-
-        msg.attach(MIMEText(
-            f"Hi {full_name},\n\nYour AgriLand verification code is: {code}\n\nIt expires in 15 minutes.",
-            "plain"
-        ))
-        msg.attach(MIMEText(_build_html(full_name, code), "html"))
-
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as server:
-            server.ehlo()
-            server.starttls()
-            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            server.sendmail(settings.SMTP_USER, to_email, msg.as_string())
-
+        resend.api_key = settings.RESEND_API_KEY
+        resend.Emails.send({
+            "from": "AgriLand <onboarding@resend.dev>",
+            "to": [to_email],
+            "subject": f"{code} is your AgriLand verification code",
+            "html": _build_html(full_name, code),
+        })
         logger.info(f"[EMAIL] Verification email sent to {to_email}")
         return True
-
     except Exception as exc:
         logger.error(f"[EMAIL] Failed to send to {to_email}: {exc}")
         return False
