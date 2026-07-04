@@ -73,11 +73,35 @@ export const Users = {
     });
   },
 
-  /** POST /users/auth/google — sign in or register with a Google ID token */
-  async googleAuth(token) {
-    return apiJSON('/users/auth/google', {
+  /** POST /users/auth/google/check — verify token, returns { is_new, email, full_name }. No DB write. */
+  async googleCheck(token) {
+    return apiJSON('/users/auth/google/check', {
       method: 'POST',
       body: JSON.stringify({ token }),
+    });
+  },
+
+  /** POST /users/auth/google/complete — create account (new) or sign in (returning). */
+  async googleComplete(token, password = null) {
+    return apiJSON('/users/auth/google/complete', {
+      method: 'POST',
+      body: JSON.stringify({ token, password }),
+    });
+  },
+
+  /** POST /users/auth/verify-email — submit the 6-digit OTP */
+  async verifyEmail(email, code) {
+    return apiJSON('/users/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
+    });
+  },
+
+  /** POST /users/auth/resend-verification — resend the OTP */
+  async resendVerification(email) {
+    return apiJSON('/users/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
     });
   },
 
