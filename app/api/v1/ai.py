@@ -24,7 +24,7 @@ from app.schemas.ai import (
 from app.services.ai_context_service import AIContextError
 from app.services.ai_router_service import handle_farm_chat_request
 from app.services.assistant_service import handle_assistant_chat_request
-from app.services.voice_service import transcribe_audio_bytes, voice_language_to_transcription_hint
+from app.services.voice_service import transcribe_audio_bytes, voice_language_to_transcription_hint, synthesize_text_to_bytes
 
 router = APIRouter(prefix="/ai", tags=["AI"])
 logger = logging.getLogger(__name__)
@@ -322,46 +322,24 @@ async def text_to_speech(
     text: str = Form(...),
     language: VoiceLanguage = Form(default=VoiceLanguage.EN),
 ):
+    """Synthesize text to speech using the same VoiceAssistant path as diagnosis reply audio,
+    so Q1 (intro + first question) and Q2+ (subsequent questions) are produced by the
+    identical voice engine and model — no more two-voice mismatch."""
     clean_text = strip_markdown(text)
-    edge_tts_voice = _EDGE_TTS_VOICE_MAP.get(language, "en-US-JennyNeural")
+    language_hint = language.value  # "ar" | "en" | "leb"
 
-    audio_buffer = None
-    temp_path = None
-
-    # Try edge-tts first (same neural voice as diagnosis replies for consistency)
+    loop = asyncio.get_running_loop()
     try:
-        import edge_tts
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tmp:
-            temp_path = tmp.name
-        await edge_tts.Communicate(text=clean_text, voice=edge_tts_voice).save(temp_path)
-        with open(temp_path, "rb") as f:
-            audio_buffer = io.BytesIO(f.read())
-        audio_buffer.seek(0)
-    except Exception as e:
-        logger.warning(f"edge-tts failed in text-to-speech, falling back to gTTS: {e}")
-    finally:
-        if temp_path and os.path.exists(temp_path):
-            try:
-                os.remove(temp_path)
-            except Exception:
-                pass
+        audio_bytes, mime_type, _filename = await loop.run_in_executor(
+            None,
+            synthesize_text_to_bytes,
+            clean_text,
+            language_hint,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=f"Speech synthesis failed: {exc}")
 
-    # Fallback to gTTS if edge-tts is unavailable or failed
-    if audio_buffer is None:
-        try:
-            from gtts import gTTS
-        except ImportError:
-            raise HTTPException(
-                status_code=503,
-                detail="Text-to-speech is unavailable: neither edge-tts nor gTTS is installed.",
-            )
-        gtts_lang = _GTTS_LANG_MAP.get(language, "en")
-        audio_buffer = io.BytesIO()
-        tts = gTTS(text=clean_text, lang=gtts_lang)
-        tts.write_to_fp(audio_buffer)
-        audio_buffer.seek(0)
-
-    return StreamingResponse(audio_buffer, media_type="audio/mpeg")
+    return StreamingResponse(io.BytesIO(audio_bytes), media_type=mime_type)
 
 
 # ---------------------------------------------------------------------------
