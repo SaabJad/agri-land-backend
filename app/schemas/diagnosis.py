@@ -46,6 +46,7 @@ class DiagnosisSessionResponse(DiagnosisSessionBase):
     created_at: datetime
     updated_at: Optional[datetime]
     messages: List[DiagnosisMessageResponse] = []
+    ai_audio: Optional["VoiceArtifactResponse"] = None
 
     class Config:
         from_attributes = True

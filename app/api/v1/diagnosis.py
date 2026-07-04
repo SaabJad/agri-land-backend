@@ -185,12 +185,15 @@ async def create_diagnosis_session(
     image: UploadFile = File(...),
     diagnosis_type: str = Form(default="symptom"),
     language: Optional[str] = Form(default="en"),
+    include_ai_audio: bool = Form(default=False),
     db: AsyncSession = Depends(get_db),
 ):
     """
     Upload a plant image to start a diagnosis session.
     Runs corn detection, classification, then seeds the chatbot with
     the first AI messages and first pending question.
+    Pass include_ai_audio=true to receive synthesized audio for the intro
+    messages in the response (same TTS path as subsequent diagnosis replies).
     """
     result = await db.execute(
         select(Plot).options(selectinload(Plot.farm)).where(Plot.id == plot_id)
@@ -315,7 +318,34 @@ async def create_diagnosis_session(
         .options(selectinload(DiagnosisSession.messages))
         .where(DiagnosisSession.id == session.id)
     )
-    return result.scalar_one()
+    loaded = result.scalar_one()
+
+    # Synthesize intro audio using the same VoiceAssistant path as subsequent diagnosis
+    # replies — this eliminates the async race condition where the frontend's separate
+    # /text-to-speech call returns late and plays after Q2's backend audio.
+    ai_audio = None
+    if include_ai_audio and ai_messages:
+        combined_text = "\n\n".join(ai_messages)
+        effective_lang = normalize_language(language or "en")
+        lang_hint = "ar" if effective_lang == "arabic" else "en"
+        try:
+            audio_b64, mime_type, filename = await _synthesize_voice_artifact_base64(
+                text=combined_text,
+                language_hint=lang_hint,
+            )
+            ai_audio = VoiceArtifactResponse(
+                filename=filename,
+                mime_type=mime_type,
+                base64_audio=audio_b64,
+            )
+        except RuntimeError:
+            pass  # TTS failure is non-fatal; frontend shows text fallback
+
+    from app.schemas.diagnosis import DiagnosisSessionResponse as _DSR
+    response = _DSR.model_validate(loaded)
+    if ai_audio is not None:
+        response.ai_audio = ai_audio
+    return response
 
 
 @router.post(
