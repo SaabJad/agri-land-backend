@@ -259,7 +259,14 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
     // question graph. diagSessionRef is intentionally NOT set here so every follow-up
     // message continues through AI.chat (also Gemini), giving a consistent single-model
     // experience throughout the entire conversation.
-    const r = await AI.chatImage({ userId, message: txt || 'Analyze this plant', imageFile, farmId, plotId, diagnosisType, language });
+    // The message must contain an English keyword that triggers the backend intent gate
+    // (e.g. "diagnose", "image") regardless of UI language, because intent detection runs
+    // on English keywords. If the user typed something, append the trigger to be safe.
+    const baseMsg = diagnosisType === 'insect'
+      ? 'diagnose insect damage in this plant image'
+      : 'diagnose disease symptoms in this plant image';
+    const userMsg = txt ? `${txt} — ${baseMsg}` : baseMsg;
+    const r = await AI.chatImage({ userId, message: userMsg, imageFile, farmId, plotId, diagnosisType, language });
     let answer = r.answer || r.message || '';
     if (r.requires_image) answer += language === 'ar'
       ? '\n\n📸 يُرجى رفع صورة أوضح للحصول على تشخيص أدق.'
