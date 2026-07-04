@@ -86,7 +86,11 @@ class VoiceAssistant:
             with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as temp_audio:
                 temp_path = temp_audio.name
 
-            asyncio.run(self._create_tts_audio(text, temp_path, voice))
+            loop = asyncio.new_event_loop()
+            try:
+                loop.run_until_complete(self._create_tts_audio(text, temp_path, voice))
+            finally:
+                loop.close()
             self._play_audio(temp_path)
         except Exception as exc:
             print(f"[VOICE ERROR] edge-tts playback failed: {exc}")
@@ -199,7 +203,16 @@ class VoiceAssistant:
                 temp_path = temp_audio.name
 
             try:
-                asyncio.run(self._create_tts_audio(text, temp_path, voice))
+                # asyncio.run() creates a new event loop in the current thread.
+                # This is called from a thread-pool executor (via run_in_executor),
+                # so the thread has no running loop — asyncio.run() is safe here.
+                # Using a new loop explicitly avoids the "loop already running" error
+                # that would occur if this were mistakenly called from an async context.
+                loop = asyncio.new_event_loop()
+                try:
+                    loop.run_until_complete(self._create_tts_audio(text, temp_path, voice))
+                finally:
+                    loop.close()
             except Exception:
                 if use_arabic or self.tts_engine is None:
                     raise

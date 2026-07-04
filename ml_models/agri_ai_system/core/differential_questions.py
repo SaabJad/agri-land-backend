@@ -7,6 +7,7 @@ TOP2_DIFFERENTIAL_QUESTIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
             {
                 "id": "rust_vs_gls_1",
                 "question": "Do you see small rust-colored raised pustules on the leaves? (yes/no/unknown)",
+                "question_ar": "هل ترى بثرات صغيرة مرتفعة بلون الصدأ على الأوراق؟ (نعم/لا/غير معروف)",
                 "answer_type": "choice",
                 "store_as": "dq_rust_pustules",
                 "effects": {
@@ -17,6 +18,7 @@ TOP2_DIFFERENTIAL_QUESTIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
             {
                 "id": "rust_vs_gls_2",
                 "question": "Do the lesions look rectangular and limited by leaf veins? (yes/no/unknown)",
+                "question_ar": "هل تبدو الآفات مستطيلة ومحدودة بعروق الورقة؟ (نعم/لا/غير معروف)",
                 "answer_type": "choice",
                 "store_as": "dq_rectangular_lesions",
                 "effects": {
@@ -30,6 +32,7 @@ TOP2_DIFFERENTIAL_QUESTIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
             {
                 "id": "gls_vs_nlb_1",
                 "question": "Do the lesions look rectangular and limited by leaf veins? (yes/no/unknown)",
+                "question_ar": "هل تبدو الآفات مستطيلة ومحدودة بعروق الورقة؟ (نعم/لا/غير معروف)",
                 "answer_type": "choice",
                 "store_as": "dq_rectangular_lesions",
                 "effects": {
@@ -40,6 +43,7 @@ TOP2_DIFFERENTIAL_QUESTIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
             {
                 "id": "gls_vs_nlb_2",
                 "question": "Do you see long cigar-shaped gray or tan lesions? (yes/no/unknown)",
+                "question_ar": "هل ترى آفات طويلة بشكل السيجار بلون رمادي أو بني؟ (نعم/لا/غير معروف)",
                 "answer_type": "choice",
                 "store_as": "dq_cigar_lesions",
                 "effects": {
@@ -53,6 +57,7 @@ TOP2_DIFFERENTIAL_QUESTIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
             {
                 "id": "rust_vs_blight_1",
                 "question": "Do you see many small rust-colored raised spots rather than large dead patches? (yes/no/unknown)",
+                "question_ar": "هل ترى بقعًا صغيرة كثيرة مرتفعة بلون الصدأ بدلاً من بقع كبيرة ميتة؟ (نعم/لا/غير معروف)",
                 "answer_type": "choice",
                 "store_as": "dq_rust_vs_blight_pattern",
                 "effects": {
@@ -66,6 +71,7 @@ TOP2_DIFFERENTIAL_QUESTIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
             {
                 "id": "p_vs_k_1",
                 "question": "Do you see purple or reddish discoloration, especially on older leaves? (yes/no/unknown)",
+                "question_ar": "هل ترى تلوّنًا أرجوانيًا أو أحمر، خاصةً على الأوراق القديمة؟ (نعم/لا/غير معروف)",
                 "answer_type": "choice",
                 "store_as": "dq_purple_reddish",
                 "effects": {
@@ -76,6 +82,7 @@ TOP2_DIFFERENTIAL_QUESTIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
             {
                 "id": "p_vs_k_2",
                 "question": "Do leaf edges look yellowed or scorched first? (yes/no/unknown)",
+                "question_ar": "هل تبدو حواف الأوراق صفراء أو محروقة في البداية؟ (نعم/لا/غير معروف)",
                 "answer_type": "choice",
                 "store_as": "dq_leaf_edge_burn",
                 "effects": {
@@ -91,6 +98,7 @@ TOP2_DIFFERENTIAL_QUESTIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
             {
                 "id": "armyworm_vs_cornworm_1",
                 "question": "Is the damage concentrated in the whorl or young central leaves? (yes/no/unknown)",
+                "question_ar": "هل يتركز الضرر في قلب النبات أو في الأوراق المركزية الصغيرة؟ (نعم/لا/غير معروف)",
                 "answer_type": "choice",
                 "store_as": "dq_whorl_damage",
                 "effects": {
@@ -101,6 +109,7 @@ TOP2_DIFFERENTIAL_QUESTIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
             {
                 "id": "armyworm_vs_cornworm_2",
                 "question": "Is the main damage around ears, silks, or kernels? (yes/no/unknown)",
+                "question_ar": "هل يتمركز الضرر الرئيسي حول الكيزان أو الأوبار أو الحبوب؟ (نعم/لا/غير معروف)",
                 "answer_type": "choice",
                 "store_as": "dq_ear_damage",
                 "effects": {
@@ -114,6 +123,7 @@ TOP2_DIFFERENTIAL_QUESTIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
             {
                 "id": "aphids_vs_ants_1",
                 "question": "Do you see clusters of small soft-bodied insects on leaves or stems? (yes/no/unknown)",
+                "question_ar": "هل ترى مجموعات من الحشرات الصغيرة اللينة على الأوراق أو السيقان؟ (نعم/لا/غير معروف)",
                 "answer_type": "choice",
                 "store_as": "dq_soft_bodied_colonies",
                 "effects": {
@@ -124,6 +134,7 @@ TOP2_DIFFERENTIAL_QUESTIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
             {
                 "id": "aphids_vs_ants_2",
                 "question": "Do you notice sticky residue or honeydew on the leaves? (yes/no/unknown)",
+                "question_ar": "هل تلاحظ رواسب لزجة أو ندوة عسل على الأوراق؟ (نعم/لا/غير معروف)",
                 "answer_type": "choice",
                 "store_as": "dq_honeydew",
                 "effects": {
@@ -137,6 +148,7 @@ TOP2_DIFFERENTIAL_QUESTIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
             {
                 "id": "slug_vs_snail_1",
                 "question": "Did you see shells near the plants? (yes/no/unknown)",
+                "question_ar": "هل رأيت قواقع بالقرب من النباتات؟ (نعم/لا/غير معروف)",
                 "answer_type": "choice",
                 "store_as": "dq_shells",
                 "effects": {
@@ -147,6 +159,7 @@ TOP2_DIFFERENTIAL_QUESTIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
             {
                 "id": "slug_vs_snail_2",
                 "question": "Did you see slime trails or moist feeding damage? (yes/no/unknown)",
+                "question_ar": "هل رأيت آثار مخاط أو ضرر تغذية رطب؟ (نعم/لا/غير معروف)",
                 "answer_type": "choice",
                 "store_as": "dq_slime_trails",
                 "effects": {
