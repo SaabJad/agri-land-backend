@@ -1,5 +1,6 @@
 import random
 import logging
+import asyncio
 import httpx
 from app.core.config import settings
 
@@ -34,7 +35,7 @@ def _build_html(full_name: str, code: str) -> str:
 </html>"""
 
 
-def send_verification_email(to_email: str, full_name: str, code: str) -> bool:
+async def send_verification_email(to_email: str, full_name: str, code: str) -> bool:
     if not settings.SENDGRID_API_KEY or not settings.SENDGRID_FROM_EMAIL:
         logger.warning(f"[EMAIL] SendGrid not configured — OTP for {to_email}: {code}")
         return False
@@ -50,15 +51,15 @@ def send_verification_email(to_email: str, full_name: str, code: str) -> bool:
     }
 
     try:
-        response = httpx.post(
-            "https://api.sendgrid.com/v3/mail/send",
-            headers={
-                "Authorization": f"Bearer {settings.SENDGRID_API_KEY}",
-                "Content-Type": "application/json",
-            },
-            json=payload,
-            timeout=10,
-        )
+        async with httpx.AsyncClient(timeout=10) as client:
+            response = await client.post(
+                "https://api.sendgrid.com/v3/mail/send",
+                headers={
+                    "Authorization": f"Bearer {settings.SENDGRID_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+            )
         if response.status_code == 202:
             logger.info(f"[EMAIL] Sent to {to_email}")
             return True

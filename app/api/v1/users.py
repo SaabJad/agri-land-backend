@@ -209,7 +209,7 @@ async def _send_otp(email: str, full_name: str, db: AsyncSession) -> str:
     db.add(EmailVerification(email=email, code=code, expires_at=expires))
     await db.commit()
 
-    send_verification_email(email, full_name, code)
+    await send_verification_email(email, full_name, code)
     return code
 
 
