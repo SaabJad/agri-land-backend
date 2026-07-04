@@ -376,7 +376,9 @@ async def handle_assistant_chat_request(
     # Image diagnosis tool path
     # -------------------------------------------------------------------
     tool_result: Optional[ToolResult] = None
-    if image_bytes is not None and intent in {"plant_problem", "image_diagnosis_request"}:
+    if image_bytes is not None:
+        # Run the ML diagnosis tool whenever an image is provided — don't gate on intent
+        # keyword matching. The user explicitly uploaded a photo; that is intent enough.
         plot_id_str = str(request.plot_id) if request.plot_id is not None else "unknown"
         tool_result = run_image_diagnosis_tool(
             image_bytes=image_bytes,

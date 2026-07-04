@@ -28,7 +28,7 @@ _REGISTRY: List[Dict[str, Any]] = [
         "name": "image_diagnosis",
         "description": (
             "Analyze a plant photo to detect diseases or insect damage. "
-            "The farmer must upload an image via POST /api/v1/ai/chat/image."
+            "Runs automatically when the farmer uploads an image — results are provided in a [System note]."
         ),
         "parameters": {
             "image": "The uploaded plant image file (JPEG / PNG).",
