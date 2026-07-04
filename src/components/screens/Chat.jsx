@@ -291,15 +291,14 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
     if (!pending) return;
     setPendingDiagnosisImage(null);
 
-    if ((plots || []).length > 1) {
+    if ((plots || []).length >= 1) {
       setPendingPlotChoice({ file: pending.file, txt: pending.txt, diagnosisType: type });
       addPlotChoiceMsg();
       return;
     }
 
-    const onlyPlot = (plots || [])[0];
-    const onlyPlotId = onlyPlot?.dbPlotId ?? (Session.plotIds[0] || null);
-    await finishImageDiagnosis(pending.file, type, pending.txt, onlyPlotId, onlyPlot?.name);
+    // No plots configured yet — run analysis without a plot link
+    await finishImageDiagnosis(pending.file, type, pending.txt, Session.plotIds[0] || null, null);
   }
 
   /* Fires once the farmer picks which plot a photo's problem belongs to. */
@@ -328,7 +327,11 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
     } catch (e) {
       setTyping(false);
       console.error('[Chat API]', e);
-      addBotMsg(`Sorry, I couldn't reach the server right now. (${e.message})\n\nThe backend may be temporarily down — please try again shortly.`, ['Try again']);
+      const isNet = e.message === 'Failed to fetch' || e.message?.includes('NetworkError') || e.message?.includes('fetch');
+      addBotMsg(chatLanguage === 'ar'
+        ? (isNet ? 'تعذّر الوصول إلى الخادم. يُرجى المحاولة مرة أخرى.' : `تعذّر تحليل الصورة: ${e.message}`)
+        : `Sorry, I couldn't reach the server right now. Please try again shortly.`,
+        ['Try again']);
     }
   }
 
@@ -416,7 +419,11 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
     } catch (e) {
       setTyping(false);
       console.error('[Chat API]', e);
-      addBotMsg(`Sorry, I couldn't reach the server right now. (${e.message})\n\nThe backend may be temporarily down — please try again shortly.`, ['Try again', 'Check weather', 'Irrigation advice']);
+      const isNet = e.message === 'Failed to fetch' || e.message?.includes('NetworkError') || e.message?.includes('fetch');
+      addBotMsg(chatLanguage === 'ar'
+        ? (isNet ? 'تعذّر الوصول إلى الخادم. يُرجى المحاولة مرة أخرى.' : `تعذّر الاتصال بالمساعد: ${e.message}`)
+        : `Sorry, I couldn't reach the server right now. Please try again shortly.`,
+        ['Try again', 'Check weather', 'Irrigation advice']);
     }
   }
 
@@ -663,7 +670,10 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
       }
     } catch (e) {
       setTyping(false);
-      addBotMsg(`Voice processing failed: ${e.message}`);
+      const isNet = e.message === 'Failed to fetch' || e.message?.includes('NetworkError') || e.message?.includes('fetch');
+      addBotMsg(chatLanguage === 'ar'
+        ? (isNet ? 'تعذّر الوصول إلى الخادم. يُرجى المحاولة مرة أخرى.' : `فشل معالجة الصوت: ${e.message}`)
+        : (isNet ? 'Could not reach the server. Please try again in a moment.' : `Voice processing failed: ${e.message}`));
     }
   }
 
