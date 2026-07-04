@@ -146,7 +146,7 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
     }
     const id = nextId();
     setMessages(prev => [...prev, {
-      id, isUser: true, html: text || 'Analyzing the image…', imgHtml, time: fmtTime(),
+      id, isUser: true, html: text || (chatLanguage === 'ar' ? 'جاري تحليل الصورة…' : 'Analyzing the image…'), imgHtml, time: fmtTime(),
     }]);
     return id;
   }
@@ -270,7 +270,9 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
         const pending = pendingQuestion?.text || '';
         answer = introMsgs.length
           ? introMsgs.join('\n\n')
-          : `Leaf analysed — initial prediction: **${ds.initial_prediction}** (${Math.round((ds.initial_confidence || 0) * 100)}% confidence).\n\n${pending}`;
+          : language === 'ar'
+            ? `تم تحليل الصورة — التوقع الأولي: **${ds.initial_prediction}** (بثقة ${Math.round((ds.initial_confidence || 0) * 100)}%).\n\n${pending}`
+            : `Leaf analysed — initial prediction: **${ds.initial_prediction}** (${Math.round((ds.initial_confidence || 0) * 100)}% confidence).\n\n${pending}`;
         suggestedActions = choicesForPendingQuestion(pendingQuestion, language);
       } catch (_) {
         const r = await AI.chatImage({ userId, message: txt || 'Analyze this plant', imageFile, farmId, plotId, diagnosisType, language });
@@ -387,7 +389,7 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
         diagSessionRef.current = { ...diagSession, phase: r.phase };
         diagnosisAudioUrl = r.ai_audio?.audioUrl || null;
         if (r.phase === 'advisory') {
-          answer = r.ai_message?.content || r.diagnosis_summary || 'Diagnosis complete.';
+          answer = r.ai_message?.content || r.diagnosis_summary || (language === 'ar' ? 'اكتمل التشخيص.' : 'Diagnosis complete.');
           suggestedActions = advisorySuggestions(language);
         } else {
           answer = r.ai_message?.content || '';
@@ -399,8 +401,10 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
         const r = await AI.chat({ userId, message: txt, farmId, plotId, language });
         answer = r.answer || '';
         if (r.requires_image) {
-          suggestedActions = ['Upload photo'];
-          answer += '\n\n📸 For a more accurate diagnosis, please upload a photo of the affected leaves.';
+          suggestedActions = [{ label: language === 'ar' ? 'رفع صورة' : 'Upload photo', value: 'Upload photo' }];
+          answer += language === 'ar'
+            ? '\n\n📸 للحصول على تشخيص أدق، يُرجى رفع صورة للأوراق أو المنطقة المتضررة.'
+            : '\n\n📸 For a more accurate diagnosis, please upload a photo of the affected leaves.';
         } else if (r.suggested_actions?.length) {
           suggestedActions = r.suggested_actions.map(a =>
             a === 'take_picture' ? 'Upload photo' : a.replace(/_/g, ' ')
@@ -442,12 +446,19 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
   }
 
   function clearChat() {
+    const isAr = chatLanguage === 'ar';
+    const confirmed = window.confirm(
+      isAr ? 'هل تريد مسح المحادثة وبدء محادثة جديدة؟' : 'Clear the chat and start a new conversation?'
+    );
+    if (!confirmed) return;
     AI.resetSession();
     diagSessionRef.current = null;
     setMessages([{
       id: nextId(), isUser: false,
-      html: formatBotText('Chat cleared. Ready to help with your farm.'),
-      quickReplies: ['Irrigation advice', 'Pest alerts', 'Upload leaf photo'],
+      html: formatBotText(isAr ? 'تم مسح المحادثة. كيف يمكنني مساعدتك؟' : 'Chat cleared. Ready to help with your farm.'),
+      quickReplies: isAr
+        ? ['نصائح الري', 'تنبيهات الآفات', 'رفع صورة ورقة']
+        : ['Irrigation advice', 'Pest alerts', 'Upload leaf photo'],
       quickReplyValues: ['Irrigation advice', 'Pest alerts', 'Upload leaf photo'],
       time: fmtTime(),
     }]);
@@ -627,7 +638,7 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
       return;
     }
 
-    const voiceMsgId = addUserMsg(`🎤 Voice message (${seconds}s)`, null);
+    const voiceMsgId = addUserMsg(chatLanguage === 'ar' ? `🎤 رسالة صوتية (${seconds}ث)` : `🎤 Voice message (${seconds}s)`, null);
     setTyping(true);
 
     const diagSession = diagSessionRef.current;
@@ -659,7 +670,7 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
         setTyping(false);
         let answer; let suggestedActions = [];
         if (r.phase === 'advisory') {
-          answer = r.ai_message?.content || r.diagnosis_summary || 'Diagnosis complete.';
+          answer = r.ai_message?.content || r.diagnosis_summary || (language === 'ar' ? 'اكتمل التشخيص.' : 'Diagnosis complete.');
           suggestedActions = advisorySuggestions(language);
         } else {
           answer = r.ai_message?.content || '';
@@ -715,7 +726,16 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
             <div className="cst2"><span className="sdot"></span>Online · Agronomy specialist</div>
           </div>
           <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-            <button className="ib" onClick={clearChat} title="Clear" aria-label="Clear chat"><svg className="ic"><use href="#i-trash" /></svg></button>
+            <button
+              className="ib"
+              onClick={clearChat}
+              title={chatLanguage === 'ar' ? 'مسح المحادثة' : 'Clear chat'}
+              aria-label="Clear chat"
+              style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '0 10px', width: 'auto', borderRadius: 14, fontSize: 12 }}
+            >
+              <svg className="ic ic-sm"><use href="#i-trash" /></svg>
+              <span>{chatLanguage === 'ar' ? 'مسح' : 'Clear'}</span>
+            </button>
           </div>
         </div>
 
@@ -838,9 +858,9 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
               <div className="rbar" style={{ height: 17 }}></div>
               <div className="rbar" style={{ height: 10 }}></div>
             </div>
-            <div className="rtxt">Recording…</div>
+            <div className="rtxt">{chatLanguage === 'ar' ? 'جاري التسجيل…' : 'Recording…'}</div>
             <div className="rtime" id="rtime">{recMin}:{recSecDisp}</div>
-            <button className="rstop" onClick={stopRec}>Stop</button>
+            <button className="rstop" onClick={stopRec}>{chatLanguage === 'ar' ? 'إيقاف' : 'Stop'}</button>
           </div>
           <div className="crow">
             <div className="ctls">
@@ -856,7 +876,7 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
               <textarea
                 id="ci"
                 ref={textareaRef}
-                placeholder="Ask about crops, soil, weather, pests…"
+                placeholder={chatLanguage === 'ar' ? 'اسأل عن المحاصيل، التربة، الطقس، الآفات…' : 'Ask about crops, soil, weather, pests…'}
                 rows={1}
                 value={input}
                 onChange={(e) => { setInput(e.target.value); ar(); }}
