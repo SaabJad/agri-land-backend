@@ -475,14 +475,17 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
     if (!confirmed) return;
     AI.resetSession();
     diagSessionRef.current = null;
+    // Reset language and response-mode so the full onboarding flow replays
+    setChatLanguage(null);
+    setResponseMode(null);
+    setAiAudioUrl(null);
     setMessages([{
-      id: nextId(), isUser: false,
-      html: formatBotText(isAr ? 'تم مسح المحادثة. كيف يمكنني مساعدتك؟' : 'Chat cleared. Ready to help with your farm.'),
-      quickReplies: isAr
-        ? ['نصائح الري', 'تنبيهات الآفات', 'رفع صورة ورقة']
-        : ['Irrigation advice', 'Pest alerts', 'Upload leaf photo'],
-      quickReplyValues: ['Irrigation advice', 'Pest alerts', 'Upload leaf photo'],
-      time: fmtTime(),
+      id: nextId(), isUser: false, time: fmtTime(),
+      html: 'Hi! Before we start, which language would you like to use?<br><span style="font-size:11.5px;color:var(--txt3)">قبل أن نبدأ، ما هي اللغة التي تفضلها؟</span>',
+      languageChoice: [
+        { label: 'English', value: 'en' },
+        { label: 'العربية', value: 'ar' },
+      ],
     }]);
   }
 
