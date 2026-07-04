@@ -320,17 +320,22 @@ async def create_diagnosis_session(
     )
     loaded = result.scalar_one()
 
-    # Synthesize intro audio using the same VoiceAssistant path as subsequent diagnosis
-    # replies — this eliminates the async race condition where the frontend's separate
-    # /text-to-speech call returns late and plays after Q2's backend audio.
+    # Synthesize Q1 audio using ONLY the pending question text — NOT the full intro paragraph.
+    # The intro paragraph (diagnosis result + confidence) is shown on screen; the TTS
+    # should only speak the question so Q1's prosody matches Q2+ (both are short question phrases
+    # spoken by the same ar-EG-SalmaNeural voice — synthesizing a long paragraph for Q1 makes
+    # the rhythm sound different and the user perceives it as "two different voices").
     ai_audio = None
     if include_ai_audio and ai_messages:
-        combined_text = "\n\n".join(ai_messages)
+        chatbot_state_for_tts = (loaded.metadata_json or {}).get("chatbot_state") or {}
+        pending_q = chatbot_state_for_tts.get("pending_question")
+        # Use the question text when available, fall back to last AI message otherwise
+        tts_text = (pending_q.get("text") if pending_q else None) or ai_messages[-1]
         effective_lang = normalize_language(language or "en")
         lang_hint = "ar" if effective_lang == "arabic" else "en"
         try:
             audio_b64, mime_type, filename = await _synthesize_voice_artifact_base64(
-                text=combined_text,
+                text=tts_text,
                 language_hint=lang_hint,
             )
             ai_audio = VoiceArtifactResponse(
