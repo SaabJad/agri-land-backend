@@ -48,8 +48,9 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-3.5-flash"  # Gemini model name
     ELEVENLABS_API_KEY: Optional[str] = None  # From .env
 
-    # Email — Resend API (resend.com)
-    RESEND_API_KEY: Optional[str] = None
+    # Email — SendGrid (sendgrid.com)
+    SENDGRID_API_KEY: Optional[str] = None
+    SENDGRID_FROM_EMAIL: Optional[str] = None  # the verified sender email
     LLM_HISTORY_LIMIT: int = 10  # Number of prior messages to inject into LLM context
 
     @field_validator("DEBUG", mode="before")

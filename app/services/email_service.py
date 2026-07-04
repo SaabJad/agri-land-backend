@@ -1,6 +1,7 @@
 import random
 import logging
-import resend
+from sendgrid import SendGridAPIClient
+from sendgrid.helpers.mail import Mail
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -53,18 +54,19 @@ def _build_html(full_name: str, code: str) -> str:
 
 
 def send_verification_email(to_email: str, full_name: str, code: str) -> bool:
-    if not settings.RESEND_API_KEY:
-        logger.warning(f"[EMAIL] RESEND_API_KEY not set — OTP for {to_email}: {code}")
+    if not settings.SENDGRID_API_KEY or not settings.SENDGRID_FROM_EMAIL:
+        logger.warning(f"[EMAIL] SendGrid not configured — OTP for {to_email}: {code}")
         return False
 
     try:
-        resend.api_key = settings.RESEND_API_KEY
-        resend.Emails.send({
-            "from": "AgriLand <onboarding@resend.dev>",
-            "to": [to_email],
-            "subject": f"{code} is your AgriLand verification code",
-            "html": _build_html(full_name, code),
-        })
+        message = Mail(
+            from_email=settings.SENDGRID_FROM_EMAIL,
+            to_emails=to_email,
+            subject=f"{code} is your AgriLand verification code",
+            html_content=_build_html(full_name, code),
+        )
+        sg = SendGridAPIClient(settings.SENDGRID_API_KEY)
+        sg.send(message)
         logger.info(f"[EMAIL] Verification email sent to {to_email}")
         return True
     except Exception as exc:
