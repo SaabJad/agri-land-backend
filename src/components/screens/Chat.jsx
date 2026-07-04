@@ -252,47 +252,23 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
   async function runImageDiagnosis(imageFile, diagnosisType, txt, plotId) {
     const userId = Session.userId || 1;
     const farmId = Session.farmId || null;
-
-    let answer = '';
-    let suggestedActions = [];
-    let introAudioUrl = null;
-
     const language = chatLanguage || 'en';
-    const wantsAudio = responseMode !== 'text';
 
-    if (plotId) {
-      try {
-        const ds = await Diagnosis.start({ plotId, imageFile, diagnosisType, language, includeAudio: wantsAudio });
-        diagSessionRef.current = { sessionId: ds.id, plotId, phase: ds.metadata_json?.chatbot_state?.phase || 'questionnaire' };
-        const pendingQuestion = ds.metadata_json?.chatbot_state?.pending_question;
-        // The backend seeds 2-3 separate AI messages here (detection/diagnosis intro, optional
-        // top-2 differential intro, then the actual first question) — show all of them, not just
-        // the first, or the farmer sees the intro with no question above the answer buttons.
-        const introMsgs = (ds.messages || []).map(m => m.content).filter(Boolean);
-        const pending = pendingQuestion?.text || '';
-        answer = introMsgs.length
-          ? introMsgs.join('\n\n')
-          : language === 'ar'
-            ? `تم تحليل الصورة — التوقع الأولي: **${ds.initial_prediction}** (بثقة ${Math.round((ds.initial_confidence || 0) * 100)}%).\n\n${pending}`
-            : `Leaf analysed — initial prediction: **${ds.initial_prediction}** (${Math.round((ds.initial_confidence || 0) * 100)}% confidence).\n\n${pending}`;
-        suggestedActions = choicesForPendingQuestion(pendingQuestion, language);
-        // Use backend-synthesized audio so Q1 and Q2+ use the exact same TTS path,
-        // eliminating the async race where a separate /text-to-speech call returns
-        // late and overwrites Q2's audio.
-        introAudioUrl = ds.ai_audio?.audioUrl || null;
-      } catch (_) {
-        const r = await AI.chatImage({ userId, message: txt || 'Analyze this plant', imageFile, farmId, plotId, diagnosisType, language });
-        answer = r.answer || r.message || '';
-        if (r.requires_image) answer += language === 'ar'
-          ? '\n\n📸 يُرجى رفع صورة أوضح للحصول على تشخيص أدق.'
-          : '\n\n📸 Please upload a clearer photo for better analysis.';
-      }
-    } else {
-      const r = await AI.chatImage({ userId, message: txt || 'Analyze this plant', imageFile, farmId, plotId, diagnosisType, language });
-      answer = r.answer || r.message || '';
-    }
+    // Always route through the Gemini assistant (AI.chatImage) — it runs the same ML
+    // detection internally but produces a natural LLM response instead of a scripted
+    // question graph. diagSessionRef is intentionally NOT set here so every follow-up
+    // message continues through AI.chat (also Gemini), giving a consistent single-model
+    // experience throughout the entire conversation.
+    const r = await AI.chatImage({ userId, message: txt || 'Analyze this plant', imageFile, farmId, plotId, diagnosisType, language });
+    let answer = r.answer || r.message || '';
+    if (r.requires_image) answer += language === 'ar'
+      ? '\n\n📸 يُرجى رفع صورة أوضح للحصول على تشخيص أدق.'
+      : '\n\n📸 Please upload a clearer photo for better analysis.';
+    const suggestedActions = r.suggested_actions?.length
+      ? r.suggested_actions.map(a => a === 'take_picture' ? 'Upload photo' : a.replace(/_/g, ' '))
+      : [];
 
-    return { answer, suggestedActions, introAudioUrl };
+    return { answer, suggestedActions, introAudioUrl: null };
   }
 
   /* Fires once the farmer picks "Disease / Symptom" or "Insect / Pest" for a pending photo.
