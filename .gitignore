@@ -1,7 +1,10 @@
-unity-build/
 node_modules/
 dist/
-# Unity WebGL build binaries — too large for GitHub (64-66MB each).
-# Get these from the project owner or rebuild from the Unity project.
-public/new-build/Build/*.data
-public/new-build/Build/*.wasm
+
+# Unity WebGL build binaries — too large for GitHub.
+# unity-build/ is served via a separate Vercel static project in production;
+# locally it lives in public/unity-build/ (gitignored) for dev-server previewing.
+unity-build/
+public/new-build/
+
+.vercel

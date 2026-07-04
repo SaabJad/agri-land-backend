@@ -25,7 +25,8 @@ export default function LiveFarmView({ active, userId, farmId, onNav, onExpandCh
     if (loadedKeyRef.current === key) return;
     setUnityReady(false);
     setLoadProgress(0);
-    frame.src = `unity-build/index.html?userId=${userId}&farmId=${farmId}`;
+    const unityBase = import.meta.env.VITE_UNITY_URL || 'unity-build/index.html';
+    frame.src = `${unityBase}?userId=${userId}&farmId=${farmId}`;
     loadedKeyRef.current = key;
   }, [active, userId, farmId]);
 
