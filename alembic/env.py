@@ -13,7 +13,6 @@ from app.models.base import Base
 from app.models import (  # noqa: F401
     user, farm, plot, diagnosis, assistant, email_verification
 )
-from app.core.config import settings
 
 config = context.config
 
@@ -22,9 +21,15 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-# Alembic runs migrations synchronously — swap asyncpg for psycopg2
-# so engine_from_config can open a real synchronous connection.
-sync_url = settings.DATABASE_URL.replace("+asyncpg", "+psycopg2")
+# Read DATABASE_URL directly from the environment — avoids instantiating
+# Settings (which requires POSTGRES_* vars that may not be set on Railway).
+# Swap +asyncpg for +psycopg2 so alembic can use a synchronous connection.
+import os
+_raw_url = (
+    os.environ.get("DATABASE_URL")
+    or config.get_main_option("sqlalchemy.url", "")
+)
+sync_url = _raw_url.replace("+asyncpg", "+psycopg2")
 config.set_main_option("sqlalchemy.url", sync_url)
 
 
