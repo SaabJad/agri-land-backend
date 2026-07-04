@@ -37,12 +37,8 @@ log = logging.getLogger(__name__)
 #     genai = None
 #     gentypes = None
 
-try:
-    from openai import AsyncOpenAI
-except ImportError:
-    AsyncOpenAI = None
-
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+_groq_client = None  # singleton, created on first use
 
 
 # ---------------------------------------------------------------------------
@@ -209,23 +205,25 @@ async def _call_groq(
     intent: Optional[str] = None,
     prior_turns: int = 0,
 ) -> Optional[LLMProviderResult]:
+    global _groq_client
     log.info("[llm_provider] Groq provider path reached")
     api_key = settings.GROQ_API_KEY
     if not api_key:
         log.warning("[llm_provider] groq selected but GROQ_API_KEY not set — falling back to deterministic")
         return None
 
-    if AsyncOpenAI is None:
-        log.warning(
-            "[llm_provider] openai package not installed "
-            "(pip install openai) — falling back to deterministic"
-        )
+    try:
+        from openai import AsyncOpenAI
+    except ImportError:
+        log.warning("[llm_provider] openai package not installed — falling back to deterministic")
         return None
 
     model_name = settings.GROQ_MODEL or "llama-3.3-70b-versatile"
     log.info("[llm_provider] Calling Groq provider with model '%s'", model_name)
 
-    client = AsyncOpenAI(api_key=api_key, base_url=GROQ_BASE_URL)
+    if _groq_client is None:
+        _groq_client = AsyncOpenAI(api_key=api_key, base_url=GROQ_BASE_URL)
+    client = _groq_client
 
     def _log_call(attempt: int, status: str) -> None:
         log.info(
