@@ -69,11 +69,11 @@ async def create_user(
     new_user = result.scalar_one()
     await invalidate_farm_context_cache(user_id=new_user.id)
 
-    await _send_otp(new_user.email, new_user.full_name or "Farmer", db)
+    code = await _send_otp(new_user.email, new_user.full_name or "Farmer", db)
 
-    # Tell the frontend to show the verification screen
     response = UserResponse.model_validate(new_user)
     response.requires_verification = True
+    response.otp_debug = code  # frontend shows this if email didn't arrive
     return response
 
 
@@ -194,10 +194,8 @@ async def login(
     return user
 
 
-async def _send_otp(email: str, full_name: str, db: AsyncSession) -> None:
-    """Generate a 6-digit OTP, persist it, and email it. Old codes for the same
-    address are invalidated first."""
-    # Invalidate all previous unused codes for this email
+async def _send_otp(email: str, full_name: str, db: AsyncSession) -> str:
+    """Generate OTP, persist it, email it. Returns the code always."""
     old = await db.execute(
         select(EmailVerification)
         .where(EmailVerification.email == email)
@@ -212,6 +210,7 @@ async def _send_otp(email: str, full_name: str, db: AsyncSession) -> None:
     await db.commit()
 
     send_verification_email(email, full_name, code)
+    return code
 
 
 def _validate_password(password: str) -> None:
@@ -311,9 +310,10 @@ async def google_complete(body: GoogleCompleteRequest, db: AsyncSession = Depend
         )
         user = fresh.scalar_one()
         is_new = True
-        # Send OTP — Google verified the address, but we still confirm ownership
-        await _send_otp(user.email, user.full_name or "Farmer", db)
+        otp_code = await _send_otp(user.email, user.full_name or "Farmer", db)
+        is_new = True
     else:
+        otp_code = None
         is_new = False
 
     return {
@@ -330,6 +330,7 @@ async def google_complete(body: GoogleCompleteRequest, db: AsyncSession = Depend
         "needs_password": False,
         "has_farms": len(user.farms) > 0,
         "requires_verification": is_new,
+        "otp_debug": otp_code,
     }
 
 

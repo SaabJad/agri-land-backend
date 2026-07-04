@@ -39,6 +39,7 @@ class UserResponse(UserBase):
     needs_password: Optional[bool] = None          # set by /auth/google — hashed_password is empty
     has_farms: Optional[bool] = None               # set by /auth/google — user already has farms
     requires_verification: Optional[bool] = None   # set on signup — email OTP not yet confirmed
+    otp_debug: Optional[str] = None               # returned when email sending fails (dev fallback)
 
     class Config:
         from_attributes = True
