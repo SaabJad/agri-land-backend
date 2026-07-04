@@ -265,7 +265,21 @@ async def create_diagnosis_session(
             "pending_question": None,
             "summary": None,
         }
-        ai_messages = [ml_result.get("message", "Diagnosis could not be completed.")]
+        _lang = (language or "en").lower()
+        if _lang in {"ar", "arabic"}:
+            _status = ml_result.get("status", "")
+            if _status == "not_corn":
+                _msg = "لم يتم اكتشاف نبات ذرة في الصورة المحملة."
+            elif _status == "need_closer_image":
+                if diagnosis_type == "insect":
+                    _msg = "دقة تشخيص الحشرة منخفضة جدًا. يُرجى تحميل صورة أوضح وأقرب للحشرة أو المنطقة المتضررة."
+                else:
+                    _msg = "دقة تشخيص الأعراض منخفضة جدًا. يُرجى تحميل صورة أوضح وأقرب للورقة أو المنطقة المتضررة."
+            else:
+                _msg = "تعذّر إتمام التشخيص."
+            ai_messages = [_msg]
+        else:
+            ai_messages = [ml_result.get("message", "Diagnosis could not be completed.")]
 
     for text in ai_messages:
         db.add(
