@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import sys
 import types
+from typing import Optional
 from unittest.mock import patch
 
 from fastapi import FastAPI
@@ -135,7 +136,7 @@ def test_english_voice_chat_defaults_to_english():
 def test_arabic_voice_chat_prompt_uses_arabic_instruction():
     db = make_db()
 
-    async def fake_generate_farm_response(system_prompt, conversation_history, user_message, context):
+    async def fake_generate_farm_response(system_prompt, conversation_history, user_message, context, intent=None):
         assert "Respond in Arabic (Modern Standard Arabic)." in system_prompt
         return LLMProviderResult(answer="رد عربي", provider="gemini", model="gemini-3.5-flash")
 
@@ -155,7 +156,7 @@ def test_arabic_voice_chat_prompt_uses_arabic_instruction():
 def test_lebanese_voice_chat_prompt_uses_lebanese_instruction():
     db = make_db()
 
-    async def fake_generate_farm_response(system_prompt, conversation_history, user_message, context):
+    async def fake_generate_farm_response(system_prompt, conversation_history, user_message, context, intent=None):
         assert "Respond in Lebanese Arabic dialect as spoken in Lebanon." in system_prompt
         assert "Avoid formal MSA unless necessary." in system_prompt
         return LLMProviderResult(answer="فيك تزرع حسب معلومات أرضك.", provider="gemini", model="gemini-3.5-flash")
@@ -176,7 +177,7 @@ def test_lebanese_voice_chat_prompt_uses_lebanese_instruction():
 def test_missing_voice_language_defaults_to_english():
     db = make_db()
 
-    async def fake_generate_farm_response(system_prompt, conversation_history, user_message, context):
+    async def fake_generate_farm_response(system_prompt, conversation_history, user_message, context, intent=None):
         assert "Respond in English." in system_prompt
         return LLMProviderResult(answer="English answer", provider="gemini", model="gemini-3.5-flash")
 
@@ -256,7 +257,7 @@ def test_english_audio_voice_chat_transcribes_and_uses_assistant_flow():
 def test_arabic_audio_voice_chat_uses_arabic_transcription_hint():
     db = make_db()
 
-    async def fake_generate_farm_response(system_prompt, conversation_history, user_message, context):
+    async def fake_generate_farm_response(system_prompt, conversation_history, user_message, context, intent=None):
         assert "Respond in Arabic (Modern Standard Arabic)." in system_prompt
         return LLMProviderResult(answer="Arabic answer", provider="gemini", model="gemini-3.5-flash")
 
@@ -278,7 +279,7 @@ def test_arabic_audio_voice_chat_uses_arabic_transcription_hint():
 def test_lebanese_audio_voice_chat_uses_arabic_transcription_and_lebanese_output():
     db = make_db()
 
-    async def fake_generate_farm_response(system_prompt, conversation_history, user_message, context):
+    async def fake_generate_farm_response(system_prompt, conversation_history, user_message, context, intent=None):
         assert "Respond in Lebanese Arabic dialect as spoken in Lebanon." in system_prompt
         assert "Avoid formal MSA unless necessary." in system_prompt
         assert user_message == "شو لازم ازرع بهالأرض؟"
@@ -450,6 +451,23 @@ def _make_fake_gtts_module(mp3_bytes: bytes) -> types.ModuleType:
     return mod
 
 
+def _make_fake_edge_tts_module(mp3_bytes: bytes, captured_voices: Optional[list] = None) -> types.ModuleType:
+    """Build a minimal fake edge_tts module whose Communicate.save() writes mp3_bytes to disk."""
+    class FakeCommunicate:
+        def __init__(self, text: str, voice: str):
+            self._text = text
+            if captured_voices is not None:
+                captured_voices.append(voice)
+
+        async def save(self, path: str) -> None:
+            with open(path, "wb") as f:
+                f.write(mp3_bytes)
+
+    mod = types.ModuleType("edge_tts")
+    mod.Communicate = FakeCommunicate
+    return mod
+
+
 def test_speak_endpoint_returns_audio_stream_with_headers():
     """Successful call returns audio/mpeg with X-Transcript and X-Session-Id."""
     db = make_db()
@@ -458,7 +476,7 @@ def test_speak_endpoint_returns_audio_stream_with_headers():
 
     with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="What crops do I have?"):
         with patch("app.services.llm_provider.generate_farm_response", return_value=None):
-            with patch.dict(sys.modules, {"gtts": fake_gtts}):
+            with patch.dict(sys.modules, {"edge_tts": None, "gtts": fake_gtts}):
                 with make_client(db) as client:
                     response = client.post(
                         "/api/v1/ai/chat/voice/audio/speak",
@@ -474,7 +492,7 @@ def test_speak_endpoint_returns_audio_stream_with_headers():
 
 
 def test_speak_endpoint_arabic_uses_arabic_gtts_lang():
-    """Arabic voice_language passes lang='ar' to gTTS."""
+    """Arabic voice_language passes lang='ar' to gTTS when edge-tts is unavailable."""
     db = make_db()
     captured: list[str] = []
 
@@ -490,7 +508,7 @@ def test_speak_endpoint_arabic_uses_arabic_gtts_lang():
 
     with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="ما هي محاصيلي؟"):
         with patch("app.services.llm_provider.generate_farm_response", return_value=None):
-            with patch.dict(sys.modules, {"gtts": mod}):
+            with patch.dict(sys.modules, {"edge_tts": None, "gtts": mod}):
                 with make_client(db) as client:
                     client.post(
                         "/api/v1/ai/chat/voice/audio/speak",
@@ -502,7 +520,7 @@ def test_speak_endpoint_arabic_uses_arabic_gtts_lang():
 
 
 def test_speak_endpoint_lebanese_uses_arabic_gtts_lang():
-    """Lebanese voice_language maps to lang='ar' for gTTS."""
+    """Lebanese voice_language maps to lang='ar' for gTTS when edge-tts is unavailable."""
     db = make_db()
     captured: list[str] = []
 
@@ -518,7 +536,7 @@ def test_speak_endpoint_lebanese_uses_arabic_gtts_lang():
 
     with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="شو لازم ازرع؟"):
         with patch("app.services.llm_provider.generate_farm_response", return_value=None):
-            with patch.dict(sys.modules, {"gtts": mod}):
+            with patch.dict(sys.modules, {"edge_tts": None, "gtts": mod}):
                 with make_client(db) as client:
                     client.post(
                         "/api/v1/ai/chat/voice/audio/speak",
@@ -627,98 +645,83 @@ def test_strip_markdown_helper():
     assert "list item" in cleaned
 
 
-def test_speak_endpoint_with_elevenlabs_success():
+def test_speak_endpoint_with_edge_tts_success():
+    """edge-tts is the primary TTS path and is used when it succeeds."""
     db = make_db()
-    fake_mp3 = b"elevenlabs-mp3-stream"
-    
-    class FakeTextToSpeech:
-        def convert(self, voice_id, text, model_id, voice_settings):
-            assert voice_id == "21m00Tcm4TlvDq8ikWAM"
-            assert model_id == "eleven_multilingual_v2"
-            assert "maize in plot P01" in text
-            return [fake_mp3]
+    fake_mp3 = b"edge-tts-mp3-stream"
+    captured_voices: list = []
+    fake_edge_tts = _make_fake_edge_tts_module(fake_mp3, captured_voices)
 
-    class FakeElevenLabs:
-        def __init__(self, api_key):
-            assert api_key == "mock-elevenlabs-key"
-            self.text_to_speech = FakeTextToSpeech()
-
-    from app.core.config import settings
-
-    with patch.object(settings, "ELEVENLABS_API_KEY", "mock-elevenlabs-key"):
-        with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="What crops do I have?"):
-            with patch("app.services.llm_provider.generate_farm_response", return_value=None):
-                with patch("elevenlabs.client.ElevenLabs", FakeElevenLabs):
-                    with make_client(db) as client:
-                        response = client.post(
-                            "/api/v1/ai/chat/voice/audio/speak",
-                            data={"user_id": "1", "voice_language": "en"},
-                            files={"audio": ("q.wav", io.BytesIO(b"fake wav"), "audio/wav")},
-                        )
+    with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="What crops do I have?"):
+        with patch("app.services.llm_provider.generate_farm_response", return_value=None):
+            with patch.dict(sys.modules, {"edge_tts": fake_edge_tts}):
+                with make_client(db) as client:
+                    response = client.post(
+                        "/api/v1/ai/chat/voice/audio/speak",
+                        data={"user_id": "1", "voice_language": "en"},
+                        files={"audio": ("q.wav", io.BytesIO(b"fake wav"), "audio/wav")},
+                    )
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "audio/mpeg"
     assert response.headers["x-transcript"] == "What crops do I have?"
     assert response.headers["x-session-id"] == "100"
     assert response.content == fake_mp3
+    assert captured_voices == ["en-US-JennyNeural"]
 
 
-def test_speak_endpoint_with_elevenlabs_lebanese_voice_id():
+def test_speak_endpoint_with_edge_tts_lebanese_voice():
+    """Lebanese voice_language maps to the Arabic edge-tts voice."""
     db = make_db()
-    fake_mp3 = b"elevenlabs-mp3-leb-stream"
-    
-    class FakeTextToSpeech:
-        def convert(self, voice_id, text, model_id, voice_settings):
-            assert voice_id == "21m00Tcm4TlvDq8ikWAM"
-            return [fake_mp3]
+    fake_mp3 = b"edge-tts-mp3-leb-stream"
+    captured_voices: list = []
+    fake_edge_tts = _make_fake_edge_tts_module(fake_mp3, captured_voices)
 
-    class FakeElevenLabs:
-        def __init__(self, api_key):
-            self.text_to_speech = FakeTextToSpeech()
-
-    from app.core.config import settings
     from urllib.parse import quote as _urlquote
 
-    with patch.object(settings, "ELEVENLABS_API_KEY", "mock-elevenlabs-key"):
-        with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="شو لازم ازرع بهالأرض؟"):
-            with patch("app.services.llm_provider.generate_farm_response", return_value=None):
-                with patch("elevenlabs.client.ElevenLabs", FakeElevenLabs):
-                    with make_client(db) as client:
-                        response = client.post(
-                            "/api/v1/ai/chat/voice/audio/speak",
-                            data={"user_id": "1", "voice_language": "leb"},
-                            files={"audio": ("q.wav", io.BytesIO(b"fake wav"), "audio/wav")},
-                        )
+    with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="شو لازم ازرع بهالأرض؟"):
+        with patch("app.services.llm_provider.generate_farm_response", return_value=None):
+            with patch.dict(sys.modules, {"edge_tts": fake_edge_tts}):
+                with make_client(db) as client:
+                    response = client.post(
+                        "/api/v1/ai/chat/voice/audio/speak",
+                        data={"user_id": "1", "voice_language": "leb"},
+                        files={"audio": ("q.wav", io.BytesIO(b"fake wav"), "audio/wav")},
+                    )
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "audio/mpeg"
     expected_header = _urlquote("شو لازم ازرع بهالأرض؟", safe="".join(chr(c) for c in range(0x20, 0x7F)))
     assert response.headers["x-transcript"] == expected_header
     assert response.content == fake_mp3
+    assert captured_voices == ["ar-EG-SalmaNeural"]
 
 
-def test_speak_endpoint_with_elevenlabs_failure_falls_back():
+def test_speak_endpoint_with_edge_tts_failure_falls_back():
+    """If edge-tts raises, the endpoint falls back to gTTS."""
     db = make_db()
     fake_mp3 = b"ID3\x00fake-gtts-mp3-payload"
     fake_gtts = _make_fake_gtts_module(fake_mp3)
 
-    class FakeElevenLabs:
-        def __init__(self, api_key):
-            raise RuntimeError("API quota exceeded")
+    class FailingCommunicate:
+        def __init__(self, text, voice):
+            pass
 
-    from app.core.config import settings
+        async def save(self, path):
+            raise RuntimeError("edge-tts service unreachable")
 
-    with patch.object(settings, "ELEVENLABS_API_KEY", "mock-elevenlabs-key"):
-        with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="What crops do I have?"):
-            with patch("app.services.llm_provider.generate_farm_response", return_value=None):
-                with patch("elevenlabs.client.ElevenLabs", FakeElevenLabs):
-                    with patch.dict(sys.modules, {"gtts": fake_gtts}):
-                        with make_client(db) as client:
-                            response = client.post(
-                                "/api/v1/ai/chat/voice/audio/speak",
-                                data={"user_id": "1", "voice_language": "en"},
-                                files={"audio": ("q.wav", io.BytesIO(b"fake wav"), "audio/wav")},
-                            )
+    fake_edge_tts = types.ModuleType("edge_tts")
+    fake_edge_tts.Communicate = FailingCommunicate
+
+    with patch("app.api.v1.ai.transcribe_audio_bytes", return_value="What crops do I have?"):
+        with patch("app.services.llm_provider.generate_farm_response", return_value=None):
+            with patch.dict(sys.modules, {"edge_tts": fake_edge_tts, "gtts": fake_gtts}):
+                with make_client(db) as client:
+                    response = client.post(
+                        "/api/v1/ai/chat/voice/audio/speak",
+                        data={"user_id": "1", "voice_language": "en"},
+                        files={"audio": ("q.wav", io.BytesIO(b"fake wav"), "audio/wav")},
+                    )
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "audio/mpeg"

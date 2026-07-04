@@ -241,3 +241,7 @@ comparison_results/
 # EXCEPTION: keep the deployed production model weights
 # ─────────────────────────────────────────────────────────
 !app/detection/weights/corn_detector.pt
+
+agri_land_backup.dump
+agri_land_backup.sql
+temp_crop.jpg

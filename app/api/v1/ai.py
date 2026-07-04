@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import io
 import logging
+import os
+import tempfile
 from typing import Optional
 from urllib.parse import quote as _urlquote
 
@@ -9,7 +11,6 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.core.database import get_db
 from app.schemas.ai import (
     AssistantChatRequest,
@@ -158,6 +159,14 @@ _GTTS_LANG_MAP: dict[VoiceLanguage, str] = {
     VoiceLanguage.LEB: "ar",
 }
 
+# edge-tts voice IDs: en→Jenny (US English), ar/leb→Salma (Egyptian Arabic — there's no
+# dedicated Lebanese neural voice, so Lebanese uses the same Arabic voice as gTTS above)
+_EDGE_TTS_VOICE_MAP: dict[VoiceLanguage, str] = {
+    VoiceLanguage.EN: "en-US-JennyNeural",
+    VoiceLanguage.AR: "ar-EG-SalmaNeural",
+    VoiceLanguage.LEB: "ar-EG-SalmaNeural",
+}
+
 # HTTP headers must be latin-1 encodable.  Percent-encode everything outside
 # printable ASCII so non-Latin transcripts (Arabic, etc.) are transmitted safely.
 # All printable ASCII codepoints (0x20-0x7E) are kept as-is so English text
@@ -192,8 +201,9 @@ async def assistant_chat_voice_audio_speak(
     Full voice round-trip: audio in → transcript → AI answer → audio out.
 
     Runs the identical pipeline as ``POST /chat/voice/audio`` (transcribe → AI
-    assistant), then converts the answer text to speech via gTTS and returns an
-    ``audio/mpeg`` :class:`~fastapi.responses.StreamingResponse`.
+    assistant), then converts the answer text to speech — via edge-tts, falling
+    back to gTTS if edge-tts fails — and returns an ``audio/mpeg``
+    :class:`~fastapi.responses.StreamingResponse`.
 
     Response headers
     ----------------
@@ -260,39 +270,24 @@ async def assistant_chat_voice_audio_speak(
     clean_answer = strip_markdown(answer)
     audio_buffer = None
 
-    if settings.ELEVENLABS_API_KEY:
-        try:
-            from elevenlabs.client import ElevenLabs
-            from elevenlabs import VoiceSettings
+    edge_tts_voice = _EDGE_TTS_VOICE_MAP.get(voice_language, "en-US-JennyNeural")
+    temp_path = None
+    try:
+        import edge_tts
 
-            client = ElevenLabs(api_key=settings.ELEVENLABS_API_KEY)
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as temp_audio:
+            temp_path = temp_audio.name
 
-            # Voice ID map by language
-            VOICE_ID_MAP = {
-                "en": "21m00Tcm4TlvDq8ikWAM",   # Rachel — free default
-                "ar": "21m00Tcm4TlvDq8ikWAM",   # same until you find a free Arabic voice
-                "leb": "21m00Tcm4TlvDq8ikWAM",  # same
-            }
-            lang_key = voice_language.value if hasattr(voice_language, "value") else voice_language
-            voice_id = VOICE_ID_MAP.get(lang_key, VOICE_ID_MAP["en"])
+        await edge_tts.Communicate(text=clean_answer, voice=edge_tts_voice).save(temp_path)
 
-            audio_generator = client.text_to_speech.convert(
-                voice_id=voice_id,
-                text=clean_answer,
-                model_id="eleven_multilingual_v2",
-                voice_settings=VoiceSettings(
-                    stability=0.5,
-                    similarity_boost=0.75,
-                    style=0.3,
-                    use_speaker_boost=True,
-                ),
-            )
-
-            audio_bytes = b"".join(audio_generator)
-            audio_buffer = io.BytesIO(audio_bytes)
-            audio_buffer.seek(0)
-        except Exception as e:
-            logger.warning(f"ElevenLabs TTS failed, falling back to gTTS: {e}")
+        with open(temp_path, "rb") as audio_file:
+            audio_buffer = io.BytesIO(audio_file.read())
+        audio_buffer.seek(0)
+    except Exception as e:
+        logger.warning(f"edge-tts failed, falling back to gTTS: {e}")
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
 
     if audio_buffer is None:
         # --- Fallback: Convert answer to speech with gTTS ---

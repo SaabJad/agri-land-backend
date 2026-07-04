@@ -41,17 +41,20 @@ class Settings(BaseSettings):
     AZURE_SPEECH_REGION: Optional[str] = None  # From .env
     ANTHROPIC_API_KEY: Optional[str] = None  # From .env
     OPENAI_API_KEY: Optional[str] = None  # From .env
-    LLM_PROVIDER: str = "deterministic"   # deterministic | mock | openai | anthropic | gemini
+    LLM_PROVIDER: str = "deterministic"   # deterministic | mock | openai | anthropic | gemini | groq
     LLM_MODEL: str = "mock-farm-assistant"
     LLM_API_KEY: Optional[str] = None  # From .env
     GEMINI_API_KEY: Optional[str] = None  # From .env
-    GEMINI_MODEL: str = "gemini-3.5-flash"  # Gemini model name
+    GEMINI_MODEL: str = "gemini-2.0-flash"  # Gemini model name
+    GROQ_API_KEY: Optional[str] = None  # From .env
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"  # Groq model name
     ELEVENLABS_API_KEY: Optional[str] = None  # From .env
 
     # Email — SendGrid (sendgrid.com)
     SENDGRID_API_KEY: Optional[str] = None
     SENDGRID_FROM_EMAIL: Optional[str] = None  # the verified sender email
     LLM_HISTORY_LIMIT: int = 10  # Number of prior messages to inject into LLM context
+    WHISPER_MODEL_SIZE: str = "tiny"  # tiny=Railway-safe, base=better Arabic accuracy
 
     @field_validator("DEBUG", mode="before")
     @classmethod

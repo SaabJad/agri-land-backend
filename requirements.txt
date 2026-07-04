@@ -63,7 +63,13 @@ flake8==7.0.0
 # LLM Providers
 google-genai
 
-# Text-to-Speech (required by POST /ai/chat/voice/audio/speak)
+# Groq (active LLM provider) — uses the OpenAI-compatible client pointed at Groq's
+# base_url, so the standard `openai` package is the client, not a Groq-specific SDK.
+openai
+
+# Text-to-Speech (required by POST /ai/chat/voice/audio/speak): edge-tts is the
+# primary engine, gTTS is the fallback if edge-tts fails.
+edge-tts
 gTTS>=2.5.0
 
 # Email
