@@ -33,6 +33,14 @@ const OPTION_LABELS_AR = {
   low: 'منخفض', moderate: 'متوسط', high: 'مرتفع',
   older_or_lower_leaves: 'الأوراق القديمة/السفلية',
   younger_or_upper_leaves: 'الأوراق الأصغر/العلوية',
+  // Backend suggested_actions keys
+  view_plot_records: 'عرض سجلات الحقل',
+  consult_agronomist: 'استشارة خبير زراعي',
+  take_picture: 'رفع صورة',
+  schedule_irrigation: 'جدولة الري',
+  apply_treatment: 'تطبيق العلاج',
+  check_soil: 'فحص التربة',
+  monitor_crop: 'متابعة المحصول',
 };
 
 function optionLabel(value, lang) {
@@ -252,30 +260,47 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
   async function runImageDiagnosis(imageFile, diagnosisType, txt, plotId) {
     const userId = Session.userId || 1;
     const farmId = Session.farmId || null;
+
+    let answer = '';
+    let suggestedActions = [];
+    let introAudioUrl = null;
+
     const language = chatLanguage || 'en';
+    const wantsAudio = responseMode !== 'text';
 
-    // Always route through the Gemini assistant (AI.chatImage) — it runs the same ML
-    // detection internally but produces a natural LLM response instead of a scripted
-    // question graph. diagSessionRef is intentionally NOT set here so every follow-up
-    // message continues through AI.chat (also Gemini), giving a consistent single-model
-    // experience throughout the entire conversation.
-    // The message must contain an English keyword that triggers the backend intent gate
-    // (e.g. "diagnose", "image") regardless of UI language, because intent detection runs
-    // on English keywords. If the user typed something, append the trigger to be safe.
-    const baseMsg = diagnosisType === 'insect'
-      ? 'diagnose insect damage in this plant image'
-      : 'diagnose disease symptoms in this plant image';
-    const userMsg = txt ? `${txt} — ${baseMsg}` : baseMsg;
-    const r = await AI.chatImage({ userId, message: userMsg, imageFile, farmId, plotId, diagnosisType, language });
-    let answer = r.answer || r.message || '';
-    if (r.requires_image) answer += language === 'ar'
-      ? '\n\n📸 يُرجى رفع صورة أوضح للحصول على تشخيص أدق.'
-      : '\n\n📸 Please upload a clearer photo for better analysis.';
-    const suggestedActions = r.suggested_actions?.length
-      ? r.suggested_actions.map(a => a === 'take_picture' ? 'Upload photo' : a.replace(/_/g, ' '))
-      : [];
+    if (plotId) {
+      try {
+        const ds = await Diagnosis.start({ plotId, imageFile, diagnosisType, language, includeAudio: wantsAudio });
+        diagSessionRef.current = { sessionId: ds.id, plotId, phase: ds.metadata_json?.chatbot_state?.phase || 'questionnaire' };
+        const pendingQuestion = ds.metadata_json?.chatbot_state?.pending_question;
+        const introMsgs = (ds.messages || []).map(m => m.content).filter(Boolean);
+        const pending = pendingQuestion?.text || '';
+        answer = introMsgs.length
+          ? introMsgs.join('\n\n')
+          : language === 'ar'
+            ? `تم تحليل الصورة — التوقع الأولي: **${ds.initial_prediction}** (بثقة ${Math.round((ds.initial_confidence || 0) * 100)}%).\n\n${pending}`
+            : `Leaf analysed — initial prediction: **${ds.initial_prediction}** (${Math.round((ds.initial_confidence || 0) * 100)}% confidence).\n\n${pending}`;
+        suggestedActions = choicesForPendingQuestion(pendingQuestion, language);
+        introAudioUrl = ds.ai_audio?.audioUrl || null;
+      } catch (_) {
+        const baseMsg = diagnosisType === 'insect'
+          ? 'diagnose insect damage in this plant image'
+          : 'diagnose disease symptoms in this plant image';
+        const r = await AI.chatImage({ userId, message: txt ? `${txt} — ${baseMsg}` : baseMsg, imageFile, farmId, plotId, diagnosisType, language });
+        answer = r.answer || r.message || '';
+        if (r.requires_image) answer += language === 'ar'
+          ? '\n\n📸 يُرجى رفع صورة أوضح للحصول على تشخيص أدق.'
+          : '\n\n📸 Please upload a clearer photo for better analysis.';
+      }
+    } else {
+      const baseMsg = diagnosisType === 'insect'
+        ? 'diagnose insect damage in this plant image'
+        : 'diagnose disease symptoms in this plant image';
+      const r = await AI.chatImage({ userId, message: txt ? `${txt} — ${baseMsg}` : baseMsg, imageFile, farmId, plotId, diagnosisType, language });
+      answer = r.answer || r.message || '';
+    }
 
-    return { answer, suggestedActions, introAudioUrl: null };
+    return { answer, suggestedActions, introAudioUrl };
   }
 
   /* Fires once the farmer picks "Disease / Symptom" or "Insect / Pest" for a pending photo.
@@ -405,9 +430,7 @@ export default function Chat({ active, name, plots, pendingImages, onConsumePend
             ? '\n\n📸 للحصول على تشخيص أدق، يُرجى رفع صورة للأوراق أو المنطقة المتضررة.'
             : '\n\n📸 For a more accurate diagnosis, please upload a photo of the affected leaves.';
         } else if (r.suggested_actions?.length) {
-          suggestedActions = r.suggested_actions.map(a =>
-            a === 'take_picture' ? 'Upload photo' : a.replace(/_/g, ' ')
-          );
+          suggestedActions = r.suggested_actions.map(a => ({ label: optionLabel(a, language), value: a }));
         }
       }
 
