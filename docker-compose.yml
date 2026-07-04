@@ -55,8 +55,13 @@ services:
       - APP_NAME=${APP_NAME}
       - APP_VERSION=${APP_VERSION}
       - CORS_ORIGINS=${CORS_ORIGINS}
+      - WHISPER_MODEL_SIZE=${WHISPER_MODEL_SIZE:-tiny}
+      - LLM_PROVIDER=${LLM_PROVIDER:-deterministic}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.0-flash}
     volumes:
       - .:/app
+      - huggingface_cache:/root/.cache/huggingface
     depends_on:
       postgres:
         condition: service_healthy
@@ -69,6 +74,7 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  huggingface_cache:
 
 networks:
   farm_network:

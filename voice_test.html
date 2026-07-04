@@ -65,14 +65,7 @@
     outline: none;
   }
 
-  input:focus, select:focus {
-    border-color: #6abf4b;
-  }
-
-  input[type="file"] {
-    cursor: pointer;
-    padding: 0.4rem;
-  }
+  input:focus, select:focus { border-color: #6abf4b; }
 
   .full { grid-column: 1 / -1; }
 
@@ -94,6 +87,46 @@
 
   button:hover { background: #7fd95a; }
   button:disabled { background: #2a3d2a; color: #4a6e3a; cursor: not-allowed; }
+
+  button.recording {
+    background: #bf4b4b;
+    color: #fff;
+    animation: pulse 1s ease-in-out infinite;
+  }
+  button.recording:hover { background: #d45c5c; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+
+  .timer {
+    font-size: 1.4rem;
+    letter-spacing: 0.1em;
+    color: #6abf4b;
+    text-align: center;
+    margin: 0.75rem 0 0.5rem;
+    min-height: 1.8rem;
+  }
+
+  .timer.recording { color: #bf4b4b; }
+
+  .preview-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #4a6e3a;
+    margin-top: 1rem;
+    margin-bottom: 0.3rem;
+    display: none;
+  }
+
+  audio.preview {
+    width: 100%;
+    margin-top: 0;
+    filter: invert(1) hue-rotate(90deg) brightness(0.8);
+    display: none;
+  }
 
   .status {
     font-size: 0.75rem;
@@ -135,7 +168,7 @@
     white-space: pre-wrap;
   }
 
-  audio {
+  audio.response {
     width: 100%;
     margin-top: 0.5rem;
     filter: invert(1) hue-rotate(90deg) brightness(0.8);
@@ -169,7 +202,7 @@
     <input type="text" id="baseUrl" value="http://127.0.0.1:8000" />
 
     <label>User ID</label>
-    <input type="number" id="userId" value="18" />
+    <input type="number" id="userId" value="1" />
 
     <label>Session ID <span style="color:#4a6e3a">(leave blank for new)</span></label>
     <input type="number" id="sessionId" placeholder="optional" />
@@ -189,12 +222,17 @@
       <option value="leb">Lebanese (leb)</option>
     </select>
 
-    <label>Audio File</label>
-    <input type="file" id="audioFile" accept="audio/*" />
+    <label>Microphone</label>
+    <button id="recordBtn" onclick="toggleRecord()">● Start Recording</button>
 
-    <div class="status" id="status">Select an audio file and hit Send.</div>
+    <div class="timer" id="timer"></div>
 
-    <button id="sendBtn" onclick="sendVoice()">▶ Send &amp; Play Response</button>
+    <div class="preview-label" id="previewLabel">Recorded Audio</div>
+    <audio class="preview" id="recordingPreview" controls></audio>
+
+    <div class="status" id="status">Press record, speak, then press stop.</div>
+
+    <button id="sendBtn" onclick="sendVoice()" disabled>▶ Send &amp; Play Response</button>
   </div>
 
   <div class="result-box" id="resultBox">
@@ -204,7 +242,7 @@
     <hr class="divider">
 
     <div class="result-label">AI Voice Response</div>
-    <audio id="audioPlayer" controls></audio>
+    <audio class="response" id="audioPlayer" controls></audio>
 
     <div class="meta" id="metaText"></div>
   </div>
@@ -212,16 +250,100 @@
 </div>
 
 <script>
-async function sendVoice() {
-  const btn = document.getElementById('sendBtn');
-  const status = document.getElementById('status');
-  const resultBox = document.getElementById('resultBox');
-  const audioFile = document.getElementById('audioFile').files[0];
+let mediaRecorder = null;
+let recordedChunks = [];
+let recordedBlob = null;
+let timerInterval = null;
+let recordingStart = null;
 
-  if (!audioFile) {
-    setStatus('error', 'No audio file selected.');
+async function toggleRecord() {
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    stopRecording();
+  } else {
+    await startRecording();
+  }
+}
+
+async function startRecording() {
+  recordedChunks = [];
+  recordedBlob = null;
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRecorder = new MediaRecorder(stream);
+
+    mediaRecorder.ondataavailable = e => {
+      if (e.data.size > 0) recordedChunks.push(e.data);
+    };
+
+    mediaRecorder.onstop = () => {
+      recordedBlob = new Blob(recordedChunks, { type: 'audio/webm' });
+      stream.getTracks().forEach(t => t.stop());
+
+      const previewUrl = URL.createObjectURL(recordedBlob);
+      const preview = document.getElementById('recordingPreview');
+      preview.src = previewUrl;
+      preview.style.display = 'block';
+      document.getElementById('previewLabel').style.display = 'block';
+
+      const btn = document.getElementById('recordBtn');
+      btn.textContent = '● Record Again';
+      btn.classList.remove('recording');
+
+      const timerEl = document.getElementById('timer');
+      timerEl.classList.remove('recording');
+
+      document.getElementById('sendBtn').disabled = false;
+      setStatus('ok', `✓ ${timerEl.textContent} recorded — review above, then send.`);
+    };
+
+    mediaRecorder.start();
+    recordingStart = Date.now();
+
+    timerInterval = setInterval(() => {
+      const el = document.getElementById('timer');
+      el.textContent = formatTime(Date.now() - recordingStart);
+    }, 100);
+
+    const btn = document.getElementById('recordBtn');
+    btn.textContent = '■ Stop Recording';
+    btn.classList.add('recording');
+
+    const timerEl = document.getElementById('timer');
+    timerEl.textContent = '0:00';
+    timerEl.classList.add('recording');
+
+    document.getElementById('sendBtn').disabled = true;
+    document.getElementById('recordingPreview').style.display = 'none';
+    document.getElementById('previewLabel').style.display = 'none';
+    setStatus('', '🔴 Recording...');
+
+  } catch (e) {
+    setStatus('error', `Microphone error: ${e.message}`);
+  }
+}
+
+function stopRecording() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.stop();
+  }
+}
+
+function formatTime(ms) {
+  const s = Math.floor(ms / 1000);
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, '0')}`;
+}
+
+async function sendVoice() {
+  if (!recordedBlob) {
+    setStatus('error', 'No recording. Record something first.');
     return;
   }
+
+  const sendBtn = document.getElementById('sendBtn');
+  const resultBox = document.getElementById('resultBox');
 
   const baseUrl = document.getElementById('baseUrl').value.replace(/\/$/, '');
   const userId = document.getElementById('userId').value;
@@ -232,13 +354,13 @@ async function sendVoice() {
 
   const form = new FormData();
   form.append('user_id', userId);
-  form.append('audio', audioFile);
+  form.append('audio', recordedBlob, 'recording.webm');
   form.append('voice_language', voiceLang);
   if (sessionId) form.append('session_id', sessionId);
   if (farmId) form.append('farm_id', farmId);
   if (plotId) form.append('plot_id', plotId);
 
-  btn.disabled = true;
+  sendBtn.disabled = true;
   resultBox.classList.remove('visible');
   setStatus('', '⏳ Sending audio...');
 
@@ -262,7 +384,7 @@ async function sendVoice() {
 
     document.getElementById('transcriptText').textContent = transcript;
     document.getElementById('metaText').textContent =
-      `session_id: ${returnedSession}  |  file: ${audioFile.name}  |  lang: ${voiceLang}  |  size: ${(blob.size / 1024).toFixed(1)} KB`;
+      `session_id: ${returnedSession}  |  lang: ${voiceLang}  |  size: ${(blob.size / 1024).toFixed(1)} KB`;
 
     const player = document.getElementById('audioPlayer');
     player.src = audioUrl;
@@ -272,7 +394,6 @@ async function sendVoice() {
     resultBox.classList.add('visible');
     setStatus('ok', '✓ Response received — playing now.');
 
-    // update session id field for easy continuation
     if (returnedSession !== '—') {
       document.getElementById('sessionId').value = returnedSession;
     }
@@ -280,7 +401,7 @@ async function sendVoice() {
   } catch (e) {
     setStatus('error', `Request failed: ${e.message}`);
   } finally {
-    btn.disabled = false;
+    sendBtn.disabled = false;
   }
 }
 

@@ -64,7 +64,15 @@ flake8==7.0.0
 # app/services/llm_provider.py imports `from google import genai` (the newer unified SDK,
 # package name "google-genai") — not google-generativeai, which exposes a different
 # `google.generativeai` namespace and isn't imported anywhere in this codebase.
+# Gemini support is currently disabled (see llm_provider.py) but the package stays
+# installed so the commented-out code can be restored without a new dependency install.
 google-genai
 
-# Text-to-Speech (required by POST /ai/chat/voice/audio/speak)
+# Groq (active LLM provider) — uses the OpenAI-compatible client pointed at Groq's
+# base_url, so the standard `openai` package is the client, not a Groq-specific SDK.
+openai
+
+# Text-to-Speech (required by POST /ai/chat/voice/audio/speak): edge-tts is the
+# primary engine, gTTS is the fallback if edge-tts fails.
+edge-tts
 gTTS>=2.5.0

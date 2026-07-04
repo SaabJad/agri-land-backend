@@ -441,6 +441,7 @@ async def handle_assistant_chat_request(
             conversation_history=history_msgs,
             user_message=user_msg_for_llm,
             context=context,
+            intent=intent,
         )
 
     if llm_result is not None:

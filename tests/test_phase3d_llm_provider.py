@@ -152,42 +152,66 @@ async def test_unsupported_provider_falls_back():
 
 
 @pytest.mark.asyncio
-async def test_missing_gemini_key_falls_back():
-    """If Gemini is selected but the API key is missing, it should log a warning and return None (no crash)."""
-    with patch.object(settings, "LLM_PROVIDER", "gemini"), \
-         patch.object(settings, "GEMINI_API_KEY", None):
+async def test_gemini_provider_disabled_falls_back():
+    """
+    Gemini support is commented out in llm_provider.py (kept for later restoration).
+    Selecting it via LLM_PROVIDER must still gracefully fall back to deterministic,
+    never raise — there's no client left to mock, since none of the Gemini code runs.
+    """
+    with patch.object(settings, "LLM_PROVIDER", "gemini"):
         res = await generate_farm_response("system", [], "user", {})
         assert res is None
 
 
 @pytest.mark.asyncio
-async def test_gemini_api_call_failure_falls_back():
-    """If Gemini API call fails or raises an exception, it should return None and not raise exception to the caller."""
-    with patch.object(settings, "LLM_PROVIDER", "gemini"), \
-         patch.object(settings, "GEMINI_API_KEY", "fake_key"):
-        # Patch google.generativeai GenerativeModel to raise exception
-        with patch("google.generativeai.GenerativeModel") as mock_model:
-            mock_model.return_value.generate_content_async.side_effect = RuntimeError("API down")
+async def test_missing_groq_key_falls_back():
+    """If Groq is selected but the API key is missing, it should log a warning and return None (no crash)."""
+    with patch.object(settings, "LLM_PROVIDER", "groq"), \
+         patch.object(settings, "GROQ_API_KEY", None):
+        res = await generate_farm_response("system", [], "user", {})
+        assert res is None
+
+
+@pytest.mark.asyncio
+async def test_groq_api_call_failure_falls_back():
+    """If the Groq API call fails or raises an exception, it should return None and not raise to the caller."""
+    with patch.object(settings, "LLM_PROVIDER", "groq"), \
+         patch.object(settings, "GROQ_API_KEY", "fake_key"):
+        with patch("app.services.llm_provider.AsyncOpenAI") as mock_openai_cls:
+            mock_client = AsyncMock()
+            mock_client.chat.completions.create.side_effect = RuntimeError("API down")
+            mock_openai_cls.return_value = mock_client
             res = await generate_farm_response("system", [], "user", {})
             assert res is None
 
 
 @pytest.mark.asyncio
-async def test_invalid_gemini_key_falls_back_and_logs(caplog):
-    """If Gemini rejects the configured key, the provider should log and return None."""
+async def test_groq_success_returns_result_and_logs(caplog):
+    """A successful Groq call returns an LLMProviderResult and logs the structured per-call line."""
     caplog.set_level(logging.INFO)
-    with patch.object(settings, "LLM_PROVIDER", "gemini"), \
-         patch.object(settings, "GEMINI_API_KEY", "invalid-test-key"):
-        with patch("app.services.llm_provider.genai.Client") as mock_genai_client:
-            mock_client = AsyncMock()
-            mock_client.aio.models.generate_content.side_effect = PermissionError("API key invalid")
-            mock_genai_client.return_value = mock_client
-            res = await generate_farm_response("system", [], "user", {})
+    with patch.object(settings, "LLM_PROVIDER", "groq"), \
+         patch.object(settings, "GROQ_API_KEY", "fake_key"):
+        with patch("app.services.llm_provider.AsyncOpenAI") as mock_openai_cls:
+            mock_message = MagicMock()
+            mock_message.content = "Real Groq answer"
+            mock_choice = MagicMock()
+            mock_choice.message = mock_message
+            mock_response = MagicMock()
+            mock_response.choices = [mock_choice]
 
-    assert res is None
-    assert "Selected provider: gemini" in caplog.text
-    assert "Gemini provider path reached" in caplog.text
-    assert "Gemini call failed: API key invalid — falling back to deterministic" in caplog.text
+            mock_client = AsyncMock()
+            mock_client.chat.completions.create.return_value = mock_response
+            mock_openai_cls.return_value = mock_client
+
+            res = await generate_farm_response("system", [], "user", {}, intent="farm_status")
+
+    assert res is not None
+    assert res.answer == "Real Groq answer"
+    assert res.provider == "groq"
+    assert "Selected provider: groq" in caplog.text
+    assert "Groq provider path reached" in caplog.text
+    assert "status=success" in caplog.text
+    assert "intent=farm_status" in caplog.text
 
 
 # ---------------------------------------------------------------------------
@@ -298,7 +322,7 @@ async def test_assistant_chat_history_limit_and_order():
 
 def test_ai_chat_endpoint_with_active_llm():
     """
-    Verify /api/v1/ai/chat works with an active Gemini provider.
+    Verify /api/v1/ai/chat works with an active Groq provider.
     The response should return the LLM answer and persist both messages.
     """
     user = make_user_with_farm()
@@ -310,21 +334,22 @@ def test_ai_chat_endpoint_with_active_llm():
         ]
     )
 
-    class MockGeminiResponse:
-        text = "Hello farmer! I see you have maize in plot P01."
-
-    async def mock_generate_content_async(*args, **kwargs):
-        return MockGeminiResponse()
+    mock_message = MagicMock()
+    mock_message.content = "Hello farmer! I see you have maize in plot P01."
+    mock_choice = MagicMock()
+    mock_choice.message = mock_message
+    mock_response = MagicMock()
+    mock_response.choices = [mock_choice]
 
     # Use patched settings
-    with patch.object(settings, "LLM_PROVIDER", "gemini"), \
-         patch.object(settings, "GEMINI_API_KEY", "test-api-key"), \
-         patch("app.services.llm_provider.genai.Client") as mock_genai_client:
-         
+    with patch.object(settings, "LLM_PROVIDER", "groq"), \
+         patch.object(settings, "GROQ_API_KEY", "test-api-key"), \
+         patch("app.services.llm_provider.AsyncOpenAI") as mock_openai_cls:
+
         mock_client = AsyncMock()
-        mock_client.aio.models.generate_content = mock_generate_content_async
-        mock_genai_client.return_value = mock_client
-        
+        mock_client.chat.completions.create.return_value = mock_response
+        mock_openai_cls.return_value = mock_client
+
         with make_client(db) as client:
             response = client.post(
                 "/api/v1/ai/chat",
@@ -349,7 +374,7 @@ def test_ai_chat_endpoint_with_active_llm():
 def test_ai_chat_image_endpoint_with_active_llm():
     """
     Verify /api/v1/ai/chat/image runs the diagnosis tool, then passes the tool
-    results to Gemini and returns the Gemini natural response.
+    results to Groq and returns Groq's natural response.
     """
     user = make_user_with_farm()
     db = FakeAsyncSession(
@@ -362,11 +387,12 @@ def test_ai_chat_image_endpoint_with_active_llm():
 
     fake_image = io.BytesIO(b"fake_image_content")
 
-    class MockGeminiResponse:
-        text = "It looks like your maize has Northern Leaf Blight (87% confidence)."
-
-    async def mock_generate_content_async(*args, **kwargs):
-        return MockGeminiResponse()
+    mock_message = MagicMock()
+    mock_message.content = "It looks like your maize has Northern Leaf Blight (87% confidence)."
+    mock_choice = MagicMock()
+    mock_choice.message = mock_message
+    mock_response = MagicMock()
+    mock_response.choices = [mock_choice]
 
     # Patch diagnosis result
     mock_diagnosis = {
@@ -377,15 +403,15 @@ def test_ai_chat_image_endpoint_with_active_llm():
         "mocked": True,
     }
 
-    with patch.object(settings, "LLM_PROVIDER", "gemini"), \
-         patch.object(settings, "GEMINI_API_KEY", "test-api-key"), \
+    with patch.object(settings, "LLM_PROVIDER", "groq"), \
+         patch.object(settings, "GROQ_API_KEY", "test-api-key"), \
          patch("app.services.assistant_tools.try_run_diagnosis", return_value=mock_diagnosis), \
-         patch("app.services.llm_provider.genai.Client") as mock_genai_client:
-         
+         patch("app.services.llm_provider.AsyncOpenAI") as mock_openai_cls:
+
         mock_client = AsyncMock()
-        mock_client.aio.models.generate_content = mock_generate_content_async
-        mock_genai_client.return_value = mock_client
-        
+        mock_client.chat.completions.create.return_value = mock_response
+        mock_openai_cls.return_value = mock_client
+
         with make_client(db) as client:
             response = client.post(
                 "/api/v1/ai/chat/image",

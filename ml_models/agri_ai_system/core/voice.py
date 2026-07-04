@@ -15,14 +15,12 @@ def _get_whisper_model():
     if _whisper_model is None:
         from faster_whisper import WhisperModel
 
-        # Reverted back to "tiny": "base" reliably crashed the container (502 "Application
-        # failed to respond", reproduced directly even with a tiny 96KB test clip) the first
-        # time it tried to load, almost certainly memory pressure on top of torch/ultralytics/
-        # scikit-learn/faster-whisper all resident in the same container. A working voice
-        # feature with so-so Arabic accuracy beats a crashing one — revisit model size only
-        # after the container has more memory headroom (a Railway plan/resource decision, not
-        # a code one).
-        _whisper_model = WhisperModel("tiny", device="cpu", compute_type="int8")
+        # "tiny" is the Railway-safe default: "base" reliably crashed the container on the
+        # free/starter plan (502 on first load, memory pressure from torch + ultralytics +
+        # scikit-learn all resident). Locally or on a plan with more RAM, set
+        # WHISPER_MODEL_SIZE=base (or "small") in .env for much better Arabic accuracy.
+        model_size = os.environ.get("WHISPER_MODEL_SIZE", "tiny")
+        _whisper_model = WhisperModel(model_size, device="cpu", compute_type="int8")
     return _whisper_model
 
 
