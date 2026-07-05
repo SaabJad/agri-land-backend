@@ -27,13 +27,13 @@ from ml_models.serving.growth_stage_predictor import get_growth_stage_predictor,
 # stageCode-driven visuals and stage_plausibility.py's diagnosis gating always receive a valid
 # code, even when the real weather-driven pipeline can't run.
 FALLBACK_DAY_THRESHOLDS = [
-    (7, "Germination"),
-    (14, "Emergence"),
-    (35, "Early Vegetative"),
-    (60, "Late Vegetative"),
-    (75, "Tasseling"),
-    (100, "Grain Filling"),
-]  # beyond the last threshold -> "Maturity"
+    (10,  "Germination"),
+    (20,  "Emergence"),
+    (45,  "Early Vegetative"),
+    (65,  "Late Vegetative"),
+    (75,  "Tasseling"),
+    (120, "Grain Filling"),
+]  # beyond 120 days -> "Maturity"
 
 
 def _fallback_stage_from_days(days_since_planting: int) -> str:

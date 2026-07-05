@@ -35,13 +35,13 @@ GDD_STAGE_THRESHOLDS = [
 # GDD alone underestimates stage in cool climates (high day count, slow heat accumulation);
 # days alone ignores temperature entirely.
 DAY_STAGE_THRESHOLDS = [
-    (7,   "Germination"),
-    (14,  "Emergence"),
-    (35,  "Early Vegetative"),
-    (60,  "Late Vegetative"),
+    (10,  "Germination"),
+    (20,  "Emergence"),
+    (45,  "Early Vegetative"),
+    (65,  "Late Vegetative"),
     (75,  "Tasseling"),
-    (110, "Grain Filling"),
-]  # beyond 110 -> "Maturity"
+    (120, "Grain Filling"),
+]  # beyond 120 days -> "Maturity"
 
 STAGE_ORDER = [
     "Germination", "Emergence", "Early Vegetative", "Late Vegetative",
@@ -80,7 +80,7 @@ def compute_gdd_confidence(cumulative_gdd: float, days_since_planting: int) -> f
         (0, 125), (125, 200), (200, 450), (450, 700),
         (700, 950), (950, 1250), (1250, float('inf')),
     ]
-    DAY_THRESHOLDS = [7, 14, 35, 60, 75, 110]  # mirrors DAY_STAGE_THRESHOLDS above
+    DAY_THRESHOLDS = [10, 20, 45, 65, 75, 120]  # mirrors DAY_STAGE_THRESHOLDS above
 
     # Find which GDD range the value falls in
     gdd_stage_idx = len(STAGE_RANGES) - 1
@@ -125,15 +125,19 @@ def combined_stage(cumulative_gdd: float, days_since_planting: int) -> str:
     elapsed calendar days act as a floor — a plant cannot be biologically younger
     than its age implies. In cool climates GDD alone undershoots the real stage; in
     hot climates days alone overshoots it. The rule:
-      - Take whichever signal gives the more advanced stage.
-      - Cap the days-based contribution to at most 1 stage beyond the GDD stage,
-        so a cool-climate plot with 150 days but low GDD doesn't jump straight to
-        Maturity when the heat accumulation clearly hasn't reached that point.
+      - Plants at 120+ days are always Maturity regardless of GDD (hard cap matching the
+        real corn calendar; prevents cool-climate farms with slow GDD accumulation from
+        staying in Grain Filling well past physiological maturity).
+      - Otherwise take whichever signal gives the more advanced stage, capping the
+        days-based contribution to at most 2 stages beyond the GDD stage.
     """
+    if days_since_planting >= 120:
+        return "Maturity"
     gdd_idx = _STAGE_INDEX[gdd_to_stage(cumulative_gdd)]
     day_idx = _STAGE_INDEX[_days_to_stage(days_since_planting)]
-    # Days can push at most 1 stage ahead of GDD (prevents overclaiming in cool climates)
-    final_idx = max(gdd_idx, min(day_idx, gdd_idx + 1))
+    # Days can push at most 2 stages ahead of GDD (wider than the old +1 cap to handle
+    # cool-climate plots where GDD accumulation lags the real phenological stage)
+    final_idx = max(gdd_idx, min(day_idx, gdd_idx + 2))
     return STAGE_ORDER[final_idx]
 
 MAX_PLANT_HEIGHT_CM = 300.0
