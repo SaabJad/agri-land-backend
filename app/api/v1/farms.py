@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.database import get_db
 from app.models import Farm, Plot, User
@@ -335,6 +336,34 @@ async def update_plot(
     await invalidate_farm_context_cache(user_id=plot.farm.user_id if getattr(plot, "farm", None) else None, farm_id=farm_id, plot_id=plot.id)
     
     return plot
+
+
+@router.post("/{farm_id}/plots/{plot_id}/mark-treatment-done")
+async def mark_treatment_done(
+    farm_id: int,
+    plot_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Mark this plot's active treatment plan as resolved so it no longer appears in the schedule.
+    Sets chatbot_memory.lastRecommendation.resolved = True persistently in the DB."""
+    result = await db.execute(
+        select(Plot).where(Plot.id == plot_id, Plot.farm_id == farm_id)
+    )
+    plot = result.scalar_one_or_none()
+    if not plot:
+        raise HTTPException(status_code=404, detail="Plot not found")
+
+    metadata = dict(plot.plot_metadata or {})
+    chatbot_memory = dict(metadata.get("chatbot_memory") or {})
+    last_rec = chatbot_memory.get("lastRecommendation")
+    if isinstance(last_rec, dict):
+        chatbot_memory["lastRecommendation"] = {**last_rec, "resolved": True}
+        metadata["chatbot_memory"] = chatbot_memory
+        plot.plot_metadata = metadata
+        flag_modified(plot, "plot_metadata")
+        await db.commit()
+
+    return {"ok": True}
 
 
 @router.delete("/{farm_id}/plots/{plot_id}", status_code=status.HTTP_204_NO_CONTENT)
