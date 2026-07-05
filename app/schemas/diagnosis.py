@@ -40,22 +40,22 @@ class DiagnosisSessionUpdate(BaseModel):
     status: Optional[SessionStatus] = None
     metadata_json: Optional[Dict] = None
 
+class VoiceArtifactResponse(BaseModel):
+    filename: str
+    mime_type: str
+    base64_audio: str
+
+
 class DiagnosisSessionResponse(DiagnosisSessionBase):
     id: int
     plot_id: int
     created_at: datetime
     updated_at: Optional[datetime]
     messages: List[DiagnosisMessageResponse] = []
-    ai_audio: Optional["VoiceArtifactResponse"] = None
+    ai_audio: Optional[VoiceArtifactResponse] = None
 
     class Config:
         from_attributes = True
-
-
-class VoiceArtifactResponse(BaseModel):
-    filename: str
-    mime_type: str
-    base64_audio: str
 
 
 class DiagnosisChatTurnResponse(BaseModel):

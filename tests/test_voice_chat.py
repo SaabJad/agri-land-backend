@@ -395,7 +395,8 @@ def test_existing_image_endpoint_still_works():
                 )
 
     assert response.status_code == 200
-    assert "Northern_Leaf_Blight" in response.json()["answer"]
+    # label humanization converts Northern_Leaf_Blight → Northern Leaf Blight
+    assert "Northern Leaf Blight" in response.json()["answer"]
 
 
 def test_existing_chat_and_image_routes_still_registered():

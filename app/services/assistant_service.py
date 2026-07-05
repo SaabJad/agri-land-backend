@@ -19,6 +19,57 @@ from app.services.assistant_tools import ToolResult, run_image_diagnosis_tool
 from app.services.farm_context_service import build_farm_context
 
 
+# ---------------------------------------------------------------------------
+# Label humanisation — mirrors chatbot_service._humanize_label
+# ---------------------------------------------------------------------------
+
+_FRIENDLY_LABEL_MAP: Dict[str, str] = {
+    "Northern_Leaf_Blight": "Northern Leaf Blight",
+    "Common_Rust": "Common Rust",
+    "Gray_Leaf_Spot": "Gray Leaf Spot",
+    "Blight": "Blight",
+    "Potassium_Deficiency": "Potassium Deficiency",
+    "Phosphorus_Deficiency": "Phosphorus Deficiency",
+    "Red_spider": "Red Spider Mite",
+    "Leaf_Beetle": "Leaf Beetle",
+    "grasshoper": "Grasshopper",
+    "weevil": "Weevil",
+    "aphids": "Aphids",
+    "earwig": "Earwig",
+    "sticky_insect": "Sticky Insect",
+    "yellow_striped_flea_beetle": "Yellow Striped Flea Beetle",
+}
+
+
+def _humanize_label(raw_label: str) -> str:
+    """Return a farmer-friendly plain-text version of a raw ML classifier label."""
+    return _FRIENDLY_LABEL_MAP.get(str(raw_label), str(raw_label).replace("_", " "))
+
+
+# ---------------------------------------------------------------------------
+# Jargon guard — lightweight, read-only: logs a warning, never mutates text
+# ---------------------------------------------------------------------------
+
+_JARGON_PATTERNS = [
+    (re.compile(r"/api/v\d+/"), "API path"),
+    (re.compile(r"\bendpoint\b", re.IGNORECASE), 'technical term "endpoint"'),
+    (re.compile(r"\b[A-Z][a-z]+(?:_[A-Z][a-z]+)+\b"), "raw ML label with underscores"),
+]
+
+
+def _check_jargon(text: str, source: str = "") -> None:
+    """Log a warning if *text* contains technical jargon that should not
+    reach a farmer (API paths, raw ML labels, etc.).  Never mutates *text*."""
+    for pattern, label in _JARGON_PATTERNS:
+        if pattern.search(text):
+            log.warning(
+                "[jargon_check] Response may contain %s (%s). Snippet: %.100s",
+                label,
+                source or "assistant_service",
+                text[:100],
+            )
+
+
 INTENT_KEYWORDS = {
     "image_diagnosis_request": {"image", "photo", "picture", "upload", "diagnose", "detect", "scan"},
     "plant_problem": {"problem", "disease", "pest", "insect", "yellow", "spots", "wilting", "leaves", "symptom"},
@@ -517,6 +568,7 @@ async def handle_assistant_chat_request(
     await db.flush()
     await db.commit()
 
+    _check_jargon(reply["answer"], "handle_assistant_chat_request")
     return {
         "session_id": session.id,
         "message_id": assistant_message.id,
@@ -636,12 +688,13 @@ def generate_diagnosis_tool_reply(
 
     if status == "success" and label:
         confidence_pct = f"{confidence:.0%}"
+        friendly_label = _humanize_label(label)
         recommend = _fb("diagnosis_recommend", language)
         answer = _fb(
             "diagnosis_success",
             language,
             plot_label=plot_label,
-            label=label,
+            label=friendly_label,
             confidence_pct=confidence_pct,
             mock_note=mock_note,
             recommend=recommend,

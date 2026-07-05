@@ -10,11 +10,15 @@ inside Plot.plot_metadata.
 
 from __future__ import annotations
 
+import logging
+import re
 import sys
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+_chatbot_log = logging.getLogger(__name__)
 
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -50,6 +54,63 @@ from core.question_engine import (
     normalize_answer,
 )
 from core.treatment_engine import generate_treatment_plan
+
+
+# ---------------------------------------------------------------------------
+# Label humanisation
+# Explicit English-friendly names for known raw ML classifier labels.
+# Falls back to replacing underscores with spaces for any unlisted label.
+# ---------------------------------------------------------------------------
+
+_FRIENDLY_LABEL_MAP: Dict[str, str] = {
+    "Northern_Leaf_Blight": "Northern Leaf Blight",
+    "Common_Rust": "Common Rust",
+    "Gray_Leaf_Spot": "Gray Leaf Spot",
+    "Blight": "Blight",
+    "Potassium_Deficiency": "Potassium Deficiency",
+    "Phosphorus_Deficiency": "Phosphorus Deficiency",
+    "Red_spider": "Red Spider Mite",
+    "Leaf_Beetle": "Leaf Beetle",
+    "grasshoper": "Grasshopper",
+    "weevil": "Weevil",
+    "aphids": "Aphids",
+    "earwig": "Earwig",
+    "sticky_insect": "Sticky Insect",
+    "yellow_striped_flea_beetle": "Yellow Striped Flea Beetle",
+}
+
+
+def _humanize_label(raw_label: str) -> str:
+    """Return a farmer-friendly plain-text version of a raw ML classifier label.
+
+    Uses the explicit map first (e.g. 'grasshoper' → 'Grasshopper' to fix
+    known typos), then falls back to replacing underscores with spaces.
+    """
+    return _FRIENDLY_LABEL_MAP.get(str(raw_label), str(raw_label).replace("_", " "))
+
+
+# ---------------------------------------------------------------------------
+# Jargon guard — lightweight, read-only: logs a warning, never mutates text
+# ---------------------------------------------------------------------------
+
+_JARGON_PATTERNS = [
+    (re.compile(r"/api/v\d+/"), "API path"),
+    (re.compile(r"\bendpoint\b", re.IGNORECASE), 'technical term "endpoint"'),
+    (re.compile(r"\b[A-Z][a-z]+(?:_[A-Z][a-z]+)+\b"), "raw ML label with underscores"),
+]
+
+
+def _check_jargon(text: str, source: str = "") -> None:
+    """Log a warning if *text* contains technical jargon that should not
+    reach a farmer (API paths, raw ML labels, etc.).  Never mutates *text*."""
+    for pattern, label in _JARGON_PATTERNS:
+        if pattern.search(text):
+            _chatbot_log.warning(
+                "[jargon_check] Response may contain %s (%s). Snippet: %.100s",
+                label,
+                source or "chatbot_service",
+                text[:100],
+            )
 
 
 def _looks_like_digression(user_message: str, answer_type: str, options: List[str]) -> bool:
@@ -240,6 +301,7 @@ def advance_chat_session(
         append_advisory_memory(plot, session, response)
         session.metadata_json["chatbot_state"]["last_advisory_response"] = response
         flag_modified(session, "metadata_json")
+        _check_jargon(response["answer"], "advisory_response")
         return session, plot, response["answer"], None, True
 
     if not pending_question:
@@ -300,6 +362,7 @@ def advance_chat_session(
                 differential_index=differential_index,
             )
             flag_modified(session, "metadata_json")
+            _check_jargon(ai_text, "differential_final_message")
             return session, plot, ai_text, None, plot_memory_updated
 
         state.current_node_id = next_node["id"]
@@ -318,6 +381,7 @@ def advance_chat_session(
             differential_index=differential_index,
         )
         flag_modified(session, "metadata_json")
+        _check_jargon(ai_text, "top2_result_message")
         return session, plot, ai_text, next_question, False
 
     current_node = normalize_question_payload(pending_question)
@@ -356,7 +420,7 @@ def advance_chat_session(
         differential_index=int(stored.get("differential_index", 0)),
     )
     flag_modified(session, "metadata_json")
-
+    _check_jargon(ai_text, "questionnaire_final_message")
     return session, plot, ai_text, None, plot_memory_updated
 
 
@@ -588,17 +652,18 @@ def build_advisory_payload(state: ChatState) -> Dict[str, Any]:
 
 
 def build_intro_message(state: ChatState, language: str) -> str:
-    label = localize_label(state.prediction, language)
+    en_label = _humanize_label(state.prediction)
+    ar_label = localize_label(state.prediction, "arabic")
     detection_pct = f"{state.detection_confidence:.0%}"
     english = (
         f"I detected a corn plant in the photo with {detection_pct} confidence. "
-        f"The image suggests possible {state.prediction} "
+        f"The image suggests possible {en_label} "
         f"with initial confidence {state.initial_confidence:.4f}. "
         "I need a few follow-up details before suggesting the best action."
     )
     arabic = (
         f"تم اكتشاف نبات ذرة في الصورة بثقة {detection_pct}. "
-        f"تشير الصورة إلى احتمال أن تكون المشكلة هي {label} "
+        f"تشير الصورة إلى احتمال أن تكون المشكلة هي {ar_label} "
         f"بثقة أولية {state.initial_confidence:.4f}. "
         "أحتاج إلى بعض التفاصيل الإضافية قبل أن أقترح أفضل إجراء."
     )
@@ -611,8 +676,10 @@ def build_intro_message(state: ChatState, language: str) -> str:
 
 
 def build_top2_intro(class_a: str, class_b: str, language: str) -> str:
+    en_a = _humanize_label(class_a)
+    en_b = _humanize_label(class_b)
     english = (
-        f"The top two possible issues are {class_a} and {class_b}. "
+        f"The top two possible issues are {en_a} and {en_b}. "
         "I will ask a few short questions to distinguish between them."
     )
     arabic = (
@@ -627,7 +694,8 @@ def build_top2_intro(class_a: str, class_b: str, language: str) -> str:
 
 
 def build_top2_result_message(final_prediction: str, language: str) -> str:
-    english = f"Based on your answers, the more likely issue is {final_prediction}."
+    en_label = _humanize_label(final_prediction)
+    english = f"Based on your answers, the more likely issue is {en_label}."
     arabic = f"بناءً على إجاباتك، فالاحتمال الأقرب هو {localize_label(final_prediction, 'arabic')}."
     if language == "arabic":
         return arabic
@@ -640,9 +708,12 @@ def build_final_message(state: ChatState, language: str) -> str:
     summary = build_diagnosis_summary(state)
     actions = state.treatment_plan.get("actions", [])[:3]
 
+    en_prediction = _humanize_label(summary['finalPrediction'])
+    ar_prediction = localize_label(summary['finalPrediction'], 'arabic')
+
     english_lines = [
         "Diagnosis summary ready.",
-        f"Final prediction: {summary['finalPrediction']}",
+        f"Final prediction: {en_prediction}",
         f"Confidence: {summary['finalConfidence']:.4f}",
         f"Severity: {summary['severity']}",
         f"Assessment: {summary['assessmentLevel']}",
@@ -659,7 +730,7 @@ def build_final_message(state: ChatState, language: str) -> str:
     english = "\n".join(english_lines)
     arabic_lines = [
         "أصبح ملخص التشخيص جاهزًا.",
-        f"التشخيص النهائي: {localize_label(summary['finalPrediction'], 'arabic')}",
+        f"التشخيص النهائي: {ar_prediction}",
         f"الثقة: {summary['finalConfidence']:.4f}",
         f"الشدة: {localize_label(summary['severity'], 'arabic')}",
         f"مستوى التقييم: {localize_label(summary['assessmentLevel'], 'arabic')}",

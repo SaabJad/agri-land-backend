@@ -309,7 +309,8 @@ def test_assistant_answer_references_prediction_and_confidence():
 
     payload = response.json()
     answer = payload["answer"]
-    assert "Northern_Leaf_Blight" in answer
+    # label humanization converts Northern_Leaf_Blight → Northern Leaf Blight
+    assert "Northern Leaf Blight" in answer
     # 87% confidence should appear in some form
     assert "87%" in answer
 
