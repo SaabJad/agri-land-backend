@@ -696,3 +696,36 @@ async def get_diagnosis_session(
     if not session:
         raise HTTPException(status_code=404, detail="Diagnosis session not found")
     return session
+
+
+@router.delete(
+    "/plots/{plot_id}/diagnosis/active",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def dismiss_active_diagnosis(
+    plot_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Dismiss (clear) the active/latest diagnosis for a plot.
+    Called when the farmer marks the alert as resolved from the scheduler or alerts panel.
+    Only removes the latestDiagnosis entry; the full session history is retained in DB.
+    """
+    result = await db.execute(select(Plot).where(Plot.id == plot_id))
+    plot = result.scalar_one_or_none()
+    if not plot:
+        raise HTTPException(status_code=404, detail="Plot not found")
+
+    if not isinstance(plot.plot_metadata, dict):
+        return  # nothing to clear
+
+    ai_section = plot.plot_metadata.get("ai") or {}
+    if "latestDiagnosis" not in ai_section:
+        return  # already clear
+
+    ai_section.pop("latestDiagnosis", None)
+    plot.plot_metadata["ai"] = ai_section
+    flag_modified(plot, "plot_metadata")
+    await db.commit()
+    if plot.farm_id:
+        await invalidate_farm_context_cache(plot_id=plot.id, farm_id=plot.farm_id)

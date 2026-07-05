@@ -300,12 +300,18 @@ async def compute_plot_ai_data(plot_id: int):
             "stageCode": growth.get("stageCode"),
         }]
 
+        # Preserve fields written by other services so a recompute doesn't erase them.
+        existing_ai = (plot.plot_metadata.get("ai") or {})
         ai_data = {
             "ai": {
                 "growth": growth, "weather": weather, "agronomy": agronomy,
                 "harvest": harvest, "irrigationSchedule": irrigation_schedule,
                 "fertilizationSchedule": fertilization_schedule,
                 "history": new_history[-30:],
+                # Diagnosis is written by chatbot_service.persist_plot_memory, not here —
+                # preserve it so a background recompute doesn't silently erase a saved diagnosis.
+                **({"latestDiagnosis": existing_ai["latestDiagnosis"]}
+                   if existing_ai.get("latestDiagnosis") else {}),
             }
         }
 
