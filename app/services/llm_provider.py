@@ -307,17 +307,7 @@ async def generate_farm_response(
     )
 
     if provider == "gemini":
-        result = await _call_gemini(
-            messages,
-            context,
-            intent=intent,
-            prior_turns=len(conversation_history),
-        )
-        if result is not None:
-            return result
-        # Gemini failed — try Groq as automatic backup before giving up
-        log.info("[llm_provider] Gemini failed; trying Groq as automatic backup")
-        return await _call_groq(
+        return await _call_gemini(
             messages,
             context,
             intent=intent,
