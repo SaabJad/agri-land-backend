@@ -7,8 +7,7 @@ Supported providers (set via LLM_PROVIDER in .env):
   - deterministic  — no LLM call; returns None so assistant_service uses its
                      grounded deterministic reply (default, safe)
   - mock           — backward-compatible alias for deterministic
-  - gemini         — DISABLED (free-tier quota exhausted). Code preserved
-                     below, commented out, for later restoration.
+  - gemini         — Google Gemini via google-genai (primary, 1500 req/day free)
   - groq           — Groq via the OpenAI-compatible client (openai package
                      pointed at Groq's base_url); lazy import, gracefully
                      falls back if missing/key absent.
@@ -29,13 +28,12 @@ from app.core.config import settings
 
 log = logging.getLogger(__name__)
 
-# --- Gemini imports (disabled — see _call_gemini below) ---
-# try:
-#     from google import genai
-#     from google.genai import types as gentypes
-# except ImportError:
-#     genai = None
-#     gentypes = None
+try:
+    from google import genai
+    from google.genai import types as gentypes
+except ImportError:
+    genai = None
+    gentypes = None
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 _groq_client = None  # singleton, created on first use
@@ -68,130 +66,114 @@ def _effective_provider() -> str:
 
 
 # ---------------------------------------------------------------------------
-# Gemini path — DISABLED (free-tier quota exhausted, all calls returned
-# 429 RESOURCE_EXHAUSTED with limit:0). Implementation preserved below,
-# fully commented out, so it can be restored by uncommenting when the
-# quota/billing situation is resolved.
+# Gemini path
 # ---------------------------------------------------------------------------
 
-# async def _call_gemini(
-#     messages: List[Dict[str, str]],
-#     context: Dict[str, Any],
-#     *,
-#     intent: Optional[str] = None,
-#     prior_turns: int = 0,
-# ) -> Optional[LLMProviderResult]:
-#     log.info("[llm_provider] Gemini provider is disabled (commented out) — falling back to deterministic")
-#     return None
-#
-#     # --- Original implementation, disabled ---
-#     log.info("[llm_provider] Gemini provider path reached")
-    # api_key = settings.GEMINI_API_KEY
-    # if not api_key:
-    #     log.warning("[llm_provider] gemini selected but GEMINI_API_KEY not set — falling back to deterministic")
-    #     return None
-    #
-    # if genai is None or gentypes is None:
-    #     log.warning(
-    #         "[llm_provider] google-genai not installed "
-    #         "(pip install google-genai) — falling back to deterministic"
-    #     )
-    #     return None
-    #
-    # model_name = settings.GEMINI_MODEL or "gemini-2.0-flash"
-    # log.info("[llm_provider] Calling Gemini provider with model '%s'", model_name)
-    #
-    # try:
-    #     client = genai.Client(api_key=api_key)
-    #
-    #     # Convert messages to Gemini format:
-    #     # system → prepend to first user message; others → contents list
-    #     system_parts: List[str] = []
-    #     contents: List[Dict[str, Any]] = []
-    #
-    #     for msg in messages:
-    #         role = msg.get("role", "user")
-    #         content = msg.get("content", "")
-    #         if role == "system":
-    #             system_parts.append(content)
-    #         elif role == "assistant":
-    #             contents.append({"role": "model", "parts": [{"text": content}]})
-    #         else:
-    #             contents.append({"role": "user", "parts": [{"text": content}]})
-    #
-    #     # Prepend system content to the first user message (Gemini pattern)
-    #     if system_parts and contents:
-    #         system_text = "\n\n".join(system_parts)
-    #         first = contents[0]
-    #         if first.get("role") == "user":
-    #             first["parts"][0]["text"] = system_text + "\n\n" + first["parts"][0]["text"]
-    #     elif system_parts:
-    #         # No user message yet — create one carrying the system prompt
-    #         contents = [{"role": "user", "parts": [{"text": "\n\n".join(system_parts)}]}]
-    #
-    #     # Gemini's free/shared-capacity models occasionally return a transient 503
-    #     # ("currently experiencing high demand... try again later") — retry a couple of times
-    #     # with a short backoff before giving up, since the error itself says it's temporary.
-    #     # Non-transient failures (bad key, bad request, etc.) won't match this and fail fast.
-    #     max_attempts = 3
-    #     last_exc: Optional[Exception] = None
-    #     for attempt in range(1, max_attempts + 1):
-    #         try:
-    #             log.info(
-    #                 "[llm_provider] Gemini API call | timestamp=%s intent=%s prior_turns=%d retry=%s attempt=%d/%d",
-    #                 datetime.now(timezone.utc).isoformat(),
-    #                 intent or "unknown",
-    #                 prior_turns,
-    #                 attempt > 1,
-    #                 attempt,
-    #                 max_attempts,
-    #             )
-    #             response = await client.aio.models.generate_content(
-    #                 model=model_name,
-    #                 contents=contents,
-    #                 config=gentypes.GenerateContentConfig(
-    #                     temperature=0.2,
-    #                     max_output_tokens=1200,
-    #                 ),
-    #             )
-    #
-    #             answer = response.text.strip() if response.text else ""
-    #             if not answer:
-    #                 log.warning("[llm_provider] Gemini returned empty response — falling back to deterministic")
-    #                 return None
-    #
-    #             log.info("[llm_provider] Gemini provider returned a response (attempt %d)", attempt)
-    #             return LLMProviderResult(
-    #                 answer=answer,
-    #                 provider="gemini",
-    #                 model=model_name,
-    #                 mocked=False,
-    #             )
-    #         except Exception as exc:
-    #             last_exc = exc
-    #             is_transient = "503" in str(exc) or "UNAVAILABLE" in str(exc) or "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc)
-    #             if is_transient and attempt < max_attempts:
-    #                 log.warning(
-    #                     "[llm_provider] Gemini call failed (attempt %d/%d, transient): %s — retrying",
-    #                     attempt, max_attempts, exc,
-    #                 )
-    #                 await asyncio.sleep(1.5 * attempt)
-    #                 continue
-    #             # Non-transient or final attempt — log full details before giving up
-    #             log.error(
-    #                 "[llm_provider] Gemini call failed (attempt %d/%d, non-retrying): [%s] %r",
-    #                 attempt, max_attempts, type(exc).__name__, exc,
-    #             )
-    #             break
-    #
-    #     log.warning("[llm_provider] Gemini call failed: [%s] %s — falling back to deterministic",
-    #                 type(last_exc).__name__ if last_exc else "NoneType", last_exc)
-    #     return None
-    #
-    # except Exception as exc:
-    #     log.error("[llm_provider] Gemini setup failed: [%s] %r — falling back to deterministic",
-    #               type(exc).__name__, exc)
-    #     return None
+async def _call_gemini(
+    messages: List[Dict[str, str]],
+    context: Dict[str, Any],
+    *,
+    intent: Optional[str] = None,
+    prior_turns: int = 0,
+) -> Optional[LLMProviderResult]:
+    log.info("[llm_provider] Gemini provider path reached")
+    api_key = settings.GEMINI_API_KEY
+    if not api_key:
+        log.warning("[llm_provider] gemini selected but GEMINI_API_KEY not set — falling back to deterministic")
+        return None
+
+    if genai is None or gentypes is None:
+        log.warning(
+            "[llm_provider] google-genai not installed "
+            "(pip install google-genai) — falling back to deterministic"
+        )
+        return None
+
+    model_name = settings.GEMINI_MODEL or "gemini-2.0-flash"
+    log.info("[llm_provider] Calling Gemini provider with model '%s'", model_name)
+
+    try:
+        client = genai.Client(api_key=api_key)
+
+        system_parts: List[str] = []
+        contents: List[Dict[str, Any]] = []
+
+        for msg in messages:
+            role = msg.get("role", "user")
+            content = msg.get("content", "")
+            if role == "system":
+                system_parts.append(content)
+            elif role == "assistant":
+                contents.append({"role": "model", "parts": [{"text": content}]})
+            else:
+                contents.append({"role": "user", "parts": [{"text": content}]})
+
+        if system_parts and contents:
+            system_text = "\n\n".join(system_parts)
+            first = contents[0]
+            if first.get("role") == "user":
+                first["parts"][0]["text"] = system_text + "\n\n" + first["parts"][0]["text"]
+        elif system_parts:
+            contents = [{"role": "user", "parts": [{"text": "\n\n".join(system_parts)}]}]
+
+        max_attempts = 3
+        last_exc: Optional[Exception] = None
+        for attempt in range(1, max_attempts + 1):
+            try:
+                log.info(
+                    "[llm_provider] Gemini API call | timestamp=%s intent=%s prior_turns=%d retry=%s attempt=%d/%d",
+                    datetime.now(timezone.utc).isoformat(),
+                    intent or "unknown",
+                    prior_turns,
+                    attempt > 1,
+                    attempt,
+                    max_attempts,
+                )
+                response = await client.aio.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=gentypes.GenerateContentConfig(
+                        temperature=0.2,
+                        max_output_tokens=1200,
+                    ),
+                )
+
+                answer = response.text.strip() if response.text else ""
+                if not answer:
+                    log.warning("[llm_provider] Gemini returned empty response — falling back to deterministic")
+                    return None
+
+                log.info("[llm_provider] Gemini provider returned a response (attempt %d)", attempt)
+                return LLMProviderResult(
+                    answer=answer,
+                    provider="gemini",
+                    model=model_name,
+                    mocked=False,
+                )
+            except Exception as exc:
+                last_exc = exc
+                is_transient = "503" in str(exc) or "UNAVAILABLE" in str(exc) or "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc)
+                if is_transient and attempt < max_attempts:
+                    log.warning(
+                        "[llm_provider] Gemini call failed (attempt %d/%d, transient): %s — retrying",
+                        attempt, max_attempts, exc,
+                    )
+                    await asyncio.sleep(1.5 * attempt)
+                    continue
+                log.error(
+                    "[llm_provider] Gemini call failed (attempt %d/%d, non-retrying): [%s] %r",
+                    attempt, max_attempts, type(exc).__name__, exc,
+                )
+                break
+
+        log.warning("[llm_provider] Gemini call failed: [%s] %s — falling back to deterministic",
+                    type(last_exc).__name__ if last_exc else "NoneType", last_exc)
+        return None
+
+    except Exception as exc:
+        log.error("[llm_provider] Gemini setup failed: [%s] %r — falling back to deterministic",
+                  type(exc).__name__, exc)
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -324,13 +306,13 @@ async def generate_farm_response(
         + [{"role": "user", "content": user_message}]
     )
 
-    # if provider == "gemini":
-    #     return await _call_gemini(
-    #         messages,
-    #         context,
-    #         intent=intent,
-    #         prior_turns=len(conversation_history),
-    #     )
+    if provider == "gemini":
+        return await _call_gemini(
+            messages,
+            context,
+            intent=intent,
+            prior_turns=len(conversation_history),
+        )
 
     if provider == "groq":
         return await _call_groq(
