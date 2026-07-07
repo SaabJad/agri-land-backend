@@ -89,7 +89,7 @@ async def _call_gemini(
         )
         return None
 
-    model_name = settings.GEMINI_MODEL or "gemini-2.0-flash"
+    model_name = settings.GEMINI_MODEL or "gemini-2.5-flash"
     log.info("[llm_provider] Calling Gemini provider with model '%s'", model_name)
 
     try:
@@ -161,17 +161,17 @@ async def _call_gemini(
                     await asyncio.sleep(1.5 * attempt)
                     continue
                 log.error(
-                    "[llm_provider] Gemini call failed (attempt %d/%d, non-retrying): [%s] %r",
-                    attempt, max_attempts, type(exc).__name__, exc,
+                    "[llm_provider] Gemini call FAILED (attempt %d/%d): [%s] %r — model=%s",
+                    attempt, max_attempts, type(exc).__name__, exc, model_name,
                 )
                 break
 
-        log.warning("[llm_provider] Gemini call failed: [%s] %s — falling back to deterministic",
-                    type(last_exc).__name__ if last_exc else "NoneType", last_exc)
+        log.error("[llm_provider] Gemini GIVING UP after %d attempts: [%s] %s — falling back to deterministic",
+                  max_attempts, type(last_exc).__name__ if last_exc else "NoneType", last_exc)
         return None
 
     except Exception as exc:
-        log.error("[llm_provider] Gemini setup failed: [%s] %r — falling back to deterministic",
+        log.error("[llm_provider] Gemini SETUP FAILED: [%s] %r — falling back to deterministic",
                   type(exc).__name__, exc)
         return None
 
