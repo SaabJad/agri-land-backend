@@ -11,8 +11,12 @@ from torchvision import transforms, models
 # Restrict PyTorch to one inter-op and one intra-op thread on CPU.
 # The default (all cores) spawns extra threads whose stacks eat ~8 MB each
 # on Railway's shared-CPU containers, pushing us toward the 512 MB OOM limit.
-torch.set_num_threads(1)
-torch.set_num_interop_threads(1)
+# Guarded: set_num_interop_threads fails if called after parallel work already started.
+try:
+    torch.set_num_threads(1)
+    torch.set_num_interop_threads(1)
+except RuntimeError:
+    pass
 
 
 def build_model(model_path, num_classes, device):

@@ -11,8 +11,12 @@ from torchvision import transforms, models
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 # Restrict PyTorch to one thread — see hybrid_symptom_classifier.py for rationale.
-torch.set_num_threads(1)
-torch.set_num_interop_threads(1)
+# Guarded: set_num_interop_threads fails if called after parallel work already started.
+try:
+    torch.set_num_threads(1)
+    torch.set_num_interop_threads(1)
+except RuntimeError:
+    pass
 
 
 class InsectClassifier:
