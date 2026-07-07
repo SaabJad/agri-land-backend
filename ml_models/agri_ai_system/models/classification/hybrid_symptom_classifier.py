@@ -1,3 +1,4 @@
+import gc
 import json
 from pathlib import Path
 
@@ -6,6 +7,12 @@ import torch.nn as nn
 import torch.nn.functional as F
 from PIL import Image
 from torchvision import transforms, models
+
+# Restrict PyTorch to one inter-op and one intra-op thread on CPU.
+# The default (all cores) spawns extra threads whose stacks eat ~8 MB each
+# on Railway's shared-CPU containers, pushing us toward the 512 MB OOM limit.
+torch.set_num_threads(1)
+torch.set_num_interop_threads(1)
 
 
 def build_model(model_path, num_classes, device):
@@ -18,7 +25,7 @@ def build_model(model_path, num_classes, device):
 
 
 def predict_single(model, image_tensor, class_names):
-    with torch.no_grad():
+    with torch.inference_mode():
         outputs = model(image_tensor)
         probs = F.softmax(outputs, dim=1)
         top_prob, top_class = torch.max(probs, 1)
@@ -150,20 +157,26 @@ class HybridSymptomClassifier:
         image = Image.open(image_path).convert("RGB")
         image_tensor = self.transform(image).unsqueeze(0).to(self.device)
 
-        v2_result = predict_single(self.model_v2, image_tensor, self.class_names)
-        v3_result = predict_single(self.model_v3, image_tensor, self.class_names)
-        v4_result = predict_single(self.model_v4, image_tensor, self.class_names)
-        v5_result = predict_single(self.model_v5, image_tensor, self.class_names)
+        try:
+            v2_result = predict_single(self.model_v2, image_tensor, self.class_names)
+            v3_result = predict_single(self.model_v3, image_tensor, self.class_names)
+            v4_result = predict_single(self.model_v4, image_tensor, self.class_names)
+            v5_result = predict_single(self.model_v5, image_tensor, self.class_names)
 
-        final_result = choose_final_prediction(v2_result, v3_result, v4_result, v5_result)
+            final_result = choose_final_prediction(v2_result, v3_result, v4_result, v5_result)
 
-        return {
-            "prediction": final_result["final_class"],
-            "confidence": final_result["final_conf"],
-            "source": final_result["source"],
-            "top3": final_result["top3"],
-            "note": final_result["note"],
-        }
+            return {
+                "prediction": final_result["final_class"],
+                "confidence": final_result["final_conf"],
+                "source": final_result["source"],
+                "top3": final_result["top3"],
+                "note": final_result["note"],
+            }
+        finally:
+            # Explicitly release the inference tensor so Python's GC can reclaim
+            # the ~50 MB peak allocation before the next request arrives.
+            del image_tensor
+            gc.collect()
 
 
 _classifier = None

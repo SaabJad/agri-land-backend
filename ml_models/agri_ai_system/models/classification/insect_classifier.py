@@ -1,3 +1,4 @@
+import gc
 import json
 from pathlib import Path
 
@@ -8,6 +9,10 @@ from PIL import Image, ImageFile
 from torchvision import transforms, models
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
+
+# Restrict PyTorch to one thread — see hybrid_symptom_classifier.py for rationale.
+torch.set_num_threads(1)
+torch.set_num_interop_threads(1)
 
 
 class InsectClassifier:
@@ -49,23 +54,27 @@ class InsectClassifier:
         image = Image.open(image_path).convert("RGB")
         image_tensor = self.transform(image).unsqueeze(0).to(self.device)
 
-        with torch.no_grad():
-            outputs = self.model(image_tensor)
-            probs = F.softmax(outputs, dim=1)
-            top_prob, top_class = torch.max(probs, 1)
-            top3_prob, top3_class = torch.topk(probs, 3)
+        try:
+            with torch.inference_mode():
+                outputs = self.model(image_tensor)
+                probs = F.softmax(outputs, dim=1)
+                top_prob, top_class = torch.max(probs, 1)
+                top3_prob, top3_class = torch.topk(probs, 3)
 
-        return {
-            "prediction": self.class_names[top_class.item()],
-            "confidence": top_prob.item(),
-            "top3": [
-                {
-                    "class": self.class_names[top3_class[0][i].item()],
-                    "confidence": top3_prob[0][i].item(),
-                }
-                for i in range(3)
-            ],
-        }
+            return {
+                "prediction": self.class_names[top_class.item()],
+                "confidence": top_prob.item(),
+                "top3": [
+                    {
+                        "class": self.class_names[top3_class[0][i].item()],
+                        "confidence": top3_prob[0][i].item(),
+                    }
+                    for i in range(3)
+                ],
+            }
+        finally:
+            del image_tensor
+            gc.collect()
 
 
 _classifier = None

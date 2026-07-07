@@ -96,17 +96,25 @@ async def root():
 
 @app.get("/health", tags=["Root"])
 async def health_check():
-    """
-    Health check endpoint.
-    
-    verify the API is running.
-    Returns 200 OK if healthy.
-    """
+    """Health check — also reports current RSS memory so OOM risk is visible at a glance."""
+    mem_info = {}
+    try:
+        import psutil, os
+        proc = psutil.Process(os.getpid())
+        rss_mb = proc.memory_info().rss / 1024 / 1024
+        mem_info = {
+            "rss_mb": round(rss_mb, 1),
+            "warning": rss_mb > 420,  # True when within ~90 MB of Railway free-tier limit
+        }
+    except Exception:
+        pass
+
     return {
         "status": "healthy",
         "app_name": settings.APP_NAME,
         "version": settings.APP_VERSION,
         "debug": settings.DEBUG,
+        **mem_info,
     }
 
 
