@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 from fastapi import FastAPI
@@ -14,22 +15,43 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
 
+logger = logging.getLogger(__name__)
+
+
+def _warm_classifiers():
+    """Load ML model weights into memory so the first real request doesn't pay the cold-start penalty."""
+    try:
+        from ml_models.agri_ai_system.models.classification.hybrid_symptom_classifier import get_symptom_classifier
+        get_symptom_classifier()
+        logger.info("Symptom classifier warmed up")
+    except Exception as exc:
+        logger.warning("Could not warm symptom classifier: %s", exc)
+    try:
+        from ml_models.agri_ai_system.models.classification.insect_classifier import get_insect_classifier
+        get_insect_classifier()
+        logger.info("Insect classifier warmed up")
+    except Exception as exc:
+        logger.warning("Could not warm insect classifier: %s", exc)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
- 
+
     # Startup
     print("Starting agri-land")
     print(f"Database: {settings.POSTGRES_DB}")
     print(f" Debug: {settings.DEBUG}")
-    
+
     # Initialize database tables (dev only)
     if settings.DEBUG:
         await init_db()
         print(" Database tables initialized")
-    
+
+    # Pre-load ML classifiers in a thread so the event loop stays unblocked
+    await asyncio.get_event_loop().run_in_executor(None, _warm_classifiers)
+
     yield
-    
+
     # Shutdown
     print("Shutting down...")
     await close_db()
