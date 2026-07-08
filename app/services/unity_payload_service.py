@@ -157,6 +157,7 @@ def build_unity_plot_computed_payload(plot: Plot) -> Dict[str, Any]:
         "history": ai_data.get("history") or [],
         "latestDiagnosis": _as_dict(ai_data.get("latestDiagnosis")) or None,
         "treatmentPlan": _as_dict(chatbot_memory.get("lastRecommendation")) or None,
+        "activeTreatmentTask": _as_dict(ai_data.get("activeTreatmentTask")) or None,
     }
 
 

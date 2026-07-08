@@ -490,6 +490,24 @@ def persist_plot_memory(plot: Plot, session: DiagnosisSession, state: ChatState)
         "assessmentLevel": state.final_assessment,
     }
 
+    task_title = (
+        (state.treatment_plan.get("title") if state.treatment_plan else None)
+        or f"Treat: {state.final_prediction}"
+    )
+    task_desc = ""
+    if state.treatment_plan and isinstance(state.treatment_plan.get("actions"), list) and state.treatment_plan["actions"]:
+        task_desc = state.treatment_plan["actions"][0]
+    plot.plot_metadata["ai"]["activeTreatmentTask"] = {
+        "title": task_title,
+        "description": task_desc,
+        "dueDate": datetime.now(timezone.utc).date().isoformat(),
+        "sessionId": session.id,
+        "prediction": state.final_prediction,
+        "severity": state.severity,
+        "plotDbId": plot.id,
+        "createdAt": utc_now_iso(),
+    }
+
     flag_modified(plot, "plot_metadata")
 
     session.final_prediction = f"{state.diagnosis_type}:{state.final_prediction}"

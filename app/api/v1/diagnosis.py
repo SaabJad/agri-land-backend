@@ -724,6 +724,7 @@ async def dismiss_active_diagnosis(
         return  # already clear
 
     ai_section.pop("latestDiagnosis", None)
+    ai_section.pop("activeTreatmentTask", None)
     plot.plot_metadata["ai"] = ai_section
     flag_modified(plot, "plot_metadata")
     await db.commit()
