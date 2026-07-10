@@ -208,11 +208,26 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
     }
 
     // Stats that aggregate across ALL plots
-    const needWater = plots.filter(p => p.irrigationSchedule?.needsIrrigation).length;
+    // needsWater: union of AI flag + overdue frequency-based schedule
+    const aiNeedWaterIds = new Set(
+      plots.filter(p => p.irrigationSchedule?.needsIrrigation).map(p => p.plotId)
+    );
+    const todayMidnight = new Date(); todayMidnight.setHours(0,0,0,0);
+    const overdueIds = new Set(allPlots.filter(p => {
+      const freq = p.irrigationFrequency;
+      const last = p.lastIrrigationDate;
+      if (!freq || !last) return false;
+      const interval = freq === 'daily' ? 1 : freq === 'every2-3' ? 2 : freq === 'weekly' ? 7 : null;
+      if (!interval) return false;
+      const nextD = new Date(last + 'T00:00:00');
+      nextD.setDate(nextD.getDate() + interval);
+      return nextD < todayMidnight;
+    }).map(p => p.id));
+    const needWater = new Set([...aiNeedWaterIds, ...overdueIds]).size;
     setMetrics(prev => ({
       ...prev,
       plotsTotal:    allPlots.length || null,
-      plotsNeedWater: plots.length > 0 ? needWater : null,
+      plotsNeedWater: (plots.length > 0 || overdueIds.size > 0) ? needWater : null,
     }));
   }, [fd]);
 
@@ -224,30 +239,38 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
       .catch(() => {});
   }, [fd?.farmId]);
 
-  // Background poll until all plots have computed data
+  // Poll computed data to keep weather/agronomy fresh.
+  // Fast mode (every 15 s, up to 40 tries) while plots are still initialising;
+  // slow mode (every 10 min) once all plots have a stageCode so NASA weather
+  // stays current without hammering the backend.
   useEffect(() => {
+    if (!fd?.farmId || !fd?.userId || pollRef.current) return;
+
     const plotIds = (Array.isArray(fd?.plots) ? fd.plots : []).map(p => p.id).filter(Boolean);
     const cps = fd?.computed?.computed?.plots || [];
     const allReady = plotIds.length > 0 && plotIds.every(pid =>
       cps.some(cp => cp.plotId === pid && cp.growth?.stageCode));
-    if (allReady || !fd?.farmId || !fd?.userId || pollRef.current) return;
 
     let attempts = 0;
+    const interval = allReady ? 600000 : 15000; // 10 min when ready, 15 s while initialising
+    const maxAttempts = allReady ? Infinity : 40;
+
     pollRef.current = setInterval(async () => {
       attempts++;
       try {
         const computed = await Unity.getComputed(fd.farmId, fd.userId);
+        setFd(prev => prev ? { ...prev, computed } : prev);
+        // Switch to slow polling once all plots have stage data
         const ps = computed?.computed?.plots || [];
-        if (plotIds.every(pid => ps.some(cp => cp.plotId === pid && cp.growth?.stageCode))) {
+        if (!allReady && plotIds.every(pid => ps.some(cp => cp.plotId === pid && cp.growth?.stageCode))) {
           clearInterval(pollRef.current); pollRef.current = null;
-          setFd(prev => prev ? { ...prev, computed } : prev);
         }
       } catch (_) {}
-      if (attempts >= 40) { clearInterval(pollRef.current); pollRef.current = null; }
-    }, 15000);
+      if (attempts >= maxAttempts) { clearInterval(pollRef.current); pollRef.current = null; }
+    }, interval);
 
     return () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
-  }, [fd?.farmId, fd?.userId, fd?.plots, fd?.computed]);
+  }, [fd?.farmId, fd?.userId, fd?.plots?.length]);
 
   // Animate bars once on first Dashboard activation
   useEffect(() => {
@@ -502,7 +525,7 @@ export default function Dashboard({ active, fd, name, farmName, setupSkipped, on
           </div>
 
           {chartData ? (
-            <svg viewBox="0 0 800 220" style={{ width:'100%', height:220, overflow:'visible', marginTop:8 }}>
+            <svg className="health-chart-svg" viewBox="0 0 800 220" style={{ width:'100%', height:220, overflow:'visible', marginTop:8 }}>
               <defs>
                 <linearGradient id="health-grad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%"   stopColor="var(--g-500)" stopOpacity=".35"/>
