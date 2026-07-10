@@ -273,12 +273,17 @@ async def get_unity_farm_layout(
 @router.get("/{farm_id}/computed")
 async def get_unity_farm_computed(
     farm_id: int,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Return computed plot data, separate from the Unity structural layout.
+    Return computed plot data and kick off a background recompute for every plot so that
+    NASA weather, growth stage, and agronomy values are always fresh on the next fetch.
     """
+    from app.services.ai_computation import compute_plot_ai_data
     farm = await _get_farm_with_plots(farm_id, db)
+    for plot in (farm.plots or []):
+        background_tasks.add_task(compute_plot_ai_data, plot.id)
     return build_unity_computed_payload(farm)
 
 
