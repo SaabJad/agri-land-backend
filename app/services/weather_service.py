@@ -117,24 +117,25 @@ async def fetch_weather_series(
         if not usable_dates:
             return None
 
-        # Latest fully-complete day (all 6 parameters present) for the "today's conditions"
-        # snapshot - walk backward from the most recent date rather than just taking the series'
-        # last entry, since the most recent date(s) are exactly where a partially-processed
-        # parameter is most likely to still be missing.
-        latest = None
-        for day in reversed(dates):
-            row = _valid_row(day)
-            if row is not None:
-                latest = row
-                break
-        if latest is None:
-            # No single day has every parameter - fall back to the latest known temperature plus
-            # reasonable neutral defaults for the rest, rather than failing the whole computation
-            # over a still-processing soil-moisture reading.
-            latest = {
-                "t2m_max": t2m_max[-1], "t2m_min": t2m_min[-1],
-                "rh2m": 60.0, "precipitation": 0.0, "solar_radiation": 15.0, "soil_moisture": 0.4,
-            }
+        # Build the "today's conditions" snapshot per-parameter independently rather than
+        # requiring all 6 to be present on the same day. ALLSKY_SFC_SW_DWN (solar radiation)
+        # routinely lags 2-3 days behind the others; the old "find one fully-complete day" logic
+        # caused the snapshot to be pulled back 5+ days just because solar was still -999,
+        # even when fresh temperature/humidity/precipitation data was available for today.
+        _defaults = {
+            "t2m_max": t2m_max[-1] if t2m_max else 25.0,
+            "t2m_min": t2m_min[-1] if t2m_min else 15.0,
+            "rh2m": 60.0, "precipitation": 0.0, "solar_radiation": 15.0, "soil_moisture": 0.4,
+        }
+        latest: Dict[str, float] = {}
+        for nasa_param, key in PARAMETER_KEYS.items():
+            for day in reversed(dates):
+                value = parameter_data.get(nasa_param, {}).get(day)
+                if value is not None and value > MISSING_VALUE:
+                    latest[key] = float(value)
+                    break
+            if key not in latest:
+                latest[key] = _defaults[key]
 
         series: Dict[str, object] = {
             "t2m_max": t2m_max, "t2m_min": t2m_min, "dates": usable_dates, "latest": latest,
